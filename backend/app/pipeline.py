@@ -13,6 +13,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
+from functools import partial
 from typing import Any
 
 from . import agent, checks, db, jobs, llm, loop_db, planner, prompts, timing, verify
@@ -22,6 +23,7 @@ from .timing import bare
 
 log = logging.getLogger("lectern.pipeline")
 
+REVIEWS = ("qc_facts", "qc_teaching")
 SEVERITIES = ("high", "medium", "low")
 
 
@@ -86,8 +88,15 @@ def resume_waiting(now: float | None = None) -> int:
 
 @jobs.handler("pipeline")
 def _run(lesson_id: str, steps: list[str]) -> None:
+    # The two reviews never see each other's work, so they run side by side.
+    together = [s for s in steps if s in REVIEWS] if set(REVIEWS) <= set(steps) else []
     for step in steps:
-        _run_step(lesson_id, step)
+        if step not in together:
+            _run_step(lesson_id, step)
+        elif step == together[0]:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                for done in [pool.submit(copy_context().run, _run_step, lesson_id, s) for s in together]:
+                    done.result()
 
 
 def _run_step(lesson_id: str, step: str) -> None:
@@ -356,10 +365,13 @@ def _normalise_issues(raw: list[Any], prefix: str) -> list[dict[str, Any]]:
 
 def _qc_facts(lesson: dict[str, Any]) -> None:
     content = lesson["content"]
-    claims = verify.claims(lesson, content)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        overall = pool.submit(copy_context().run, partial(
+            llm.complete_json, prompts.FACTS_SYSTEM, prompts.overall_prompt(lesson), model=settings.qc_model, temperature=0.1))
+        claims = verify.claims(lesson, content)
+        data = overall.result()
     if not claims:
         raise llm.LLMError("The fact check returned no claims. Retry this step.")
-    data = llm.complete_json(prompts.FACTS_SYSTEM, prompts.overall_prompt(lesson), model=settings.qc_model, temperature=0.1)
     counts = {v: sum(1 for c in claims if c["verdict"] == v) for v in ("supported", "well_established", "unsupported", "misleading", "incorrect")}
     report = {
         "summary": str(data.get("summary", "")),

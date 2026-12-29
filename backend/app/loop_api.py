@@ -290,7 +290,7 @@ def upload_scans(quiz_id: str, files: list[UploadFile], class_id: ClassId = None
 
 def _store(quiz_id: str, image: Any, class_id: str | None) -> dict[str, Any]:
     try:
-        sheet = scan.read_sheet(image)
+        sheet = scan.read_sheet(image, quiz_id)
     except scan.ScanError as exc:
         return {"status": "failed", "message": str(exc)}
     if sheet.quiz_id != quiz_id:

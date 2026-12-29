@@ -78,9 +78,9 @@ class _Evidence:
         return True
 
     def excerpt(self, page: dict[str, Any], needs: list[dict[str, Any]], limit: int) -> str:
-        """The paragraphs that bear on the questions this page was found for."""
-        terms = [t for n in needs if n["id"] in page["found_for"] for t in research.keywords(n["question"] + " " + " ".join(n["queries"]))]
-        text = research.select_relevant(page["text"], list(dict.fromkeys(terms)), limit)
+        """The parts that bear on the questions this page was found for."""
+        questions = [" ".join(research.keywords(n["question"] + " " + " ".join(n["queries"]))) for n in needs if n["id"] in page["found_for"]]
+        text = research.select_relevant(page["text"], questions, limit)
         return (text or page["text"])[:limit]
 
 

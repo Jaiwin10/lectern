@@ -13,6 +13,8 @@ Lectern researches a topic, writes a cited lesson and has it checked by independ
 
 > **How well does it check facts?** On the five lessons measured with both, the first version caught 20 of 50 planted errors and the current one 49. More lessons are being measured. See [how it was measured and its limits](docs/EVALUATION.md).
 >
+> **How well does it find evidence?** When a long page is cut to the short excerpt the AI judges, the answer is still there for 95% of unseen test questions, up from 39%. See [what was tuned](docs/TUNING.md).
+>
 > **Status:** lessons on any topic, themed PDFs and the learning loop all work, with screens for each. The [design](docs/superpowers/specs/2026-12-29-lectern-learning-loop-design.md) covers what comes next.
 
 ---
@@ -172,7 +174,7 @@ Each issue quotes the exact passage and proposes replacement text, so **Apply ch
 | **Repairs** | Fact-checked first. One that fails can't be applied |
 | **Comparison** | Says "changed after the repair", never "caused by", and warns when fewer than 10 people answered |
 
-**Reading accuracy so far:** on 240 *simulated* photos with harsh shadows, blur, curl and rotation, 191 were read and 49 were refused with a request to retake. All 955 answers it accepted were correct. Real photos haven't been tested yet. Try it with `python -m tests.stress_scan` in `backend/`.
+**Reading accuracy so far:** on 400 unseen *simulated* photos with harsh shadows, blur, curl and rotation, 399 were read and 1 was refused with a request to retake. All 1,995 answers it accepted were correct. See [what was tuned](docs/TUNING.md). Real photos haven't been tested yet. Try it with `python -m tests.stress_scan` in `backend/`.
 
 ## Courses, memory and other formats
 
@@ -223,6 +225,7 @@ backend/app/
   documents.py   uploads and passage search (library_api.py)
   verify.py      checks every claim
   pipeline.py    runs the steps, retries, applies fixes
+  matching.py    finds passages by words, in any language
   sources.py     source ratings; locale_data.py has levels and languages
   prompts.py     writer, QC 1, QC 2 and revision prompts
   checks.py      automated QC checks and exact-passage matching

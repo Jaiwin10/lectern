@@ -223,3 +223,13 @@ def test_stalled_reasoning_falls_back_to_a_plain_answer(monkeypatch):
     monkeypatch.setitem(llm._CALLERS, "ollama", caller)
     monkeypatch.setattr(llm.time, "sleep", lambda s: None)
     assert llm.complete("s", "p", reason=True) == "ok" and seen == [True, False]
+
+
+def test_the_two_reviews_run_at_the_same_time(client, monkeypatch):
+    import threading
+    both = threading.Barrier(2, timeout=5)  # opens only when both reviews are inside
+    for name in ("_qc_facts", "_qc_teaching"):
+        review = getattr(pipeline, name)
+        monkeypatch.setattr(pipeline, name, lambda lesson, review=review: (both.wait(), review(lesson))[1])
+    lesson = settled(client, client.post("/api/lessons", json=BODY).json()["id"])
+    assert {s["status"] for s in lesson["steps"].values()} == {"done"} and lesson["qc_facts"] and lesson["qc_teaching"]

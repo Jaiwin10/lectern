@@ -8,11 +8,9 @@ Original files aren't kept; only their text, by page.
 from __future__ import annotations
 
 import logging
-import math
 import re
 import time
 import zipfile
-from collections import Counter
 from io import BytesIO
 from pathlib import PurePath
 from typing import Any
@@ -22,11 +20,12 @@ import numpy as np
 import pypdfium2 as pdfium
 import sqlalchemy as sa
 
-from . import db, jobs, llm
+from . import db, jobs, llm, matching, pace
+from .config import settings
 from .locks import PDFIUM
-from .scripts import SENTENCE_END, has_han, terms
+from .scripts import SENTENCE_END
 from .scope import mine, owner
-from .schema import chunks, documents
+from .schema import chunks, documents, jobs as jobs_table
 
 log = logging.getLogger("lectern.documents")
 
@@ -35,6 +34,10 @@ MAX_PAGES = 2000
 MAX_CHARS = 6_000_000
 MAX_UNZIPPED = 200 * 1024 * 1024
 CHUNK = 1200
+EMBED_AT_ONCE = 50
+EMBED_A_MINUTE = 90          # the free Gemini allowance is 100 pieces a minute
+WORDS_WEIGHT = 0.3           # against closeness in meaning; chosen in docs/TUNING.md
+KEEP_TRYING = 7 * 86_400     # seconds after the upload
 
 
 class DocumentError(jobs.JobError):
@@ -162,13 +165,16 @@ def add(name: str, data: bytes) -> dict[str, Any]:
 
 @jobs.handler("index_document")
 def index(_: str | None, document_id: str) -> dict[str, Any]:
-    """Add meaning-based search. Until this finishes, or if it fails, word search is used."""
+    """Add meaning-based search, continuing where an earlier try stopped. Until the whole file is done, word
+    search is used: half an index would only ever suggest the pages it has reached."""
     c = chunks.c
     while True:
         with db.read() as conn:
-            batch = db.many(conn, sa.select(c.id, c.text).where(c.document_id == document_id, c.embedding.is_(None)).order_by(c.id).limit(100))
+            batch = db.many(conn, sa.select(c.id, c.text).where(c.document_id == document_id, c.embedding.is_(None)).order_by(c.id).limit(EMBED_AT_ONCE))
         if not batch:
             break
+        if settings.llm_provider == "gemini":  # the free allowance counts pieces a minute, not calls
+            pace.wait_turn("embed", 60 * len(batch) / EMBED_A_MINUTE)
         vectors = llm.embed([b["text"] for b in batch])
         with db.write() as conn:
             for b, v in zip(batch, vectors, strict=True):
@@ -176,6 +182,24 @@ def index(_: str | None, document_id: str) -> dict[str, Any]:
     with db.write() as conn:
         conn.execute(documents.update().where(documents.c.id == document_id).values(embedded_with=llm.embedder()))
     return {"document_id": document_id}
+
+
+def resume_indexing(now: float | None = None) -> int:
+    """Continue files whose indexing stopped, for example because a free allowance ran out."""
+    now = now or time.time()
+    if not llm.is_configured() or not llm.embedder():
+        return 0
+    with db.read() as conn:
+        active = {j["args"].get("document_id") for j in db.many(conn, sa.select(jobs_table.c.args).where(
+            jobs_table.c.kind == "index_document", jobs_table.c.status.in_(("pending", "running"))))}
+        waiting = conn.execute(sa.select(documents.c.id).where(
+            documents.c.embedded_with.is_(None), documents.c.created_at > now - KEEP_TRYING).order_by(documents.c.created_at)).scalars().all()
+    todo = [d for d in waiting if d not in active]
+    # One at a time: they share one allowance.
+    if active or not todo:
+        return 0
+    jobs.submit("index_document", None, {"document_id": todo[0]})
+    return 1
 
 
 def listing() -> list[dict[str, Any]]:
@@ -217,60 +241,59 @@ def remove(document_id: str) -> bool:
 
 # ---------------------------------------------------------------- finding passages
 
-def _words(text: str) -> list[str]:
-    return [w for w in terms(text) if len(w) > 2 or w.isdigit() or has_han(w)]
+def _by_words(rows: list[dict[str, Any]], query: str) -> dict[int, float]:
+    """How well each passage's words fit, from 0 to 1. Passages that share none are left out."""
+    scores = matching.score([r["text"] for r in rows], query)
+    return {rows[i]["id"]: float(scores[i]) for i in np.flatnonzero(scores)}
 
 
-def _by_words(rows: list[dict[str, Any]], query: str) -> list[int]:
-    """BM25: rewards rare words that appear in the passage."""
-    wanted = set(_words(query))
-    counts = [Counter(_words(r["text"])) for r in rows]
-    lengths = [sum(c.values()) for c in counts]
-    average = sum(lengths) / max(len(lengths), 1) or 1
-    frequency = {w: sum(1 for c in counts if w in c) for w in wanted}
-    scores = {}
-    for r, c, n in zip(rows, counts, lengths):
-        score = sum(
-            math.log(1 + (len(rows) - frequency[w] + 0.5) / (frequency[w] + 0.5)) * c[w] * 2.2 / (c[w] + 1.2 * (0.25 + 0.75 * n / average))
-            for w in wanted if c[w]
-        )
-        if score > 0:
-            scores[r["id"]] = score
-    return sorted(scores, key=lambda i: -scores[i])
-
-
-def _by_meaning(document_ids: list[str], query: str, limit: int) -> list[int]:
+def _by_meaning(document_ids: list[str], query: str, limit: int, also: list[int]) -> dict[int, float]:
+    """How close passages are in meaning: the closest `limit`, and those in `also`."""
     c = chunks.c
+    with db.read() as conn:
+        ready = list(conn.execute(sa.select(documents.c.id).where(documents.c.id.in_(document_ids), documents.c.embedded_with == llm.embedder())).scalars())
+    if not ready:
+        return {}
+    where = (c.document_id.in_(ready), c.embedding.is_not(None))
     try:
         vector = llm.embed([query], query=True)[0]
     except llm.LLMError as exc:
         log.warning("meaning search unavailable, using words only: %s", exc)
-        return []
-    where = (c.document_id.in_(document_ids), c.embedding.is_not(None))
+        return {}
     with db.read() as conn:
         if conn.dialect.name == "postgresql":
             # Exact comparison within these documents. An approximate index would be faster but can miss passages.
-            return list(conn.execute(sa.select(c.id).where(*where).order_by(c.embedding.op("<=>")(vector)).limit(limit)).scalars())
+            distance = c.embedding.op("<=>", return_type=sa.Float)(vector)
+            near = conn.execute(sa.select(c.id, distance).where(*where).order_by(distance).limit(limit)).all()
+            near += conn.execute(sa.select(c.id, distance).where(*where, c.id.in_(also))).all()
+            return {i: 1 - float(d) for i, d in near}
         rows = conn.execute(sa.select(c.id, c.embedding).where(*where)).all()
     if not rows:
-        return []
+        return {}
     matrix = np.array([r[1] for r in rows], dtype=np.float32)
     target = np.array(vector, dtype=np.float32)
     closeness = matrix @ target / (np.linalg.norm(matrix, axis=1) * np.linalg.norm(target) + 1e-9)
-    return [rows[i][0] for i in np.argsort(-closeness)[:limit]]
+    return {r[0]: float(x) for r, x in zip(rows, closeness)}
 
 
 def search(document_ids: list[str], query: str, limit: int = 4) -> list[dict[str, Any]]:
-    """Best passages as {document_id, title, page, text}. Merges both rankings by position."""
+    """Best passages as {document_id, title, page, text}.
+
+    Meaning leads and shared words add to it. Adding the scores, not the positions, keeps a chance word match
+    from outranking a passage that answers the question, above all when the textbook is in another language.
+    """
     if not document_ids:
         return []
     c = chunks.c
     with db.read() as conn:
         rows = db.many(conn, sa.select(c.id, c.document_id, c.page, c.text, documents.c.title)
                        .join(documents, documents.c.id == c.document_id).where(c.document_id.in_(document_ids), mine(documents)))
-    fused: Counter = Counter()
-    for ranking in (_by_words(rows, query)[:20], _by_meaning(document_ids, query, 20)):
-        for place, chunk_id in enumerate(ranking):
-            fused[chunk_id] += 1 / (60 + place)
+    words = _by_words(rows, query)
+    likely = sorted(words, key=lambda i: -words[i])[:20]
+    meaning = _by_meaning(document_ids, query, 20, likely)
+    # A file that isn't indexed yet has no closeness, so its passages start level with the least related ones.
+    least = min(meaning.values(), default=0.0)
+    total = {i: meaning.get(i, least) + WORDS_WEIGHT * words.get(i, 0.0) for i in {*likely, *meaning}}
     by_id = {r["id"]: r for r in rows}
-    return [{k: v for k, v in by_id[i].items() if k != "id"} for i, _ in fused.most_common(limit) if i in by_id]
+    best = sorted((i for i in total if i in by_id), key=lambda i: (-total[i], i))[:limit]
+    return [{k: v for k, v in by_id[i].items() if k != "id"} for i in best]

@@ -142,3 +142,38 @@ def test_reading_pdfs_in_several_threads(tmp_path):
     want = documents._pdf(pdf)
     with ThreadPoolExecutor(4) as pool:
         assert all(got == want for got in pool.map(lambda _: documents._pdf(pdf), range(60)))
+
+
+def test_a_half_indexed_file_is_searched_by_words_only(meaning, monkeypatch):
+    doc = documents.add("d.pdf", pdf())
+    monkeypatch.setattr(documents, "EMBED_AT_ONCE", 1)
+    good, calls = llm.embed, []
+
+    def one_page_then_down(texts, query=False):
+        calls.append(texts)
+        if len(calls) == 2:
+            raise llm.LLMError("allowance")
+        return good(texts, query)
+    monkeypatch.setattr(llm, "embed", one_page_then_down)
+    with pytest.raises(llm.LLMError):
+        documents.index(None, doc["id"])
+    assert documents.search([doc["id"]], "mountain fire") == [] or documents.search([doc["id"]], "mountain fire")[0]["page"] != 3
+    assert len(calls) == 2  # no meaning search was attempted on half an index
+    documents.index(None, doc["id"])  # goes on with the pages that are left
+    assert len(calls) == 4 and documents.search([doc["id"]], "sugar", 1)[0]["page"] == 2
+
+
+def test_stopped_indexing_is_continued_one_file_at_a_time(monkeypatch):
+    from app.schema import documents as table
+    with documents.db.write() as conn:
+        conn.execute(table.delete())
+    first, second = documents.add("first.pdf", pdf()), documents.add("second.pdf", pdf())
+    sent = []
+    monkeypatch.setattr(jobs, "submit", lambda kind, lesson, args: sent.append(args["document_id"]))
+    monkeypatch.setattr(llm, "is_configured", lambda: True)
+    assert documents.resume_indexing() == 1 and sent == [first["id"]]
+    with documents.db.write() as conn:
+        conn.execute(table.update().where(table.c.id == first["id"]).values(embedded_with="m"))
+    documents.resume_indexing()
+    assert sent[1:] == [second["id"]]
+    assert documents.resume_indexing(documents.time.time() + 8 * 86_400) == 0  # gives up after a week

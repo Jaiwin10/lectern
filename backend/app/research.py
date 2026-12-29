@@ -10,9 +10,11 @@ import re
 from typing import Any
 
 import httpx
+import numpy as np
 
+from . import matching
 from .config import settings
-from .scripts import bare_letters, has_han, terms
+from .scripts import SENTENCE_END, bare_letters, has_han, terms
 
 # Wikimedia rejects requests that advertise br/zstd encoding, which httpx does by default.
 UA = {"User-Agent": f"LecternLessonTool/2.0 ({settings.contact or 'educational research tool'})", "Accept-Encoding": "gzip"}
@@ -21,6 +23,8 @@ STOPWORDS = set(
     explain for from how identify in into is it its learn learners list of on or outline student students
     that the their them these this to understand use using what when which why will with your you""".split()
 )
+PIECE_CHARS = 200       # both chosen in docs/TUNING.md
+PARAGRAPH_WEIGHT = 0.5
 SOURCE_CHARS = 3000
 
 
@@ -66,22 +70,54 @@ def _tavily(query: str, include_domains: list[str] | None = None, max_results: i
     return resp.json().get("results", [])
 
 
-def select_relevant(text: str, terms: list[str], limit: int = SOURCE_CHARS) -> str:
-    """Keep the paragraphs that mention the lesson's terms, in their original order."""
+def select_relevant(text: str, questions: list[str], limit: int = SOURCE_CHARS) -> str:
+    """The parts of a long page that bear on the questions, in their original order.
+
+    Each question takes turns choosing its best few sentences, so one of them can't use up the space.
+    """
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n|\n(?==)", text) if len(p.strip()) > 40]
-    if sum(len(p) for p in paragraphs) <= limit:
+    if sum(len(p) + 2 for p in paragraphs) <= limit:
         return "\n\n".join(paragraphs)
-    scored = sorted(
-        range(len(paragraphs)),
-        key=lambda i: (-sum(1 for t in terms if re.search(rf"\b{re.escape(t)}", paragraphs[i].lower())), i),
-    )
-    keep, size = set(), 0
-    for i in [0] + scored:  # the lead paragraph gives context, so keep it
-        if i in keep or size + len(paragraphs[i]) > limit:
-            continue
-        keep.add(i)
-        size += len(paragraphs[i])
-    return "\n\n".join(paragraphs[i] for i in sorted(keep))
+    parts = [(n, piece) for n, p in enumerate(paragraphs) for piece in _pieces(p, min(PIECE_CHARS, limit // 3))]
+    texts = [t for _, t in parts]
+    around = [paragraphs[n] for n, _ in parts]
+    queues = []
+    for q in questions:
+        # A sentence often leaves its subject to the one before, so the paragraph counts too.
+        fit = matching.score(texts, q) + PARAGRAPH_WEIGHT * matching.score(around, q)
+        queues.append([int(i) for i in np.argsort(-fit, kind="stable") if fit[i] > 0])
+    keep, size = {0}, len(texts[0])  # the opening says what the page is about
+    while any(queues):
+        for queue in queues:
+            while queue:
+                i = queue.pop(0)
+                if i not in keep and size + len(texts[i]) + 2 <= limit:
+                    keep.add(i)
+                    size += len(texts[i]) + 2
+                    break
+    for i in range(len(texts)):  # room left, or no shared words because the page is in another language
+        if i not in keep:
+            if size + len(texts[i]) + 2 > limit:
+                break
+            keep.add(i)
+            size += len(texts[i]) + 2
+    out, before = "", None
+    for i in sorted(keep):
+        gap = "" if before is None else " " if i == before + 1 and parts[i][0] == parts[before][0] else "\n\n"
+        out, before = out + gap + texts[i], i
+    return out
+
+
+def _pieces(paragraph: str, size: int) -> list[str]:
+    """Whole sentences, joined up to about `size` characters."""
+    out: list[str] = []
+    for sentence in re.split(SENTENCE_END, paragraph):
+        for part in [sentence[i:i + 2 * size] for i in range(0, len(sentence), 2 * size)]:
+            if out and len(out[-1]) + len(part) < size:
+                out[-1] += " " + part
+            else:
+                out.append(part)
+    return out or [paragraph]
 
 
 def _word_hits(text: str, terms: list[str]) -> int:
@@ -122,7 +158,7 @@ def _web_mdn(queries: list[str], terms: list[str], title_terms: list[str]) -> li
             continue
         doc = resp.json().get("doc", {})
         sections = [_html_text((s.get("value") or {}).get("content") or "") for s in doc.get("body", [])]
-        text = select_relevant("\n\n".join(s for s in sections if s), terms)
+        text = select_relevant("\n\n".join(s for s in sections if s), [" ".join(terms)])
         if len(text) < 300:
             continue
         out.append({

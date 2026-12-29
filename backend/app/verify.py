@@ -100,8 +100,8 @@ def _sums(content: str) -> list[dict[str, Any]]:
         at = text.rfind(s["written"])
         out.append({
             "claim": s["text"], "verdict": "incorrect", "sources": [], "excerpt": text,
-            "note": f"This works out to {s['value']}, not {s['written']}. Checked by calculation.",
-            "fix": f"{text[:at]}{s['value']}{text[at + len(s['written']):]}" if text.count("=") == 1 else "", "_at": s["start"],
+            "note": f"This works out to {s['value']}, not {s['written'] or 'what is written'}. Checked by calculation.",
+            "fix": f"{text[:at]}{s['value']}{text[at + len(s['written']):]}" if s["written"] and text.count("=") == 1 else "", "_at": s["start"],
         })
     return out
 

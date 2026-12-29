@@ -8,3 +8,4 @@ __pycache__/
 .DS_Store
 *.zip
 backend/evals/runs/.unfinished/
+backend/evals/.data/

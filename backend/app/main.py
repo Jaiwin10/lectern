@@ -41,6 +41,7 @@ def _tidy(startup: bool = False) -> None:
     loop_db.purge_crops()
     answers.purge()
     pipeline.resume_waiting()
+    documents.resume_indexing()
 
 
 def _tidy_often(stop: threading.Event) -> None:

@@ -97,3 +97,37 @@ def test_long_questions_still_leave_a_readable_strip():
 def test_question_pages_without_a_strip_are_not_answers():
     with pytest.raises(scan.ScanError, match="No answer sheet"):
         scan.read_sheet(np.full((2000, 1400, 3), 255, np.uint8))
+
+
+def blurry(page, seed, blur=2.9):
+    rng = np.random.default_rng(seed)
+    return photograph(page, rng, angle=40 * seed, tilt=.05, shade=.5, blur=blur, noise=6, curl=1, quality=55, height=1500)
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_very_blurry_sheets_are_read_when_the_quiz_is_known(blank, seed):
+    number = scan.read_sheet(blank).sheet_no
+    page = mark(blank.copy(), 1, "C", np.random.default_rng(seed))
+    image = scan.images_from("p.jpg", blurry(page, seed))[0]
+    sheet = scan.read_sheet(image, QUIZ["id"])
+    assert (sheet.quiz_id, sheet.sheet_no) == (QUIZ["id"], number) and sheet.answers["Q2"] == "C"
+
+
+def test_another_quiz_is_never_taken_for_this_one(blank):
+    assert scan.read_sheet(blank, "ffa09e771bc2").quiz_id == QUIZ["id"]  # readable: says whose it is
+    image = scan.images_from("p.jpg", blurry(blank, 1, blur=3.4))[0]
+    try:
+        assert scan.read_sheet(image, "ffa09e771bc2").quiz_id == QUIZ["id"]
+    except scan.ScanError as exc:  # too blurry: refused, never guessed
+        assert "code" in str(exc)
+
+
+@pytest.mark.parametrize("corner", range(4))
+def test_a_thumb_may_cover_one_corner(blank, corner):
+    import cv2
+    from tests.photos import PX, at
+    rng = np.random.default_rng(corner)
+    page = mark(blank.copy(), 4, "D", rng)
+    cv2.circle(page, at(page, *sheets.MARKER_CENTRES[corner]), int(9 * PX), (120, 150, 205), -1)
+    sheet = scan.read_sheet(scan.images_from("p.jpg", photograph(page, rng))[0], QUIZ["id"])
+    assert sheet.answers == {"Q1": None, "Q2": None, "Q3": None, "Q4": None, "Q5": "D"} and not sheet.review
