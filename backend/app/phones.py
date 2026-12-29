@@ -21,7 +21,7 @@ from fastapi import APIRouter, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 from reportlab.graphics.barcode.qr import QrCodeWidget
 
-from . import db, loop_db, quiz, swap
+from . import classes, db, loop_db, quiz, swap
 from .config import settings
 from .schema import links, quizzes, responses
 
@@ -51,18 +51,18 @@ def any_open() -> bool:
         return conn.execute(sa.select(c.quiz_id).where(c.closed_at.is_(None), c.opened_at > time.time() - OPEN_FOR).limit(1)).first() is not None
 
 
-def open_link(quiz_id: str) -> None:
+def open_link(quiz_id: str, class_id: str | None = None) -> None:
     now = time.time()
     swap.to_state(quiz_id, "done", "talk", "again")
     with db.write() as conn:
         conn.execute(sa.select(quizzes.c.id).where(quizzes.c.id == quiz_id).with_for_update())
-        if conn.execute(links.update().where(links.c.quiz_id == quiz_id).values(opened_at=now, closed_at=None)).rowcount:
+        if conn.execute(links.update().where(links.c.quiz_id == quiz_id).values(opened_at=now, closed_at=None, class_id=class_id)).rowcount:
             return
         while True:
             code = "".join(secrets.choice(LETTERS) for _ in range(CODE_LENGTH))
             if not conn.execute(sa.select(links.c.code).where(links.c.code == code)).first():
                 break
-        conn.execute(links.insert().values(quiz_id=quiz_id, code=code, show_answers=False, opened_at=now, closed_at=None))
+        conn.execute(links.insert().values(quiz_id=quiz_id, code=code, show_answers=False, opened_at=now, closed_at=None, class_id=class_id))
 
 
 def change_link(quiz_id: str, **fields: Any) -> bool:
@@ -128,7 +128,9 @@ def _quiz(quiz_id: str) -> dict[str, Any]:
 
 def _swapped(quiz_id: str) -> dict[str, Any] | None:
     found = swap.get(quiz_id)
-    return swap.outcome(_quiz(quiz_id), found, loop_db.list_responses(quiz_id)) if found else None
+    link = get_link(quiz_id)
+    rows = [r for r in loop_db.list_responses(quiz_id) if link and r["class_id"] == link["class_id"]]
+    return swap.outcome(_quiz(quiz_id), found, rows) if found else None
 
 
 def _status(quiz_id: str) -> dict[str, Any]:
@@ -138,6 +140,7 @@ def _status(quiz_id: str) -> dict[str, Any]:
     return {
         "open": is_open(link), "used": bool(link), "code": link["code"] if link else None,
         "address": base, "url": url, "qr": qr_rows(url) if url else None,
+        "class_id": link["class_id"] if link else None,
         "show_answers": bool(link and link["show_answers"]), "answered": count(quiz_id),
         "swap": _swapped(quiz_id),
     }
@@ -150,11 +153,15 @@ def read_phones(quiz_id: str) -> dict[str, Any]:
 
 
 @teacher.post("/quizzes/{quiz_id}/phones")
-def open_phones(quiz_id: str) -> dict[str, Any]:
-    """Let phones in. Like printing, this locks the quiz."""
+def open_phones(quiz_id: str, class_id: str | None = None) -> dict[str, Any]:
+    """Let phones in, for one class if given. Like printing, this locks the quiz."""
     from . import student
 
     found = _quiz(quiz_id)
+    if class_id == classes.NO_CLASS:
+        class_id = None
+    if class_id and classes.get(class_id) is None:
+        raise HTTPException(404, "Class not found.")
     if address() is None:
         if not settings.student_port:
             raise HTTPException(409, "Set STUDENT_URL in .env to the address students can open, then restart Lectern.")
@@ -164,7 +171,7 @@ def open_phones(quiz_id: str) -> dict[str, Any]:
     except OSError as exc:
         raise HTTPException(409, f"Port {settings.student_port} is in use by another program. Set STUDENT_PORT to a free one in .env and restart Lectern.") from exc
     quiz.freeze(found)
-    open_link(quiz_id)
+    open_link(quiz_id, class_id)
     return _status(quiz_id)
 
 
@@ -195,7 +202,7 @@ def start_swap(quiz_id: str) -> dict[str, Any]:
             raise HTTPException(409, "Start this while the quiz is open, before students see the right answers.")
         if link["show_answers"]:
             raise HTTPException(409, "Students have already seen the right answers, so there's nothing left to explain.")
-        if not swap.begin(conn, found):
+        if not swap.begin(conn, found, link["class_id"]):
             raise HTTPException(409, "At least two phones need to answer first.")
         conn.execute(links.update().where(links.c.quiz_id == quiz_id).values(closed_at=time.time()))
     return _status(quiz_id)
@@ -234,18 +241,18 @@ def _view(link: dict[str, Any], found: dict[str, Any], lesson: dict[str, Any], m
     """Everything a phone is told. The answers are only here once they may be seen."""
     opened = is_open(link)
     swapping = swap.get(found["id"]) if mine else None
-    talking = swap.active(swapping)
+    task = swap.for_phone(found, swapping, mine) if swap.active(swapping) else None
     out: dict[str, Any] = {
         "title": lesson["title"], "language": lesson["language"], "open": opened, "sent": mine is not None,
         "questions": [], "answers": mine["answers"] if mine else None, "key": None,
-        "swap": swap.for_phone(found, swapping, mine) if talking else None,
+        "swap": task,
     }
     if opened or mine:
         out["questions"] = [
             {"id": q["id"], "text": q["text"], "options": [{"key": o["key"], "text": o["text"]} for o in q["options"]]}
             for q in found["questions"]
         ]
-    if mine and not talking and (link["show_answers"] or not opened):
+    if mine and not task and (link["show_answers"] or not opened):
         out["key"] = {
             q["id"]: {"right": next((o["key"] for o in q["options"] if o["correct"]), None), "why": q["explanation"]}
             for q in found["questions"]
@@ -286,6 +293,7 @@ def send(code: str, body: Answers, response: Response, x_lectern_phone: Annotate
             mine = {
                 "id": db.new_id(), "quiz_id": found["id"], "sheet_no": _seat(found["id"], x_lectern_phone), "source": "phone",
                 "status": "counted", "answers": {i: body.answers.get(i) for i in ids}, "review": {}, "created_at": time.time(), "again": None,
+                "class_id": link["class_id"],
             }
             conn.execute(responses.insert().values(**mine))
     return _view(link, found, lesson, mine)  # type: ignore[arg-type]

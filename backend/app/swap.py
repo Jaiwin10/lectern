@@ -123,21 +123,25 @@ def active(swap: dict[str, Any] | None) -> bool:
     return bool(swap) and swap["state"] != "done" and time.time() - swap["started_at"] < LASTS
 
 
-def here(conn: sa.Connection, quiz_id: str) -> list[dict[str, Any]]:
-    """Phones that answered in this sitting."""
+def here(conn: sa.Connection, quiz_id: str, class_id: str | None) -> list[dict[str, Any]]:
+    """Phones that answered in this sitting. The class before may have used the same quiz an hour ago."""
     c = responses.c
-    return db.many(conn, sa.select(responses).where(c.quiz_id == quiz_id, c.source == "phone", c.created_at > time.time() - RECENT))
+    mine = c.class_id == class_id if class_id else c.class_id.is_(None)
+    return db.many(conn, sa.select(responses).where(c.quiz_id == quiz_id, mine, c.source == "phone", c.created_at > time.time() - RECENT))
 
 
-def begin(conn: sa.Connection, quiz: dict[str, Any]) -> int:
+def begin(conn: sa.Connection, quiz: dict[str, Any], class_id: str | None = None) -> int:
     """Match everyone here. Returns the number of groups, or 0 if there are too few people."""
-    people = {r["id"]: r["answers"] for r in here(conn, quiz["id"])}
+    people = {r["id"]: r["answers"] for r in here(conn, quiz["id"], class_id)}
     if len(people) < 2:
         return 0
     groups = match(quiz, people)
+    was = get(quiz["id"], conn)
+    # Keep what other classes did with this quiz, so their results still show it.
+    past = [{**g, "past": True} for g in (was["groups"] if was else []) if not any(m["id"] in people for m in g["members"])]
     conn.execute(swaps.delete().where(swaps.c.quiz_id == quiz["id"]))
-    conn.execute(responses.update().where(responses.c.quiz_id == quiz["id"]).values(again=None))
-    conn.execute(swaps.insert().values(quiz_id=quiz["id"], state="talk", groups=groups, started_at=time.time()))
+    conn.execute(responses.update().where(responses.c.id.in_(list(people))).values(again=None))
+    conn.execute(swaps.insert().values(quiz_id=quiz["id"], state="talk", groups=past + groups, started_at=time.time()))
     return len(groups)
 
 
@@ -151,6 +155,8 @@ def to_state(quiz_id: str, state: str, *came_from: str) -> bool:
 
 def for_phone(quiz: dict[str, Any], swap: dict[str, Any], mine: dict[str, Any]) -> dict[str, Any] | None:
     for group in swap["groups"]:
+        if group.get("past"):
+            continue
         me = next((m for m in group["members"] if m["id"] == mine["id"]), None)
         if me:
             return {
@@ -165,11 +171,14 @@ def outcome(quiz: dict[str, Any], swap: dict[str, Any] | None, rows: list[dict[s
     if not swap:
         return None
     by_id = {r["id"]: r for r in rows}
+    groups = [g for g in swap["groups"] if any(m["id"] in by_id for m in g["members"])]
+    if not groups:
+        return None
     questions = {q["id"]: q for q in quiz["questions"]}
     per_question: dict[str, dict[str, int]] = {}
     ideas: dict[str, dict[str, int]] = {}
     waiting = asked = 0
-    for m in (m for g in swap["groups"] for m in g["members"] if m["gets"]):
+    for m in (m for g in groups for m in g["members"] if m["gets"]):
         row, q = by_id.get(m["id"]), questions[m["gets"]]
         if row is None:
             continue
@@ -188,7 +197,7 @@ def outcome(quiz: dict[str, Any], swap: dict[str, Any] | None, rows: list[dict[s
             one["asked"] += 1
             one["still"] += idea.get(now) == held
     return {
-        "state": swap["state"], "groups": len(swap["groups"]), "started_at": swap["started_at"], "asked": asked, "answered": asked - waiting,
+        "state": swap["state"], "groups": len(groups), "started_at": swap["started_at"], "asked": asked, "answered": asked - waiting,
         "right": sum(e["right"] for e in per_question.values()), "ideas": ideas,
-        "both_ways": sum(1 for g in swap["groups"] if all(m["gives"] and m["gets"] for m in g["members"])),
+        "both_ways": sum(1 for g in groups if all(m["gives"] and m["gets"] for m in g["members"])),
     }

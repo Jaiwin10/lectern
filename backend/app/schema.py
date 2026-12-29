@@ -124,8 +124,8 @@ responses = sa.Table(
     sa.Column("answers", json_type(), nullable=False),   # {"Q1": "A" or null}; unsettled ones are absent
     sa.Column("review", json_type(), nullable=False),    # {"Q2": {"marks": [...], "crop": "data:..."}}
     sa.Column("created_at", sa.Double, nullable=False),
-    sa.Column("source", sa.Text, nullable=False, server_default="sheet"),  # sheet, phone
     sa.Column("class_id", sa.Text),
+    sa.Column("source", sa.Text, nullable=False, server_default="sheet"),  # sheet, phone
     sa.Column("again", json_type()),  # {"Q3": "A"} after a partner explained it
     sa.Index("responses_quiz", "quiz_id", "sheet_no"),
 )
@@ -138,6 +138,7 @@ links = sa.Table(
     sa.Column("show_answers", sa.Boolean, nullable=False, server_default=sa.false()),  # before the quiz closes
     sa.Column("opened_at", sa.Double, nullable=False),
     sa.Column("closed_at", sa.Double),
+    sa.Column("class_id", sa.Text),  # where answers sent now are filed
 )
 
 # Students explaining questions to each other after a quiz on phones.

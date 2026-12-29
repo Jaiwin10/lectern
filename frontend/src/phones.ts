@@ -11,6 +11,8 @@ export interface PhoneStatus {
   /** The QR code as rows of 0 and 1. */
   qr: string[] | null
   show_answers: boolean
+  /** Where answers sent now are filed. */
+  class_id: string | null
   answered: number
   swap: SwapOutcome | null
 }
@@ -48,7 +50,8 @@ export const phones = {
   swap: (quizId: string) => call(quizId, 'swap', { method: 'POST' }),
   swapTo: (quizId: string, step: 'again' | 'done') => call(quizId, `swap/${step}`, { method: 'POST' }),
   status: (quizId: string) => call(quizId),
-  open: (quizId: string) => call(quizId, 'phones', { method: 'POST' }),
+  /** With a class, answers are filed under it. */
+  open: (quizId: string, classId?: string | null) => call(quizId, `phones${classId ? `?class_id=${classId}` : ""}`, { method: 'POST' }),
   close: (quizId: string) => call(quizId, 'phones/close', { method: 'POST' }),
   showAnswers: (quizId: string, show: boolean) =>
     call(quizId, 'phones', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ show_answers: show }) }),

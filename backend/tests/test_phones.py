@@ -66,7 +66,9 @@ def test_the_qr_code_scans(desk, quiz_id):
     s = desk.post(f"/api/quizzes/{quiz_id}/phones").json()
     cells = np.array([[0 if c == "1" else 255 for c in row] for row in s["qr"]], np.uint8)
     picture = np.pad(np.kron(cells, np.ones((8, 8), np.uint8)), 40, constant_values=255)
-    assert cv2.QRCodeDetector().detectAndDecode(picture)[0] == s["url"]
+    # OpenCV misses about one random code in 150 at any single size, so look at a few, as a camera would.
+    seen = {cv2.QRCodeDetector().detectAndDecode(cv2.resize(picture, None, fx=f, fy=f, interpolation=cv2.INTER_AREA))[0] for f in (1, 0.7, 0.5)}
+    assert s["url"] in seen
 
 
 def test_a_phone_never_sees_the_key_before_it_may(desk, phone, quiz_id, code):
@@ -215,3 +217,20 @@ def test_a_taken_port_is_explained(desk, quiz_id, port):
         other.listen()
         r = desk.post(f"/api/quizzes/{quiz_id}/phones")
     assert r.status_code == 409 and "STUDENT_PORT" in r.json()["detail"]
+
+
+def test_phone_answers_are_filed_under_the_class_that_is_answering(desk, phone, quiz_id):
+    first, second = (desk.post("/api/classes", json={"name": db.new_id()}).json()["id"] for _ in range(2))
+    s = desk.post(f"/api/quizzes/{quiz_id}/phones?class_id={first}").json()
+    assert s["class_id"] == first
+    assert send(phone, s["code"], WRONG).status_code == 200
+    desk.post(f"/api/quizzes/{quiz_id}/phones/close")
+    assert desk.post(f"/api/quizzes/{quiz_id}/phones?class_id={second}").json()["code"] == s["code"]
+    assert send(phone, s["code"], RIGHT, B).status_code == 200
+    send(phone, s["code"], RIGHT)  # the first phone again: nothing changes
+    results = desk.get(f"/api/quizzes/{quiz_id}/results").json()
+    assert [(c["class_id"], c["respondents"]) for c in results["classes"]] == [(first, 1), (second, 1)] and results["phones"] == 2
+    assert "class_id" not in look(phone, s["code"]).text  # phones aren't told
+    assert desk.post(f"/api/quizzes/{quiz_id}/phones?class_id=ghost").status_code == 404
+    desk.delete(f"/api/classes/{second}")
+    assert desk.get(f"/api/quizzes/{quiz_id}/phones").json()["class_id"] is None

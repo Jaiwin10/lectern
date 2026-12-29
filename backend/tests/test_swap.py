@@ -136,3 +136,28 @@ def test_a_guess_is_only_taken_before_answers(desk, phone, quiz_id, code):  # no
     send(phone, code, RIGHT)
     assert desk.put(url, json={"guess": good}).status_code == 409
     assert desk.get(f"/api/quizzes/{quiz_id}/results").json()["guess"] == good
+
+
+def test_back_to_back_classes_are_never_mixed(desk, phone, quiz_id):  # noqa: F811
+    """Two classes take the same quiz in one morning."""
+    first, second = (desk.post("/api/classes", json={"name": f"{quiz_id} {n}"}).json()["id"] for n in "AB")
+    opened = f"/api/quizzes/{quiz_id}/phones?class_id="
+    code = desk.post(opened + first).json()["code"]  # noqa: F811
+    for n in (1, 2):
+        send(phone, code, person(f"Q{n}"), token(n))
+    desk.post(f"/api/quizzes/{quiz_id}/swap")
+    desk.post(f"/api/quizzes/{quiz_id}/swap/again")
+    for n in (1, 2):
+        phone.post(f"/api/join/{code}/again", json={"answer": "A"}, headers={"X-Lectern-Phone": token(n)})
+    desk.post(f"/api/quizzes/{quiz_id}/swap/done")
+
+    desk.post(opened + second)
+    for n in (3, 4, 5):
+        send(phone, code, person(f"Q{n}"), token(n))
+    s = desk.post(f"/api/quizzes/{quiz_id}/swap").json()
+    assert s["swap"]["groups"] == 1 and s["swap"]["asked"] == 3
+    assert look(phone, code, token(3)).json()["swap"] and look(phone, code, token(1)).json()["swap"] is None
+    assert look(phone, code, token(1)).json()["key"]  # the first class keeps its answers
+    of = lambda c: desk.get(f"/api/quizzes/{quiz_id}/results?class_id={c}").json()["swap"]  # noqa: E731
+    assert (of(first)["asked"], of(first)["answered"], of(first)["right"]) == (2, 2, 2)
+    assert (of(second)["asked"], of(second)["answered"]) == (3, 0)
