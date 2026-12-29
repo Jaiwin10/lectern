@@ -27,11 +27,13 @@ class LLMError(RuntimeError):
 
 
 class _Retryable(Exception):
-    def __init__(self, message: str, retry_after: float | None = None):
+    def __init__(self, message: str, retry_after: float | None = None, stalled: bool = False):
         super().__init__(message)
         self.retry_after = retry_after
+        self.stalled = stalled
 
 
+JSON_ATTEMPTS = 3
 ATTEMPTS = 7  # about 3 minutes of patience: overloaded models usually recover, and jobs run in the background
 _RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
 def _throttle(model: str) -> None:
@@ -65,7 +67,7 @@ def _post(url: str, headers: dict[str, str], payload: dict[str, Any], timeout: f
     try:
         resp = httpx.post(url, headers=headers, json=payload, timeout=timeout)
     except httpx.TimeoutException as exc:
-        raise _Retryable("the request timed out") from exc
+        raise _Retryable("the request timed out", stalled=True) from exc
     except httpx.TransportError as exc:
         raise _Retryable(f"network error: {exc}") from exc
     if resp.status_code == 429 and "PerDay" in resp.text:
@@ -78,6 +80,7 @@ def _post(url: str, headers: dict[str, str], payload: dict[str, Any], timeout: f
         raise _Retryable(
             f"HTTP {resp.status_code}: {_error_text(resp)}",
             float(retry_after) if retry_after and retry_after.isdigit() else None,
+            stalled=resp.status_code in (502, 504),
         )
     if resp.status_code >= 400:
         raise LLMError(f"{settings.llm_provider} rejected the request (HTTP {resp.status_code}): {_error_text(resp)}")
@@ -112,7 +115,7 @@ def _gemini(system: str, prompt: str, model: str, json_mode: bool, max_tokens: i
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": config,
         },
-        timeout=300,
+        timeout=120 if reason else 300,
     )
     candidates = data.get("candidates") or []
     if not candidates:
@@ -198,6 +201,8 @@ def complete(
         except _Retryable as exc:
             last = exc
             log.warning("%s failed, attempt %d: %s", model, attempt + 1, exc)
+            if exc.stalled:
+                reason = False  # reasoning sometimes never ends; a plain answer beats none
             if attempt < ATTEMPTS - 1:
                 time.sleep(min(exc.retry_after or 4 * (attempt + 1) ** 2, 45))
     raise LLMError(f"{provider} kept failing after {ATTEMPTS} attempts ({last}). The model may be overloaded. Retry in a few minutes.")
@@ -211,7 +216,8 @@ _LATEX = re.compile(
 _BAD_ESCAPE = re.compile(r'(?<!\\)((?:\\\\)*)\\(?!["\\/bfnrtu])')
 
 
-def parse_json(text: str) -> dict[str, Any]:
+def parse_json(text: str, list_key: str | None = None) -> dict[str, Any]:
+    """`list_key` names the wrapper to add when a model returns only the list inside it."""
     cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
     for candidate in (cleaned, cleaned[cleaned.find("{") : cleaned.rfind("}") + 1]):
         if not candidate:
@@ -222,16 +228,23 @@ def parse_json(text: str) -> dict[str, Any]:
             continue
         if isinstance(value, dict):
             return value
+        if isinstance(value, list) and list_key:
+            return {list_key: value}
     raise LLMError("The model's answer was not valid JSON. Retry this step.")
 
 
-def complete_json(system: str, prompt: str, **kwargs: Any) -> dict[str, Any]:
-    text = complete(system, prompt, json_mode=True, **kwargs)
-    try:
-        return parse_json(text)
-    except LLMError:
-        retry_prompt = prompt + "\n\nYour previous answer was not valid JSON. Reply with one valid JSON object only."
-        return parse_json(complete(system, retry_prompt, json_mode=True, **kwargs))
+def complete_json(system: str, prompt: str, *, list_key: str | None = None, **kwargs: Any) -> dict[str, Any]:
+    ask = prompt
+    for attempt in range(JSON_ATTEMPTS):
+        text = complete(system, ask, json_mode=True, **kwargs)
+        try:
+            return parse_json(text, list_key)
+        except LLMError:
+            log.warning("answer was not valid JSON (attempt %d, %d characters, ends %r)", attempt + 1, len(text), text[-60:])
+            if attempt == JSON_ATTEMPTS - 1:
+                raise
+            ask = prompt + "\n\nYour previous answer was not valid JSON. Reply with one valid JSON object only."
+    raise AssertionError("unreachable")
 
 
 # ---------------------------------------------------------------- embeddings

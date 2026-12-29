@@ -196,6 +196,12 @@ def place_pictures(text: str, images: list[dict[str, Any]]) -> str:
     return re.sub(r"!\[([^\]]*)\]\(([^)]*)\)", swap, text)
 
 
+def _correction_note(changed: list[dict[str, Any]]) -> str:
+    citations = sum(1 for c in changed if c.get("wrong_citations"))
+    parts = [f"{len(changed) - citations} statement(s)"] * (len(changed) > citations) + [f"{citations} citation(s)"] * bool(citations)
+    return f"AI corrected {' and '.join(parts)} after checking every claim"
+
+
 def _draft(lesson: dict[str, Any]) -> None:
     plan, research = lesson["plan"], lesson["research"]
     ideas = loop_db.list_misconceptions(lesson["id"])
@@ -220,7 +226,7 @@ def _draft(lesson: dict[str, Any]) -> None:
         log.warning("correction pass failed, keeping the draft for review: %s", exc)
         changed = []
     if changed:
-        db.save_content(lesson["id"], corrected, f"AI corrected {len(changed)} statement(s) after checking every claim against the sources", "ai")
+        db.save_content(lesson["id"], corrected, _correction_note(changed), "ai")
     # Older reviews no longer describe this text.
     db.update_lesson(lesson["id"], qc_facts=None, qc_teaching=None, qc_class=None)
 

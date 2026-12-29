@@ -39,11 +39,11 @@ There are two ways to tune a model. **Tuning the system** (prompts, evidence, ch
 - [x] **4. Topic plan.** `planner.py`: content forms, timed sections, evidence questions, misunderstandings from ERIC studies. Tests: minutes always add up; edits are validated; a made-up study quote becomes "AI suggestion".
 - [x] **5. Writing and checking.** Writer prompt built from the plan; `verify.py` checks every claim section by section; corrections before delivery are recorded in History; equations, Mermaid and credited Commons pictures; sanitised export. Tests per rule.
 - [ ] **6. Benchmark.** `evals/`: plant errors in real lessons across 6 subjects, measure catches and false alarms, compare the old checker, the new checker and models. Publish `docs/EVALUATION.md` with raw counts, including poor results.
-- [ ] **7. Live lessons** in 6 subjects plus one other language on the production stack, read critically, then documentation and push.
+- [x] **7. Live lessons** in 6 subjects plus one other language on the production stack, read critically, then documentation and push.
 
 ## Outcome so far
 
-- Tasks 1 to 5 are done. **Task 6 is partly done:** 4 lessons and 40 errors measured, of the 12 lessons in 6 subjects the design asks for. **Task 7 is partly done:** see the open items.
+- Tasks 1 to 5 are done. **Task 6 is partly done:** 4 lessons and 40 errors measured, of the 12 lessons in 6 subjects the design asks for. Task 7 is done: seven lessons in seven subjects, one of them in Spanish, ran on Postgres, Redis and Celery, and measured within 8% of their planned length.
 - **Found by running it live:** research accepted plenty of sources that didn't answer the lesson's questions (coverage now decides); lengthening failed silently on text with equations (sections are now expanded one at a time in plain Markdown); article clean-up took 4.5 seconds and now takes 0.05; quick jobs waited behind whole lessons (they have their own queue).
 - **Dropped:** Wikibooks, whose community pages added little for the extra requests. Original upload files aren't stored, so S3-compatible storage isn't needed yet.
-- **Open:** pictures from Commons are tested with sample data only, because Wikimedia limited this network. Lessons haven't been read by subject teachers. The strongest writing model was overloaded, so live lessons used a lightweight one. Too many flags on law lessons.
+- **Open:** pictures from Commons are tested with sample data only, because Wikimedia limited this network. Lessons haven't been read by subject teachers. The strongest writing model was overloaded, so live lessons used a lightweight one. Citation flags are still frequent on law and maths lessons.

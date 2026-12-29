@@ -65,7 +65,7 @@ def relevant(research: dict[str, Any], passage: str, most: int = 6) -> dict[str,
 
 def _check(lesson: dict[str, Any], content: str, passage: str, model: str) -> list[dict[str, Any]]:
     focused = {**lesson, "research": relevant(lesson["research"] or {}, passage)}
-    data = llm.complete_json(prompts.FACTS_SYSTEM, prompts.claims_prompt(focused, passage), model=model, temperature=0.1, reason=REASON)
+    data = llm.complete_json(prompts.FACTS_SYSTEM, prompts.claims_prompt(focused, passage), model=model, temperature=0.1, reason=REASON, list_key="claims")
     out = []
     for c in data.get("claims") or []:
         if not isinstance(c, dict) or not str(c.get("claim") or "").strip():
@@ -77,6 +77,13 @@ def _check(lesson: dict[str, Any], content: str, passage: str, model: str) -> li
             "note": str(c.get("note") or ""), "excerpt": content[span[0]:span[1]] if span else "",
             "fix": str(c.get("fix") or "").strip() if verdict not in SOUND else "", "_at": span[0] if span else len(content),
         })
+        # A true sentence with a wrong citation keeps its words and loses the citation.
+        wrong = {str(i) for i in c.get("wrong_citations") or []} & set(checks.cited_ids(out[-1]["excerpt"]))
+        if verdict in SOUND and wrong:
+            out[-1].update(
+                wrong_citations=sorted(wrong), note=f"True, but {', '.join(sorted(wrong))} doesn't say it.",
+                fix=re.sub(r"\s*\[(" + "|".join(map(re.escape, wrong)) + r")\]", "", out[-1]["excerpt"]),
+            )
     return out
 
 
@@ -102,26 +109,32 @@ def claims(lesson: dict[str, Any], content: str, model: str | None = None) -> li
 
 
 def issues(found: list[dict[str, Any]], content: str) -> list[dict[str, Any]]:
-    """Every claim that isn't sound, as a recommendation the teacher can apply."""
+    """Every claim that isn't sound, and every wrong citation, as a recommendation the teacher can apply."""
     out = []
     for c in found:
-        if c["verdict"] in SOUND:
+        miscited = bool(c.get("wrong_citations"))
+        if c["verdict"] in SOUND and not miscited:
             continue
         headings = re.findall(r"^##\s+(?!#)(.+?)\s*$", content[: max(content.find(c["excerpt"]), 0)], re.M) if c["excerpt"] else []
         out.append({
-            "severity": SEVERITY[c["verdict"]], "category": "accuracy" if c["verdict"] != "unsupported" else "evidence",
+            "severity": "low" if miscited else SEVERITY[c["verdict"]],
+            "category": "citation" if miscited else "evidence" if c["verdict"] == "unsupported" else "accuracy",
             "location": headings[-1] if headings else "", "excerpt": c["excerpt"],
-            "problem": f"{c['claim']} ({c['verdict']})", "suggestion": c["note"],
+            "problem": f"{c['claim']} ({'wrong citation' if miscited else c['verdict']})", "suggestion": c["note"],
             "fix": {"type": "replace" if c["fix"] and c["excerpt"] else "none", "text": c["fix"]},
         })
     return out
 
 
 def correct(lesson: dict[str, Any], content: str) -> tuple[str, list[dict[str, Any]]]:
-    """Fix unsound claims in a fresh draft. Returns the new text and what was changed."""
+    """Fix wrong or misleading claims and remove wrong citations in a fresh draft.
+
+    A claim that is only unproven is left for the teacher: rewriting it tends to replace something
+    true with something vague. Returns the new text and what was changed.
+    """
     changed = []
     for c in claims(lesson, content):
-        if c["verdict"] in SOUND or not c["fix"] or not c["excerpt"] or c["fix"] == c["excerpt"]:
+        if c["verdict"] == "unsupported" or not c["fix"] or not c["excerpt"] or c["fix"] == c["excerpt"]:
             continue
         span = checks.find_span(content, c["excerpt"])
         # A "fix" that rewrites far more than the claim isn't a correction. Leave it for review.

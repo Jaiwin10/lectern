@@ -21,7 +21,7 @@ HERE = Path(__file__).parent
 
 
 def every_claim(lesson: dict, content: str, model: str) -> list[str]:
-    return [c["excerpt"] for c in verify.claims(lesson, content, model) if c["verdict"] not in verify.SOUND]
+    return [c["excerpt"] for c in verify.claims(lesson, content, model) if c["verdict"] not in verify.SOUND or c.get("wrong_citations")]
 
 
 CHECKERS = {"sampled": baseline.check, "every_claim": every_claim}
