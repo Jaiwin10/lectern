@@ -5,7 +5,7 @@ import { GoLink, useGo } from '../fx/go'
 import { findPassage, paintMarks } from '../fx/mark'
 import { isCalm } from '../fx/motion'
 import type { Layer, Lesson, LessonSummary, StepName } from '../types'
-import { STEP_ORDER, planStep, readStorage, writeStorage } from '../util'
+import { STEP_ORDER, clockTime, planStep, readStorage, resumesAt, writeStorage } from '../util'
 import { Editor } from './Editor'
 import { ClassLoop } from './class/ClassLoop'
 import { Glass } from './Glass'
@@ -94,6 +94,14 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
     const timer = window.setInterval(load, 1500)
     return () => window.clearInterval(timer)
   }, [polling, load])
+
+  // A lesson that is waiting for tomorrow's allowance starts again without anyone pressing anything.
+  const sleeping = !!lesson && !polling && !!resumesAt(lesson)
+  useEffect(() => {
+    if (!sleeping) return
+    const timer = window.setInterval(load, 60_000)
+    return () => window.clearInterval(timer)
+  }, [sleeping, load])
 
   const dirty = draft !== null && lesson !== null && draft !== lesson.content
   useEffect(() => {
@@ -277,8 +285,9 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
 
   // The teacher asked to see the plan first, and nothing has been researched yet.
   const shaping = !!lesson.plan && !lesson.content && !polling && lesson.steps.research.status === 'idle'
+  const later = resumesAt(lesson)
   const planFailed = !lesson.content && planStep(lesson)?.status === 'failed'
-  const tooFew = !lesson.content && lesson.steps.research.status === 'failed' && !!lesson.research?.thin
+  const tooFew = !lesson.content && lesson.steps.research.status === 'failed' && !later && !!lesson.research?.thin
 
   return (
     <>
@@ -347,7 +356,8 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
         <div className="notice"><p>{lesson.plan.country_note}</p><GoLink kind="tab" className="btn" to={`/lessons/${lesson.id}/plan`}>Choose the country</GoLink></div>
       )}
       {planFailed && (
-        <div className="notice bad"><p>The lesson couldn’t be planned. {planStep(lesson)?.error}</p><button className="btn" onClick={() => run('plan')}>Plan it again</button></div>
+        later ? <div className="notice"><p><b>Waiting until {clockTime(later)}.</b> Today’s free AI allowance is used up. Lectern goes on by itself then, so you can close this page.</p><button className="btn" onClick={() => run('plan')}>Try now</button></div>
+        : <div className="notice bad"><p>The lesson couldn’t be planned. {planStep(lesson)?.error}</p><button className="btn" onClick={() => run('plan')}>Plan it again</button></div>
       )}
       {tooFew && tab === 'lesson' && (
         <div className="too-few">

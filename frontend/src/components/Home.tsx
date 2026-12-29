@@ -4,6 +4,7 @@ import { ApiError, api, errorText } from '../api'
 import { useGo } from '../fx/go'
 import { TOPICS } from '../sample'
 import type { LessonSummary, ServerStatus } from '../types'
+import { clockTime } from '../util'
 import { Blank } from './Blank'
 import { Check } from './Check'
 import { Features } from './Features'
@@ -66,6 +67,7 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
       setSending(false)
     }
   }
+  const later = status?.llm.waiting_until
   const problem = fields.title ?? fields.objective ?? error
 
   return (
@@ -94,6 +96,8 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
               <p className="error" role="alert">
                 Add an API key for {status.llm.provider} to the <code>.env</code> file, then restart Lectern.
               </p>
+            ) : later ? (
+              <p><b>Today’s free AI allowance is used up.</b> You can still start: Lectern will write this lesson by itself, from {clockTime(later)}.</p>
             ) : (
               <p>Type over any underlined words, or press a bubble. It reads its sources first, so a lesson takes a few minutes.</p>
             )}

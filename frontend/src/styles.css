@@ -186,6 +186,7 @@ html[data-turn='tab']::view-transition-new(root) { animation-duration: 0.22s; }
 .menu-list button[aria-current]:not(:has(svg))::after { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #ff9a92; }
 .menu-list button:hover, .menu-list button:focus-visible { background: var(--red); outline-offset: -3px; outline-color: #fff; }
 .menu-list button span { color: #e9c6c4; font-size: 15px; }
+.menu-note { max-width: 330px; padding: 10px 18px 12px; color: #f3d6d3; font-size: 15px; line-height: 1.4; white-space: normal; }
 .menu-list em { overflow: hidden; max-width: 230px; text-overflow: ellipsis; font-style: normal; }
 .menu-list.up { top: auto; bottom: calc(100% + 12px); transform-origin: 40px 100%; }
 .menu-list.wide { display: grid; grid-template-columns: 1fr 1fr; min-width: 340px; }
@@ -198,11 +199,12 @@ html[data-turn='tab']::view-transition-new(root) { animation-duration: 0.22s; }
 .files small { color: var(--ink-2); font-weight: 450; }
 .files button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; font-size: 22px; line-height: 1; }
 .files button:hover { background: var(--tint); }
-.press::after { content: 'Drop your file to build the lesson on it'; position: absolute; inset: 14px; z-index: 20; display: grid; place-items: center; border-radius: 24px; background: rgb(255 244 242 / 0.94); color: var(--red); font-size: clamp(28px, 3.4vw, 54px); font-weight: 600; letter-spacing: -0.03em; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.press::after { content: attr(data-drop); padding: 6vw; text-align: center; text-wrap: balance; position: absolute; inset: 14px; z-index: 20; display: grid; place-items: center; border-radius: 24px; background: rgb(255 244 242 / 0.94); color: var(--red); font-size: clamp(24px, 2.6vw, 42px); line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
 .press.dropping::after { opacity: 1; }
 .press-go .plan-first { flex: 1 0 100%; color: #fff; margin-top: -8px; }
 .press .switch input:checked + span { background: #fff; }
 .pill.on-glass > .menu > button { color: #fff; }
+@media (hover: hover) { .pill.on-glass > .menu > button:not([aria-current]):hover { color: #ffd0ca; } }
 
 .plan { max-width: 1080px; }
 .plan-head p { margin-top: 14px; max-width: 56ch; font-size: 19px; }
@@ -825,8 +827,9 @@ input.o-text:focus { outline: none; border-color: var(--red-mid); }
   .big { font-size: 34px; }
   .says-b { padding: 15px 20px 16px; border-radius: 26px 26px 26px 7px; }
   .ask-row { grid-template-columns: 1fr; }
-  .setup .menu:nth-of-type(n + 3) .menu-list { left: auto; right: 0; }
-  .menu-list.wide { min-width: 290px; }
+  .setup .menu { position: static; }
+  .setup .menu-list { left: 0; right: 0; min-width: 0; }
+  .menu-note { max-width: none; }
   .setup .pill > .menu > button { padding: 0 11px; font-size: 16px; }
   .setup .pill > .menu > button svg { display: none; }
   .setup .pill { flex-wrap: wrap; overflow: visible; }

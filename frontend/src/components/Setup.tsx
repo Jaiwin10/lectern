@@ -71,6 +71,11 @@ export function SetupRow({ status, setup, onChange, drop }: {
     return () => { el.removeEventListener('dragover', over); el.removeEventListener('dragleave', out); el.removeEventListener('drop', put) }
   }, [drop])
 
+  // Said before a file is chosen, because it can't be taken back afterwards.
+  const privacy = !status || status.llm.stays_here ? null
+    : status.llm.provider === 'gemini' ? 'Text from your file is sent to Google. With a free key, Google may use it to improve its products, and people may read it. Don’t upload anything confidential.'
+    : 'Text from your file is sent to an AI company. Don’t upload anything confidential.'
+  useEffect(() => { drop.current?.setAttribute('data-drop', `Drop your file to build the lesson on it.${privacy ? ` ${privacy}` : ''}`) }, [drop, privacy])
   const levels = status?.levels ?? [], languages = status?.languages ?? []
   const level = levels.find((l) => l.id === setup.level), language = languages.find((l) => l.id === setup.language)
   const mine = files.filter((f) => setup.document_ids.includes(f.id))
@@ -87,6 +92,7 @@ export function SetupRow({ status, setup, onChange, drop }: {
           {languages.map((l) => <button type="button" key={l.id} aria-current={l.id === setup.language || undefined} onClick={() => onChange({ language: l.id })}>{l.name}</button>)}
         </Menu>
         <Menu label={sending ? 'Reading…' : 'Your files'} up>
+          {privacy && <p className="menu-note">{privacy}</p>}
           <button type="button" onClick={() => input.current?.click()}><b>Choose a file</b><span>PDF, Word, PowerPoint, text</span></button>
           {files.slice(0, 6).map((f) => (
             <button type="button" key={f.id} aria-current={setup.document_ids.includes(f.id) || undefined} onClick={() => toggle(f.id)}>
