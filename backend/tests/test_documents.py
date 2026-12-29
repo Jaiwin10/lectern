@@ -167,6 +167,7 @@ def test_stopped_indexing_is_continued_one_file_at_a_time(monkeypatch):
     from app.schema import documents as table
     with documents.db.write() as conn:
         conn.execute(table.delete())
+        conn.execute(documents.jobs_table.delete())  # uploads in other tests may still be indexing
     first, second = documents.add("first.pdf", pdf()), documents.add("second.pdf", pdf())
     sent = []
     monkeypatch.setattr(jobs, "submit", lambda kind, lesson, args: sent.append(args["document_id"]))
@@ -177,3 +178,10 @@ def test_stopped_indexing_is_continued_one_file_at_a_time(monkeypatch):
     documents.resume_indexing()
     assert sent[1:] == [second["id"]]
     assert documents.resume_indexing(documents.time.time() + 8 * 86_400) == 0  # gives up after a week
+    monkeypatch.undo()
+    with documents.db.write() as conn:  # one is already at work, so the next waits its turn
+        conn.execute(documents.jobs_table.insert().values(id="busy", kind="index_document", args={"document_id": "x"}, status="running", created_at=documents.time.time()))
+    monkeypatch.setattr(llm, "is_configured", lambda: True)
+    assert documents.resume_indexing() == 0
+    with documents.db.write() as conn:
+        conn.execute(documents.jobs_table.delete().where(documents.jobs_table.c.id == "busy"))
