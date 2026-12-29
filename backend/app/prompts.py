@@ -240,7 +240,7 @@ LESSON TITLE: {title}
 LEARNING OBJECTIVE: {objective}
 AUDIENCE: {audience}
 
-TIMING MEASURED BY THE TOOL (150 words/min reading; activities take their planned time):
+TIMING MEASURED BY THE TOOL (130 words/min reading; activities take their planned time):
 {timing}
 
 LESSON:

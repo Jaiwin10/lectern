@@ -1,188 +1,250 @@
-"""SQLite storage. Every change to lesson text is also written to `versions`,
-so no edit, AI draft or applied fix is ever lost."""
+"""Lesson storage on SQLAlchemy: SQLite for local use, Postgres in production.
+
+Every change to lesson text is also written to `versions`, so no edit, AI draft
+or applied fix is ever lost.
+"""
 
 from __future__ import annotations
 
-import json
-import sqlite3
 import time
 import uuid
 from contextlib import contextmanager
+from functools import lru_cache
+from pathlib import Path
 from typing import Any, Iterator
 
+import sqlalchemy as sa
+from alembic import command
+from alembic.config import Config
+
 from .config import settings
+from .schema import jobs, lessons, versions
 
 STEPS = ("research", "draft", "qc_facts", "qc_teaching")
-JSON_FIELDS = ("research", "qc_facts", "qc_teaching", "steps")
+STALE_AFTER = 45 * 60  # a claim older than this belongs to a worker that died
+_BACKEND = Path(__file__).resolve().parents[1]
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS lessons (
-    id          TEXT PRIMARY KEY,
-    title       TEXT NOT NULL,
-    objective   TEXT NOT NULL,
-    audience    TEXT NOT NULL DEFAULT '',
-    content     TEXT NOT NULL DEFAULT '',
-    research    TEXT,
-    qc_facts    TEXT,
-    qc_teaching TEXT,
-    steps       TEXT NOT NULL,
-    created_at  REAL NOT NULL,
-    updated_at  REAL NOT NULL
-);
-CREATE TABLE IF NOT EXISTS versions (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    lesson_id  TEXT NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
-    content    TEXT NOT NULL,
-    note       TEXT NOT NULL,
-    author     TEXT NOT NULL,
-    created_at REAL NOT NULL
-);
-CREATE INDEX IF NOT EXISTS versions_lesson ON versions(lesson_id, id);
-"""
+
+# ---------------------------------------------------------------- connections
+
+@lru_cache(maxsize=1)
+def engine() -> sa.Engine:
+    url = settings.database_url
+    if not url.startswith("sqlite"):
+        return sa.create_engine(url, pool_pre_ping=True, pool_size=10, max_overflow=10)
+    eng = sa.create_engine(url, connect_args={"timeout": 30, "check_same_thread": False})
+
+    @sa.event.listens_for(eng, "connect")
+    def _connect(raw: Any, _: Any) -> None:
+        raw.isolation_level = None  # we send BEGIN ourselves, below
+        raw.execute("PRAGMA foreign_keys=ON")
+        raw.execute("PRAGMA journal_mode=WAL")
+
+    @sa.event.listens_for(eng, "begin")
+    def _begin(conn: sa.Connection) -> None:
+        # Writers take the lock first, so read-modify-write is safe across threads.
+        conn.exec_driver_sql("BEGIN IMMEDIATE" if conn.get_execution_options().get("writes") else "BEGIN")
+
+    return eng
 
 
 @contextmanager
-def connect() -> Iterator[sqlite3.Connection]:
-    conn = sqlite3.connect(settings.db_path, timeout=30)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys=ON")
-    try:
+def read() -> Iterator[sa.Connection]:
+    with engine().connect() as conn:
         yield conn
-        conn.commit()
-    finally:
-        conn.close()
+
+
+@contextmanager
+def write() -> Iterator[sa.Connection]:
+    with engine().execution_options(writes=True).begin() as conn:
+        yield conn
+
+
+def clean(value: Any) -> Any:
+    """Postgres rejects NUL characters, which models occasionally produce."""
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, dict):
+        return {clean(k): clean(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [clean(v) for v in value]
+    return value
+
+
+def one(conn: sa.Connection, query: Any) -> dict[str, Any] | None:
+    row = conn.execute(query).mappings().first()
+    return dict(row) if row else None
+
+
+def many(conn: sa.Connection, query: Any) -> list[dict[str, Any]]:
+    return [dict(r) for r in conn.execute(query).mappings()]
+
+
+def new_id() -> str:
+    return uuid.uuid4().hex[:12]
 
 
 def init_db() -> None:
-    with connect() as conn:
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.executescript(SCHEMA)
+    config = Config(str(_BACKEND / "alembic.ini"))
+    with write() as conn:
+        if conn.dialect.name == "postgresql":
+            # The API and workers may start together. Only one should migrate.
+            conn.execute(sa.text("SELECT pg_advisory_xact_lock(727274)"))
+        config.attributes["connection"] = conn
+        command.upgrade(config, "head")
 
+
+def ping() -> None:
+    with read() as conn:
+        conn.execute(sa.text("SELECT 1"))
+
+
+# ---------------------------------------------------------------- lessons
 
 def _empty_steps() -> dict[str, dict[str, Any]]:
     return {s: {"status": "idle", "error": None, "started_at": None, "finished_at": None} for s in STEPS}
 
 
-def _row(row: sqlite3.Row | None) -> dict[str, Any] | None:
-    if row is None:
-        return None
-    out = dict(row)
-    for field in JSON_FIELDS:
-        if field in out:
-            out[field] = json.loads(out[field]) if out[field] else None
-    return out
-
-
 def create_lesson(title: str, objective: str, audience: str) -> dict[str, Any]:
     now = time.time()
-    lesson_id = uuid.uuid4().hex[:12]
-    with connect() as conn:
-        conn.execute(
-            "INSERT INTO lessons (id, title, objective, audience, steps, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (lesson_id, title, objective, audience, json.dumps(_empty_steps()), now, now),
-        )
+    lesson_id = new_id()
+    with write() as conn:
+        conn.execute(lessons.insert().values(
+            id=lesson_id, title=clean(title), objective=clean(objective), audience=clean(audience),
+            content="", steps=_empty_steps(), created_at=now, updated_at=now,
+        ))
     return get_lesson(lesson_id)  # type: ignore[return-value]
 
 
 def get_lesson(lesson_id: str) -> dict[str, Any] | None:
-    with connect() as conn:
-        return _row(conn.execute("SELECT * FROM lessons WHERE id = ?", (lesson_id,)).fetchone())
+    with read() as conn:
+        return one(conn, sa.select(lessons).where(lessons.c.id == lesson_id))
 
 
 def list_lessons() -> list[dict[str, Any]]:
-    with connect() as conn:
-        rows = conn.execute(
-            "SELECT id, title, objective, steps, created_at, updated_at FROM lessons ORDER BY updated_at DESC"
-        ).fetchall()
-    return [_row(r) for r in rows]  # type: ignore[misc]
+    c = lessons.c
+    with read() as conn:
+        return many(conn, sa.select(c.id, c.title, c.objective, c.steps, c.created_at, c.updated_at).order_by(c.updated_at.desc()))
 
 
 def update_lesson(lesson_id: str, **fields: Any) -> None:
     if not fields:
         return
-    cols, values = [], []
-    for key, value in fields.items():
-        cols.append(f"{key} = ?")
-        values.append(json.dumps(value) if key in JSON_FIELDS and value is not None else value)
-    cols.append("updated_at = ?")
-    values.append(time.time())
-    values.append(lesson_id)
-    with connect() as conn:
-        conn.execute(f"UPDATE lessons SET {', '.join(cols)} WHERE id = ?", values)
+    with write() as conn:
+        conn.execute(lessons.update().where(lessons.c.id == lesson_id).values(**clean(fields), updated_at=time.time()))
 
 
 def set_step(lesson_id: str, step: str, status: str, error: str | None = None) -> None:
     """Read-modify-write of one step inside a single transaction."""
     now = time.time()
-    with connect() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        row = conn.execute("SELECT steps FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
-        if row is None:
+    with write() as conn:
+        steps = conn.execute(sa.select(lessons.c.steps).where(lessons.c.id == lesson_id).with_for_update()).scalar()
+        if steps is None:
             return
-        steps = json.loads(row["steps"])
         entry = steps.setdefault(step, {})
         entry["status"] = status
-        entry["error"] = error
+        entry["error"] = clean(error)
+        values: dict[str, Any] = {"steps": steps, "updated_at": now}
         if status == "running":
             entry["started_at"] = now
             entry["finished_at"] = None
+            values["busy_since"] = now  # still alive, so not stale
         elif status in ("done", "failed", "blocked"):
             entry["finished_at"] = now
-        conn.execute("UPDATE lessons SET steps = ?, updated_at = ? WHERE id = ?", (json.dumps(steps), now, lesson_id))
+        conn.execute(lessons.update().where(lessons.c.id == lesson_id).values(**values))
 
+
+def delete_lesson(lesson_id: str) -> None:
+    with write() as conn:
+        conn.execute(lessons.delete().where(lessons.c.id == lesson_id))
+
+
+# ---------------------------------------------------------------- one job at a time per lesson
+
+def claim(lesson_id: str) -> bool:
+    """Reserve the lesson for a job. Works across processes because the database decides."""
+    now = time.time()
+    c = lessons.c
+    with write() as conn:
+        done = conn.execute(
+            lessons.update()
+            .where(c.id == lesson_id, sa.or_(c.busy_since.is_(None), c.busy_since < now - STALE_AFTER))
+            .values(busy_since=now)
+        )
+        return done.rowcount == 1
+
+
+def release(lesson_id: str) -> None:
+    with write() as conn:
+        conn.execute(lessons.update().where(lessons.c.id == lesson_id).values(busy_since=None))
+
+
+def is_claimed(lesson_id: str) -> bool:
+    with read() as conn:
+        since = conn.execute(sa.select(lessons.c.busy_since).where(lessons.c.id == lesson_id)).scalar()
+    return since is not None and since >= time.time() - STALE_AFTER
+
+
+def mark_interrupted(older_than: float = 0) -> None:
+    """Turn work that was cut off into retryable failures.
+
+    With background threads a restart kills everything, so `older_than` is 0. With
+    Celery, workers outlive the API, so only claims past STALE_AFTER are cleared.
+    """
+    now = time.time()
+    message = "Interrupted because the server stopped. Retry this step."
+    c = lessons.c
+    with write() as conn:
+        dead = sa.or_(c.busy_since.is_(None), c.busy_since <= now - older_than)
+        for row in many(conn, sa.select(c.id, c.steps).where(dead).with_for_update()):
+            changed = False
+            for entry in row["steps"].values():
+                if entry.get("status") in ("running", "pending"):
+                    entry.update(status="failed", error=message)
+                    changed = True
+            values: dict[str, Any] = {"busy_since": None}
+            if changed:
+                values["steps"] = row["steps"]
+            conn.execute(lessons.update().where(c.id == row["id"]).values(**values))
+            conn.execute(
+                jobs.update()
+                .where(jobs.c.lesson_id == row["id"], jobs.c.status.in_(("pending", "running")))
+                .values(status="failed", error="Interrupted because the server stopped. Try again.", finished_at=now)
+            )
+
+
+# ---------------------------------------------------------------- versions
 
 def save_content(lesson_id: str, content: str, note: str, author: str) -> int:
     """Store new lesson text and a matching version row in one transaction."""
     now = time.time()
-    with connect() as conn:
-        conn.execute("UPDATE lessons SET content = ?, updated_at = ? WHERE id = ?", (content, now, lesson_id))
-        cur = conn.execute(
-            "INSERT INTO versions (lesson_id, content, note, author, created_at) VALUES (?, ?, ?, ?, ?)",
-            (lesson_id, content, note, author, now),
-        )
-        return int(cur.lastrowid or 0)
+    content = clean(content)
+    with write() as conn:
+        conn.execute(lessons.update().where(lessons.c.id == lesson_id).values(content=content, updated_at=now))
+        done = conn.execute(versions.insert().values(
+            lesson_id=lesson_id, content=content, note=clean(note), author=author, created_at=now,
+        ))
+        return int(done.inserted_primary_key[0])
 
 
 def list_versions(lesson_id: str) -> list[dict[str, Any]]:
-    with connect() as conn:
-        rows = conn.execute(
-            "SELECT id, note, author, created_at, length(content) AS size FROM versions"
-            " WHERE lesson_id = ? ORDER BY id DESC",
-            (lesson_id,),
-        ).fetchall()
-    return [dict(r) for r in rows]
+    c = versions.c
+    with read() as conn:
+        return many(conn, sa.select(
+            c.id, c.note, c.author, c.created_at, sa.func.length(c.content).label("size")
+        ).where(c.lesson_id == lesson_id).order_by(c.id.desc()))
 
 
 def get_version(lesson_id: str, version_id: int) -> dict[str, Any] | None:
-    with connect() as conn:
-        row = conn.execute(
-            "SELECT * FROM versions WHERE lesson_id = ? AND id = ?", (lesson_id, version_id)
-        ).fetchone()
-    return dict(row) if row else None
+    with read() as conn:
+        return one(conn, sa.select(versions).where(versions.c.lesson_id == lesson_id, versions.c.id == version_id))
 
 
 def count_versions(lesson_id: str) -> int:
-    with connect() as conn:
-        return int(conn.execute("SELECT COUNT(*) FROM versions WHERE lesson_id = ?", (lesson_id,)).fetchone()[0])
+    with read() as conn:
+        return int(conn.execute(sa.select(sa.func.count()).where(versions.c.lesson_id == lesson_id)).scalar() or 0)
 
 
-def delete_lesson(lesson_id: str) -> None:
-    with connect() as conn:
-        conn.execute("DELETE FROM lessons WHERE id = ?", (lesson_id,))
-
-
-def mark_interrupted() -> None:
-    """If the server stopped mid-run, turn stuck steps into retryable failures."""
-    with connect() as conn:
-        rows = conn.execute("SELECT id, steps FROM lessons").fetchall()
-        for row in rows:
-            steps = json.loads(row["steps"])
-            changed = False
-            for entry in steps.values():
-                if entry.get("status") in ("running", "pending"):
-                    entry["status"] = "failed"
-                    entry["error"] = "Interrupted because the server stopped. Retry this step."
-                    changed = True
-            if changed:
-                conn.execute("UPDATE lessons SET steps = ? WHERE id = ?", (json.dumps(steps), row["id"]))
+def latest_version_id(lesson_id: str) -> int | None:
+    with read() as conn:
+        return conn.execute(sa.select(sa.func.max(versions.c.id)).where(versions.c.lesson_id == lesson_id)).scalar()

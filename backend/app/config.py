@@ -34,6 +34,19 @@ class Settings:
     google_api_key: str
     llm_rpm: int
     db_path: Path
+    database_url: str
+    job_backend: str
+    redis_url: str
+
+
+def database_url(url: str, db_path: Path) -> str:
+    if not url:
+        return f"sqlite:///{db_path}"
+    # Hosting providers hand out postgres:// addresses. SQLAlchemy needs the driver named.
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
 
 
 def load_settings() -> Settings:
@@ -60,6 +73,9 @@ def load_settings() -> Settings:
         google_api_key=_env("GOOGLE_API_KEY") or _env("YOUTUBE_API_KEY"),
         llm_rpm=max(rpm, 0),
         db_path=db_path,
+        database_url=database_url(_env("DATABASE_URL"), db_path),
+        job_backend=_env("JOB_BACKEND", "thread").lower(),
+        redis_url=_env("REDIS_URL", "redis://localhost:6379/0"),
     )
 
 

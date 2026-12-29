@@ -1,4 +1,4 @@
-"""One small client for four LLM providers, using plain HTTP.
+"""One small client for three LLM providers, using plain HTTP.
 
 Every call goes through `complete`, which handles rate limiting, retries on
 temporary failures (429 / 5xx / timeouts) and turns provider errors into one

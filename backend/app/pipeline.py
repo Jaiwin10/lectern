@@ -10,19 +10,15 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
-import threading
 import time
 from typing import Any
 
-from . import checks, db, llm, prompts
+from . import checks, db, jobs, llm, prompts
 from .config import settings
 from .research import ResearchError, run_research
 from .timing import MINUTES, estimate
 
 log = logging.getLogger("lectern.pipeline")
-
-_running: set[str] = set()
-_guard = threading.Lock()
 
 LENGTH_PASS_BELOW = 40  # minutes
 VERDICTS = {"supported", "well_established", "unsupported", "misleading", "incorrect"}
@@ -34,7 +30,7 @@ def content_hash(text: str) -> str:
 
 
 def is_busy(lesson_id: str) -> bool:
-    return lesson_id in _running
+    return db.is_claimed(lesson_id)
 
 
 def plan_for(lesson: dict[str, Any], step: str) -> list[str]:
@@ -48,23 +44,21 @@ def plan_for(lesson: dict[str, Any], step: str) -> list[str]:
 
 
 def start(lesson_id: str, steps: list[str]) -> bool:
-    with _guard:
-        if lesson_id in _running:
-            return False
-        _running.add(lesson_id)
-    for s in steps:
-        db.set_step(lesson_id, s, "pending")
-    threading.Thread(target=_run, args=(lesson_id, steps), daemon=True).start()
+    def queue_steps() -> None:
+        for s in steps:
+            db.set_step(lesson_id, s, "pending")
+
+    try:
+        jobs.submit("pipeline", lesson_id, {"steps": steps}, before=queue_steps)
+    except jobs.Busy:
+        return False
     return True
 
 
+@jobs.handler("pipeline")
 def _run(lesson_id: str, steps: list[str]) -> None:
-    try:
-        for step in steps:
-            _run_step(lesson_id, step)
-    finally:
-        with _guard:
-            _running.discard(lesson_id)
+    for step in steps:
+        _run_step(lesson_id, step)
 
 
 def _run_step(lesson_id: str, step: str) -> None:
@@ -164,7 +158,7 @@ def _draft(lesson: dict[str, Any]) -> None:
                     "ai",
                 )
     # Older reviews no longer describe this text.
-    db.update_lesson(lesson["id"], qc_facts=None, qc_teaching=None)
+    db.update_lesson(lesson["id"], qc_facts=None, qc_teaching=None, qc_class=None)
 
 
 def section_bodies(text: str) -> dict[str, tuple[str, str]]:
