@@ -3,6 +3,7 @@ import type { Lesson } from '../types'
 import { ago } from '../util'
 import { Budget } from './Budget'
 import { Markdown, sourceIndex } from './Markdown'
+import { Writing } from './Writing'
 
 interface Props {
   lesson: Lesson
@@ -15,9 +16,13 @@ interface Props {
   onDiscard: () => void
   onRegenerate: () => void
   busy: boolean
+  editing: boolean
+  onEditing: (on: boolean) => void
+  paper: React.RefObject<HTMLElement>
+  aside: React.ReactNode
 }
 
-export function Editor({ lesson, value, dirty, saving, restored, onChange, onSave, onDiscard, onRegenerate, busy }: Props) {
+export function Editor({ lesson, value, dirty, saving, restored, onChange, onSave, onDiscard, onRegenerate, busy, editing, onEditing, paper, aside }: Props) {
   const saveRef = useRef(onSave)
   saveRef.current = onSave
 
@@ -41,15 +46,7 @@ export function Editor({ lesson, value, dirty, saving, restored, onChange, onSav
         </p>
       )
     }
-    return (
-      <div className="working">
-        {lesson.steps.research.status === 'running' ? 'Collecting sources…' : 'Writing the lesson from the sources…'}
-        <div className="line" />
-        <p className="small" style={{ marginTop: 18 }}>
-          This usually takes one to two minutes. You can leave this page; the work continues.
-        </p>
-      </div>
-    )
+    return <Writing lesson={lesson} />
   }
 
   const sources = sourceIndex(lesson.research)
@@ -62,12 +59,15 @@ export function Editor({ lesson, value, dirty, saving, restored, onChange, onSav
         </div>
       )}
       <div className="editor-bar">
+        <div className="seg" role="group" aria-label="View">
+          <button aria-pressed={!editing} onClick={() => onEditing(false)}>Read</button>
+          <button aria-pressed={editing} onClick={() => onEditing(true)}>Edit</button>
+        </div>
         <span className={`save-state ${dirty ? 'dirty' : ''}`}>
-          <span className={`dot ${dirty ? '' : 'ok'}`} style={dirty ? { background: 'var(--warn)' } : undefined} />
           {saving ? 'Saving…' : dirty ? 'Unsaved changes' : `Saved ${ago(lesson.updated_at)}`}
         </span>
         <span className="spacer" />
-        <button className="btn quiet" disabled={busy || dirty} onClick={onRegenerate} title="Write a new draft from the same research">
+        <button className="btn" disabled={busy || dirty} onClick={onRegenerate} title="Write a new draft from the same research">
           Regenerate draft
         </button>
         {dirty && (
@@ -75,10 +75,13 @@ export function Editor({ lesson, value, dirty, saving, restored, onChange, onSav
             Discard changes
           </button>
         )}
-        <button className="btn primary" disabled={!dirty || saving} onClick={onSave}>
-          Save <span className="kbd">⌘S</span>
-        </button>
+        {(editing || dirty) && (
+          <button className="btn primary" disabled={!dirty || saving} onClick={onSave} title="Ctrl+S or ⌘S">
+            Save changes
+          </button>
+        )}
       </div>
+      {editing ? (
       <div className="split">
         <textarea
           value={value}
@@ -93,6 +96,14 @@ export function Editor({ lesson, value, dirty, saving, restored, onChange, onSav
           </div>
         </div>
       </div>
+      ) : (
+        <div className="reading">
+          <article className={`prose ${value.startsWith(`# ${lesson.title}\n`) ? 'titled' : ''}`} ref={paper}>
+            <Markdown text={value} sources={sources} />
+          </article>
+          <aside className="recs" aria-label="Recommendations">{aside}</aside>
+        </div>
+      )}
     </>
   )
 }

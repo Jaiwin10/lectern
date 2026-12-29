@@ -20,11 +20,10 @@ export function Sources({ lesson, onRerun, busy }: { lesson: Lesson; onRerun: ()
     <div className="page narrow" style={{ padding: 0, margin: 0, maxWidth: 860 }}>
       <div className="row" style={{ marginBottom: 6 }}>
         <p className="muted small" style={{ margin: 0 }}>
-          Collected {ago(r.collected_at)} · Web: {r.providers.web || 'none'} · Books: {r.providers.books || 'none'} ·
-          Videos: {r.providers.videos || 'none'}
+          Collected {ago(r.collected_at)}. Web: {r.providers.web || 'none'}. Books: {r.providers.books || 'none'}. Videos: {r.providers.videos || 'none'}
         </p>
         <span className="spacer" />
-        <button className="btn small" disabled={busy} onClick={onRerun}>
+        <button className="btn" disabled={busy} onClick={onRerun}>
           Search again
         </button>
       </div>

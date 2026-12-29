@@ -1,33 +1,46 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useParams } from 'react-router-dom'
 import { api, errorText } from '../api'
-import type { Layer, Lesson, StepName } from '../types'
+import { GoLink, useGo } from '../fx/go'
+import { findPassage, paintMarks } from '../fx/mark'
+import { isCalm } from '../fx/motion'
+import type { Layer, Lesson, LessonSummary, StepName } from '../types'
 import { STEP_ORDER, readStorage, writeStorage } from '../util'
 import { Editor } from './Editor'
 import { History } from './History'
+import { Issues, type Rec } from './Issues'
+import { Mark } from './Logo'
+import { Menu } from './Menu'
 import { Preview } from './Preview'
 import { Review } from './Review'
 import { Sources } from './Sources'
 import { Steps } from './Steps'
 
-const TABS = [
-  { key: 'lesson', label: 'Lesson' },
+const DETAILS = [
   { key: 'sources', label: 'Sources' },
   { key: 'facts', label: 'Fact check' },
   { key: 'teaching', label: 'Teaching review' },
-  { key: 'preview', label: 'Preview & export' },
   { key: 'history', label: 'History' },
 ] as const
 
-export function LessonPage({ onChanged }: { onChanged: () => void }) {
+const EXPORTS = [
+  ['lesson.md', 'Lesson as Markdown'],
+  ['references.md', 'References'],
+  ['qc1.md', 'Fact check report'],
+  ['qc2.md', 'Teaching report'],
+] as const
+
+export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | null; onChanged: () => void }) {
   const { id = '', tab = 'lesson' } = useParams()
-  const navigate = useNavigate()
+  const go = useGo()
   const [lesson, setLesson] = useState<Lesson | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const [restored, setRestored] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const paper = useRef<HTMLElement>(null)
   const storageKey = `lectern:unsaved:${id}`
   const lastStatus = useRef('')
 
@@ -54,12 +67,14 @@ export function LessonPage({ onChanged }: { onChanged: () => void }) {
     setDraft(null)
     setRestored(false)
     setActionError(null)
+    setEditing(false)
     lastStatus.current = ''
     load().then((l) => {
       const stored = readStorage(storageKey)
       if (l && stored !== null && stored !== l.content) {
         setDraft(stored)
         setRestored(true)
+        setEditing(true)
       }
     })
   }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -79,6 +94,36 @@ export function LessonPage({ onChanged }: { onChanged: () => void }) {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
+
+  const recs = useMemo<Rec[]>(
+    () => [
+      ...(lesson?.qc_facts?.issues ?? []).map((i) => ({ ...i, layer: 'facts' as const })),
+      ...(lesson?.qc_teaching?.issues ?? []).map((i) => ({ ...i, layer: 'teaching' as const })),
+    ],
+    [lesson],
+  )
+  // Mark every passage an open recommendation talks about.
+  useLayoutEffect(() => {
+    const el = paper.current
+    if (tab !== 'lesson' || editing || !el) return
+    const open = recs.filter((r) => r.status === 'open' && r.excerpt)
+    paintMarks('passage', open.map((r) => findPassage(el, r.excerpt)).filter((r): r is Range => !!r))
+    return () => {
+      paintMarks('passage', [])
+      paintMarks('passage-on', [])
+    }
+  }, [recs, tab, editing])
+  const focusIssue = (r: Rec | null) => {
+    const range = r?.excerpt && r.status === 'open' && paper.current ? findPassage(paper.current, r.excerpt) : null
+    paintMarks('passage-on', range ? [range] : [])
+  }
+  const showIssue = (r: Rec) => {
+    const range = paper.current && findPassage(paper.current, r.excerpt)
+    if (!range) return
+    paintMarks('passage-on', [range])
+    const top = range.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.35
+    window.scrollTo({ top, behavior: isCalm() ? 'auto' : 'smooth' })
+  }
 
   const change = (text: string) => {
     setDraft(text)
@@ -138,7 +183,7 @@ export function LessonPage({ onChanged }: { onChanged: () => void }) {
       await api.remove(lesson.id)
       writeStorage(storageKey, null)
       onChanged()
-      navigate('/')
+      go('/lessons')
     } catch (e) {
       setActionError(errorText(e))
     }
@@ -156,61 +201,95 @@ export function LessonPage({ onChanged }: { onChanged: () => void }) {
       </div>
     )
   }
-  if (!lesson) return <div className="page muted">Loading…</div>
+  const known = lesson ?? lessons?.find((l) => l.id === id)
+  const head = (tools: React.ReactNode) => (
+    <header className="lesson-head cloth" data-ground="red">
+      <div className="wrap">
+        <div className="lesson-name">
+          <h1 className="title">{known?.title ?? 'Opening the lesson'}</h1>
+          <p className="objective">{known?.objective}</p>
+        </div>
+        <Mark size={56} />
+        <div className="lesson-tools">{tools}</div>
+      </div>
+    </header>
+  )
+  if (!lesson)
+    return (
+      <>
+        {head(null)}
+        <div className="page">
+          <div className="skeleton" role="status" aria-label="Loading the lesson" />
+        </div>
+      </>
+    )
 
-  const open = (layer: 'qc_facts' | 'qc_teaching') =>
-    lesson[layer]?.issues.filter((i) => i.status === 'open').length ?? 0
-  const counts: Record<string, { n: number; alert?: boolean } | undefined> = {
+  const detail = DETAILS.find((t) => t.key === tab)
+  const openIn = (layer: 'qc_facts' | 'qc_teaching') => lesson[layer]?.issues.filter((i) => i.status === 'open').length
+  const counts: Record<string, number | undefined> = {
     sources: lesson.research
-      ? { n: lesson.research.web.length + lesson.research.books.length + lesson.research.videos.length }
+      ? lesson.research.web.length + lesson.research.books.length + lesson.research.videos.length
       : undefined,
-    facts: lesson.qc_facts ? { n: open('qc_facts'), alert: open('qc_facts') > 0 } : undefined,
-    teaching: lesson.qc_teaching ? { n: open('qc_teaching'), alert: open('qc_teaching') > 0 } : undefined,
-    history: lesson.version_count ? { n: lesson.version_count } : undefined,
+    facts: openIn('qc_facts'),
+    teaching: openIn('qc_teaching'),
+    history: lesson.version_count || undefined,
   }
+  const allDone = STEP_ORDER.every((s) => lesson.steps[s].status === 'done')
+  const reviewing = (['qc_facts', 'qc_teaching'] as const).filter((s) =>
+    ['running', 'pending'].includes(lesson.steps[s].status),
+  )
+  const waiting = reviewing.length === 2 ? 'Both reviewers are still reading.' : reviewing.length ? 'One reviewer is still reading.' : null
+  const unreviewed = !lesson.qc_facts && !lesson.qc_teaching && !waiting ? 'The reviews have not run yet.' : null
+  const stale = !waiting && (['facts', 'teaching'] as const).filter((l) => lesson[l === 'facts' ? 'qc_facts' : 'qc_teaching']?.stale)
 
   return (
-    <div className="page">
-      <div className="lesson-head">
-        <div>
-          <p className="kicker">Lesson · 45 minutes</p>
-          <h1 className="title">{lesson.title}</h1>
-          <p className="objective">{lesson.objective}</p>
-        </div>
-        <div className="row">
-          <button className="btn quiet danger small" onClick={remove} disabled={lesson.busy}>
-            Delete
+    <>
+      {head(
+        <>
+          <GoLink kind="tab" to={`/lessons/${lesson.id}`} className={`btn ${tab === 'lesson' ? 'on' : ''}`}>
+            Lesson
+          </GoLink>
+          <Menu label={detail ? detail.label : 'Details'} active={!!detail}>
+            {DETAILS.map((t) => (
+              <GoLink key={t.key} kind="tab" to={`/lessons/${lesson.id}/${t.key}`} aria-current={tab === t.key ? 'page' : undefined}>
+                {t.label}
+                {counts[t.key] !== undefined && <span className="count">{counts[t.key]}</span>}
+              </GoLink>
+            ))}
+          </Menu>
+          <Menu label="Export" active={tab === 'preview'}>
+            <GoLink kind="tab" to={`/lessons/${lesson.id}/preview`}>Preview with references</GoLink>
+            {lesson.content && (
+              <>
+                <a href={api.exportUrl(lesson.id, 'lesson.html')} target="_blank" rel="noreferrer">Print or save as PDF</a>
+                <a href={api.exportUrl(lesson.id, 'bundle')}>Everything as a zip</a>
+                {EXPORTS.map(([k, label]) => (
+                  <a key={k} href={api.exportUrl(lesson.id, k)}>{label}</a>
+                ))}
+              </>
+            )}
+          </Menu>
+          <button className="btn delete" onClick={remove} disabled={lesson.busy}>
+            Delete lesson
           </button>
-        </div>
-      </div>
-
-      <Steps lesson={lesson} onRun={run} busy={lesson.busy} />
+        </>,
+      )}
+    <div className="page lesson-body">
+      {!allDone && <Steps lesson={lesson} onRun={run} busy={lesson.busy} />}
 
       {loadError && (
-        <div className="notice warn" style={{ marginTop: 12 }}>
+        <div className="notice warn">
           <p>Lost contact with the server: {loadError} Retrying…</p>
         </div>
       )}
       {actionError && (
-        <div className="notice bad" style={{ marginTop: 12 }}>
+        <div className="notice bad">
           <p>{actionError}</p>
           <button className="btn quiet small" onClick={() => setActionError(null)}>
             Close
           </button>
         </div>
       )}
-
-      <nav className="tabs">
-        {TABS.map((t) => {
-          const c = counts[t.key]
-          return (
-            <Link key={t.key} to={`/lessons/${lesson.id}/${t.key}`} className={`tab ${tab === t.key ? 'active' : ''}`}>
-              {t.label}
-              {c && <span className={`count ${c.alert ? 'alert' : ''}`}>{c.n}</span>}
-            </Link>
-          )
-        })}
-      </nav>
 
       {tab === 'lesson' && (
         <Editor
@@ -224,7 +303,31 @@ export function LessonPage({ onChanged }: { onChanged: () => void }) {
           onDiscard={discard}
           onRegenerate={() => run('draft')}
           busy={lesson.busy}
+          editing={editing}
+          onEditing={setEditing}
+          paper={paper}
+          aside={
+            <Issues
+              issues={recs}
+              dirty={dirty}
+              busy={lesson.busy}
+              waiting={waiting ?? unreviewed}
+              onAction={issueAction}
+              onFocusIssue={focusIssue}
+              onShow={showIssue}
+            />
+          }
         />
+      )}
+      {tab === 'lesson' && !!stale && stale.length > 0 && !editing && (
+        <div className="notice warn after-lesson">
+          <p>The lesson has changed since {stale.length === 2 ? 'both reviews' : stale[0] === 'facts' ? 'the fact check' : 'the teaching review'}.</p>
+          {stale.map((l) => (
+            <button key={l} className="btn" disabled={lesson.busy || dirty} onClick={() => run(l === 'facts' ? 'qc_facts' : 'qc_teaching')}>
+              {l === 'facts' ? 'Check facts again' : 'Review teaching again'}
+            </button>
+          ))}
+        </div>
       )}
       {tab === 'sources' && <Sources lesson={lesson} busy={lesson.busy} onRerun={() => run('research')} />}
       {(tab === 'facts' || tab === 'teaching') && (
@@ -234,12 +337,12 @@ export function LessonPage({ onChanged }: { onChanged: () => void }) {
           layer={tab}
           dirty={dirty}
           busy={lesson.busy}
-          onAction={(issueId, action) => issueAction(tab, issueId, action)}
           onRerun={() => run(tab === 'facts' ? 'qc_facts' : 'qc_teaching')}
         />
       )}
       {tab === 'preview' && <Preview lesson={lesson} dirty={dirty} />}
       {tab === 'history' && <History lesson={lesson} dirty={dirty} onRestore={(l) => setLesson(l)} />}
     </div>
+    </>
   )
 }

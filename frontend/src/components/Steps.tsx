@@ -1,5 +1,6 @@
 import type { Lesson, StepName } from '../types'
 import { STEP_ORDER } from '../util'
+import { Icon } from './Icon'
 
 const NAMES: Record<StepName, string> = {
   research: 'Research',
@@ -19,9 +20,9 @@ function doneText(lesson: Lesson, step: StepName): string {
   const r = lesson.research
   switch (step) {
     case 'research':
-      return r ? `${r.web.length} pages · ${r.books.length} books · ${r.videos.length} videos` : 'Done'
+      return r ? `${r.web.length} pages, ${r.books.length} books, ${r.videos.length} videos` : 'Done'
     case 'draft':
-      return lesson.timing ? `${lesson.timing.words.toLocaleString()} words · ~${Math.round(lesson.timing.estimated_total)} min` : 'Done'
+      return lesson.timing ? `${lesson.timing.words.toLocaleString()} words, about ${Math.round(lesson.timing.estimated_total)} min` : 'Done'
     case 'qc_facts':
       return lesson.qc_facts?.score != null ? `${lesson.qc_facts.score}% of claims sound` : 'Done'
     case 'qc_teaching':
@@ -31,8 +32,8 @@ function doneText(lesson: Lesson, step: StepName): string {
 
 export function Steps({ lesson, onRun, busy }: { lesson: Lesson; onRun: (s: StepName) => void; busy: boolean }) {
   return (
-    <div className="steps">
-      {STEP_ORDER.map((name, i) => {
+    <div className="steps" aria-label="Progress">
+      {STEP_ORDER.map((name) => {
         const step = lesson.steps[name]
         const tone =
           step.status === 'done' ? 'ok' : step.status === 'failed' ? 'bad' : step.status === 'running' ? 'busy' : ''
@@ -45,16 +46,15 @@ export function Steps({ lesson, onRun, busy }: { lesson: Lesson; onRun: (s: Step
         else state = 'Not started'
         return (
           <div key={name} className={`step ${step.status === 'failed' ? 'failed' : ''}`}>
-            <div className="n">0{i + 1}</div>
             <div className="name">
-              <span className={`dot ${tone}`} />
+              {tone === 'ok' ? <Icon name="check" size={14} /> : tone === 'bad' ? <Icon name="alert" size={14} /> : <span className={`dot ${tone}`} />}
               {NAMES[name]}
             </div>
             <div className="state">{state}</div>
             {step.status === 'failed' && (
               <>
                 <div className="err">{step.error}</div>
-                <button className="btn small" disabled={busy} onClick={() => onRun(name)}>
+                <button className="btn" disabled={busy} onClick={() => onRun(name)}>
                   Retry this step
                 </button>
               </>
