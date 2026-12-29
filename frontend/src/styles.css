@@ -240,6 +240,31 @@ html[data-turn='tab']::view-transition-new(root) { animation-duration: 0.22s; }
 .wipe input { position: absolute; inset: auto 0 0; width: 100%; height: 44px; margin: 0; opacity: 0; pointer-events: none; }
 .wipe:has(input:focus-visible) .wipe-h { outline: 3px solid var(--red-mid); outline-offset: 4px; }
 
+/* ---------------------------------------------------------------- PDFs */
+.print-f { grid-column: 1 / -1; min-height: 640px; margin-top: 60px; flex-direction: row; align-items: center; gap: 40px; background: radial-gradient(70% 90% at 78% 40%, #f6b9b1, transparent 70%), var(--tint); }
+.print-say { flex: 0 1 460px; position: relative; z-index: 2; }
+.print-say p { margin: 16px 0 26px; font-size: 20px; max-width: 26ch; }
+.fan { position: relative; flex: 1; align-self: stretch; min-height: 540px; }
+.fan img { --k: calc(var(--d)); position: absolute; left: 50%; top: 50%; width: auto; height: min(112%, 660px); border-radius: 6px; box-shadow: 0 0 0 1px rgb(80 4 16 / 0.1), 0 30px 50px -22px rgb(80 4 16 / 0.55); z-index: calc(5 - var(--d)); transform: translate(calc(-70% + var(--d) * 46%), -50%) rotate(calc(-4deg + var(--d) * 8deg)) scale(calc(1 - var(--d) * 0.07)); transition: transform 0.7s var(--spring); }
+@media (hover: hover) { .fan:hover img { transform: translate(calc(-78% + var(--d) * 56%), -50%) rotate(calc(-5deg + var(--d) * 9deg)) scale(calc(1 - var(--d) * 0.06)); } }
+.studio { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 44px; align-items: start; }
+.reel-box { position: relative; overflow: hidden; border-radius: var(--rad); min-height: 460px; background: linear-gradient(rgb(27 2 6 / 0.25), rgb(27 2 6 / 0.45)), var(--wash) center / cover, var(--red-deep); }
+.reel { list-style: none; margin: 0; padding: 40px calc(50% - 235px) 96px; display: flex; gap: 34px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.reel.held { scroll-snap-type: none; user-select: none; }
+.reel:focus-visible { outline-offset: -8px; border-radius: var(--rad); }
+.reel li { flex: none; width: 470px; scroll-snap-align: center; border-radius: 5px; overflow: hidden; background: #fff; box-shadow: 0 34px 50px -24px rgb(15 0 3 / 0.85); transform: scale(0.88); opacity: 0.55; transition: transform 0.5s var(--out), opacity 0.4s; }
+.reel li.on { transform: none; opacity: 1; }
+.reel img { display: block; width: 100%; height: 100%; }
+.waiting-pdf .reel li { filter: blur(3px); opacity: 0.5; }
+.reel-error { display: grid; gap: 18px; justify-items: start; padding: 48px; font-size: 24px; }
+.reel-box .pager { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: calc(100% - 44px); overflow-x: auto; scrollbar-width: none; }
+.pager.pill > button { min-width: 44px; padding: 0 12px; justify-content: center; flex: none; }
+.studio-side > p { margin-top: 14px; }
+.choice { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 14px; }
+.choice > span { font-weight: 600; }
+.choice:first-of-type { margin-top: 28px; }
+.studio-side .actions { padding: 28px 0 6px; }
+
 /* ---------------------------------------------------------------- pit, bubbles and answer keys */
 .pit { position: relative; height: 260px; touch-action: pan-y; }
 .pit canvas { display: block; width: 100%; height: 100%; }
@@ -651,6 +676,9 @@ input.o-text:focus { outline: none; border-color: var(--red-mid); }
   .idea-n { grid-column: 8 / -1; }
   .answers, .sheet { grid-column: 1 / -1; }
   .check-say, .says, .ask, .scan { grid-column: 1 / -1; }
+  .studio { grid-template-columns: minmax(0, 1fr); }
+  .print-f { flex-direction: column; align-items: stretch; }
+  .print-say { flex: none; }
   .check-say p, .check-say .actions { min-height: 0; }
   .check-say { margin-bottom: 26px; }
   .scan { min-height: 540px; }
@@ -688,6 +716,12 @@ input.o-text:focus { outline: none; border-color: var(--red-mid); }
   .wipe-b { padding-left: 24px !important; padding-top: 220px !important; clip-path: inset(var(--at) 0 0 0); }
   .wipe-h { left: 50%; top: var(--at); }
   .wipe-h .icon { transform: rotate(90deg); }
+  .reel { padding: 28px calc(50% - 135px) 88px; gap: 18px; }
+  .reel li { width: 270px; }
+  .choice { flex-wrap: wrap; }
+  .fan { min-height: 400px; }
+  .fan img { height: 400px; }
+  .print-f { min-height: 0; margin-top: 40px; }
   .index-t, .index-s, .index-o, .mega, .finder, .results-top .mega, .results-say, .quiz-pick, .cmp-notes, .recent .big, .idea h3, .idea-n, .fix-say, .by-q .big { grid-column: 1 / -1; }
   .index-s br { display: none; }
   .index-s b::after { content: ', '; }

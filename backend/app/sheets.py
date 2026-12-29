@@ -10,7 +10,6 @@ import secrets
 from io import BytesIO
 from pathlib import Path
 from typing import Any
-from xml.sax.saxutils import escape
 
 import cv2
 from reportlab.graphics import renderPDF
@@ -24,6 +23,8 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import Paragraph
 
+from .pdf import INK, RED, SOFT, draw_mark
+from .pdf_text import BOLD, SANS, fonts, tidy
 from .quiz import KEYS, QUESTIONS
 
 # Strip layout (mm). Origin: centre of marker 0; x goes right, y goes down.
@@ -53,19 +54,19 @@ def payload(quiz_id: str, sheet_no: str) -> str:
     return f"{PREFIX}:{quiz_id}:{sheet_no}"
 
 
-def _text(value: str) -> str:
-    return escape(value).replace("\n", "<br/>")
+def _text(value: str, bold: bool = False) -> str:
+    return "<br/>".join(fonts(tidy(line), bold) for line in value.split("\n"))
 
 
 def _questions(quiz: dict[str, Any], size: float) -> list[tuple[Paragraph, float, float]]:
     """(paragraph, left indent mm, space above mm)"""
     lead = size * 1.28
-    question = ParagraphStyle("q", fontName="BodyBold", fontSize=size, leading=lead)
-    option = ParagraphStyle("o", fontName="Body", fontSize=size, leading=lead)
+    question = ParagraphStyle("q", fontName=BOLD, fontSize=size + 0.8, leading=lead + 0.8, textColor=INK)
+    option = ParagraphStyle("o", fontName=SANS, fontSize=size + 0.4, leading=lead + 0.4, textColor=INK)
     out = []
     for i, q in enumerate(quiz["questions"], 1):
-        out.append((Paragraph(f"{i}. {_text(q['text'])}", question), 0.0, size * 0.32))
-        out += [(Paragraph(f"{o['key']}.  {_text(o['text'])}", option), 6.0, 0.6) for o in q["options"]]
+        out.append((Paragraph(f"{i}. {_text(q['text'], True)}", question), 0.0, size * 0.32))
+        out += [(Paragraph(f'<font name="{BOLD}">{o["key"]}</font>&nbsp;&nbsp;{_text(o["text"])}', option), 6.0, 0.6) for o in q["options"]]
     return out
 
 
@@ -114,13 +115,16 @@ def _draw_strip(c: Canvas, quiz: dict[str, Any], sheet_no: str) -> None:
 
 def _head(c: Canvas, title: str, note: str, width: float) -> float:
     """Draw the heading and return the y position (points) where the questions start."""
-    heading = Paragraph(_text(title), ParagraphStyle("t", fontName="BodyBold", fontSize=13, leading=16))
-    _, h = heading.wrap(width, 100 * mm)
-    y = A4[1] - 14 * mm - h
+    heading = Paragraph(_text(title, True), ParagraphStyle("t", fontName=BOLD, fontSize=19, leading=20.5, textColor=RED))
+    _, h = heading.wrap(width - 16 * mm, 100 * mm)
+    y = A4[1] - 12 * mm - h
     heading.drawOn(c, _MARGIN * mm, y)
-    c.setFont("Body", 8.5)
-    c.drawString(_MARGIN * mm, y - 12, note)
-    return y - 12 - 2 * mm
+    draw_mark(c, A4[0] - _MARGIN * mm - 24, A4[1] - 12 * mm - 24, 26, RED)
+    c.setFillColor(SOFT)
+    c.setFont(SANS, 9.5)
+    c.drawString(_MARGIN * mm, y - 13, note)
+    c.setFillColor(INK)
+    return y - 13 - 2 * mm
 
 
 def _flow(c: Canvas, items: list, y: float, width: float, floor: float) -> None:

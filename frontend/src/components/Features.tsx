@@ -1,4 +1,7 @@
 import { useRef, useState } from 'react'
+import cover from '../assets/pdf-cover.webp'
+import handout from '../assets/pdf-handout.webp'
+import inside from '../assets/pdf-lesson.webp'
 import { Icon } from './Icon'
 import { Pill } from './Pill'
 import { Pit } from './Pit'
@@ -12,6 +15,7 @@ export function Features() {
       <Scan />
       <See />
       <Repair />
+      <Print />
     </section>
   )
 }
@@ -112,6 +116,33 @@ function Repair() {
         <p className="wipe-b" data-ground="red"><b>Repaired</b>Plants split water using light. The oxygen they give out comes from that water, not the carbon dioxide.</p>
         <span className="wipe-h" aria-hidden="true"><Icon name="sides" size={22} /></span>
         <input type="range" min={4} max={96} value={at} aria-label="Slide between the taught and the repaired passage" onChange={(e) => setAt(Number(e.target.value))} />
+      </div>
+    </article>
+  )
+}
+
+const PAGES = [
+  { name: 'Cover', src: cover, say: 'Every bubble is a section, sized by its minutes.', alt: 'Dark red cover titled Photosynthesis, with a bubble for each section' },
+  { name: 'Teacher', src: inside, say: 'Notes, answer key, checks and sources, set for reading.', alt: 'A lesson page with minutes in a bubble beside each heading' },
+  { name: 'Student', src: handout, say: 'The same lesson with room to write and no answers.', alt: 'A handout page with ruled lines for answers' },
+]
+function Print() {
+  const [at, setAt] = useState(0)
+  return (
+    <article className="feat print-f">
+      <div className="print-say">
+        <h2 className="big">Hand it out as a finished PDF</h2>
+        <p>Any topic you teach, designed and ready to print.</p>
+        <Pill aria-label="Which page to show">
+          {PAGES.map((p, i) => <button key={p.name} type="button" aria-pressed={at === i} onClick={() => setAt(i)}>{p.name}</button>)}
+        </Pill>
+        <p aria-live="polite">{PAGES[at].say}</p>
+      </div>
+      <div className="fan">
+        {PAGES.map((p, i) => (
+          <img key={p.name} src={p.src} alt={i === at ? p.alt : ''} width={640} height={906} loading="lazy" data-cursor={i === at ? undefined : 'Bring forward'} onClick={() => setAt(i)}
+            style={{ '--d': (i - at + PAGES.length) % PAGES.length } as React.CSSProperties} />
+        ))}
       </div>
     </article>
   )

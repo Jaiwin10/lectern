@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorText, loop } from '../../api'
 import type { Lesson, Misconception, Quiz, QuizResults, ScanOutcome } from '../../types'
+import { pdf } from '../../pdf'
 import { Icon } from '../Icon'
 import { Pill } from '../Pill'
 import { Collect } from './Collect'
@@ -201,6 +202,7 @@ export function ClassLoop({ lesson, dirty, onLesson, onIssue }: {
               onExclude={(excluded) => update(null, () => loop.changeSettings(quiz.id, { excluded }))}
               onSameGroup={(same_group) => update(null, () => loop.changeSettings(quiz.id, { same_group }))}
               onRepair={repair}
+              reportUrl={pdf.reportUrl(quiz.id)}
               repairLabel={report ? 'Open the repairs' : 'Write the repairs'}
             />
           )}

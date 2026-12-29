@@ -21,7 +21,7 @@ export function Preview({ lesson, dirty }: { lesson: Lesson; dirty: boolean }) {
           Lesson as Markdown
         </a>
         <a className="btn" href={url('lesson.html')} target="_blank" rel="noreferrer">
-          Print or save as PDF
+          Lesson as a web page
         </a>
         <a className="btn" href={url('references.md')}>
           References
@@ -39,8 +39,7 @@ export function Preview({ lesson, dirty }: { lesson: Lesson; dirty: boolean }) {
         </div>
       )}
       <p className="muted export-note">
-        The zip contains the lesson as Markdown and HTML, the references, both review reports, and a JSON copy of everything. To
-        get a PDF, open the printable page and use your browser’s Print → Save as PDF.
+        The zip holds both PDFs, the lesson as Markdown and a web page, the references, both review reports, and a JSON copy of everything.
       </p>
 
       <article className="paper">

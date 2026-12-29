@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass, field
+import threading
 from io import BytesIO
 from typing import Any
 
@@ -47,25 +48,33 @@ class Sheet:
 
 # ---------------------------------------------------------------- opening files
 
+PDFIUM = threading.Lock()  # PDFium isn't thread-safe; every use in this process takes this lock
+
+
+def _pdf_pages(data: bytes) -> list[np.ndarray]:
+    try:
+        doc = pdfium.PdfDocument(data)
+    except pdfium.PdfiumError as exc:
+        raise ScanError("This PDF couldn't be opened. It may be damaged or password-protected.") from exc
+    try:
+        if len(doc) > MAX_PAGES:
+            raise ScanError(f"This PDF has {len(doc)} pages. Upload at most {MAX_PAGES} at a time.")
+        pages = []
+        for i in range(len(doc)):
+            page = doc[i]
+            longest = max(page.get_size())
+            pages.append(_bgr(page.render(scale=min(200 / 72, MAX_SIDE / max(longest, 1))).to_pil()))
+            page.close()
+        return pages
+    finally:
+        doc.close()
+
+
 def images_from(name: str, data: bytes) -> list[np.ndarray]:
     """One image per photo, or one per page for a PDF from a scanner app."""
     if data[:5] == b"%PDF-":
-        try:
-            doc = pdfium.PdfDocument(data)
-        except pdfium.PdfiumError as exc:
-            raise ScanError("This PDF couldn't be opened. It may be damaged or password-protected.") from exc
-        try:
-            if len(doc) > MAX_PAGES:
-                raise ScanError(f"This PDF has {len(doc)} pages. Upload at most {MAX_PAGES} at a time.")
-            pages = []
-            for i in range(len(doc)):
-                page = doc[i]
-                longest = max(page.get_size())
-                pages.append(_bgr(page.render(scale=min(200 / 72, MAX_SIDE / max(longest, 1))).to_pil()))
-                page.close()
-            return pages
-        finally:
-            doc.close()
+        with PDFIUM:
+            return _pdf_pages(data)
     try:
         img = Image.open(BytesIO(data))
         if img.width * img.height > MAX_PIXELS:

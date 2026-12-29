@@ -1,0 +1,191 @@
+"""Text for PDFs: Markdown to a small tree, tidy typography, and font fallback."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from html.parser import HTMLParser
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+import markdown as md
+from reportlab.lib.fonts import addMapping
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+
+FONTS = Path(__file__).parent / "fonts"
+SANS, BOLD, ITALIC, BOLD_ITALIC, MONO, SPARE, SPARE_BOLD = "Lectern", "Lectern-B", "Lectern-I", "Lectern-BI", "Lectern-Mono", "Spare", "Spare-B"
+for _name, _file in (
+    (SANS, "FamiljenGrotesk-Regular"), (BOLD, "FamiljenGrotesk-SemiBold"), (ITALIC, "FamiljenGrotesk-Italic"),
+    (BOLD_ITALIC, "FamiljenGrotesk-SemiBoldItalic"), (MONO, "DejaVuSansMono"), (SPARE, "DejaVuSans"), (SPARE_BOLD, "DejaVuSans-Bold"),
+):
+    pdfmetrics.registerFont(TTFont(_name, str(FONTS / f"{_file}.ttf")))
+for _family, _faces in ((SANS, (SANS, BOLD, ITALIC, BOLD_ITALIC)), (SPARE, (SPARE, SPARE_BOLD, SPARE, SPARE_BOLD)), (MONO, (MONO,) * 4)):
+    for _i, _face in enumerate(_faces):
+        addMapping(_family, _i % 2, _i // 2, _face)
+
+_HAVE = set(pdfmetrics.getFont(SANS).face.charToGlyph)
+_SPARE = set(pdfmetrics.getFont(SPARE).face.charToGlyph)
+_MONO = set(pdfmetrics.getFont(MONO).face.charToGlyph)
+
+CITE = re.compile(r"\[([SBV]\d+)\]")
+_BLOCK = {"p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "pre", "table", "thead", "tbody", "tr", "th", "td", "hr"}
+_VOID = {"br", "hr", "img"}
+
+
+@dataclass
+class Node:
+    tag: str
+    attrs: dict[str, str] = field(default_factory=dict)
+    kids: list["Node | str"] = field(default_factory=list)
+
+    def text(self) -> str:
+        return "".join(k if isinstance(k, str) else k.text() for k in self.kids)
+
+    def blocks(self) -> list["Node"]:
+        return [k for k in self.kids if isinstance(k, Node)]
+
+
+class _Tree(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.root = Node("root")
+        self.stack = [self.root]
+
+    def handle_starttag(self, tag, attrs):
+        node = Node(tag, {k: v or "" for k, v in attrs})
+        self.stack[-1].kids.append(node)
+        if tag not in _VOID:
+            self.stack.append(node)
+
+    def handle_startendtag(self, tag, attrs):
+        self.stack[-1].kids.append(Node(tag, {k: v or "" for k, v in attrs}))
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, 0, -1):
+            if self.stack[i].tag == tag:
+                del self.stack[i:]
+                return
+
+    def handle_data(self, data):
+        self.stack[-1].kids.append(data)
+
+
+def parse(text: str) -> Node:
+    """Markdown to a tree. Raw HTML in a lesson is shown as text, never interpreted."""
+    text = _line_breaks(text)
+    parts = re.split(r"(```.*?```|`[^`\n]*`)", text, flags=re.S)
+    safe = "".join(p if i % 2 else re.sub(r"<(?!https?://)", "&lt;", p) for i, p in enumerate(parts))
+    tree = _Tree()
+    tree.feed(md.markdown(safe, extensions=["fenced_code", "tables", "sane_lists"]))
+    tree.close()
+    return tree.root
+
+
+def _line_breaks(text: str) -> str:
+    """Models often start a list right under a line of text; Markdown needs a gap there.
+    Lettered options (a) b) c) d)) become a list of their own."""
+    out: list[str] = []
+    code = False
+    for line in text.split("\n"):
+        if line.lstrip().startswith("```"):
+            code = not code
+        item = re.match(r"\s*(?:[-*+]|\d+[.)])\s+", line)
+        prev = out[-1] if out else ""
+        if not code and item and prev.strip() and not re.match(r"\s*(?:[-*+]|\d+[.)]|>|\|)", prev) and not prev.startswith((" ", "#")):
+            out.append("")
+        out.append(line)
+    return "\n".join(out)
+
+
+def tidy(text: str) -> str:
+    """Curly quotes and real dashes. Leaves the words alone."""
+    text = re.sub(r"(^|[\s(\[“‘/–-])\"", r"\1“", text)
+    text = text.replace('"', "”")
+    text = re.sub(r"(^|[\s(\[“–-])'(?=\w)", r"\1‘", text)
+    text = text.replace("'", "’")
+    text = re.sub(r"(?<=\d)\s*-\s*(?=\d+\s*(?:min|%|°))", "–", text)
+    return text.replace(" -- ", " – ").replace("...", "…")
+
+
+def fonts(text: str, bold: bool = False, mono: bool = False) -> str:
+    """Escape for ReportLab, moving anything the main face lacks to a fallback face."""
+    out: list[str] = []
+    have = _MONO if mono else _HAVE
+    for word in re.split(r"(\s+)", text):
+        missing = [c for c in word if ord(c) not in have and not c.isspace()]
+        if not missing:
+            out.append(escape(word))
+            continue
+        if any(c.isalpha() and ord(c) < 0x370 for c in missing):  # an accented word stays in one face
+            groups = [(True, word)]
+        else:
+            groups = []
+            for c in word:
+                spare = ord(c) not in have
+                if groups and groups[-1][0] == spare:
+                    groups[-1] = (spare, groups[-1][1] + c)
+                else:
+                    groups.append((spare, c))
+        for spare, run in groups:
+            if not spare:
+                out.append(escape(run))
+                continue
+            run = "".join(c for c in run if ord(c) in _SPARE)  # drops emoji rather than printing boxes
+            if run:
+                out.append(f'<font name="{SPARE_BOLD if bold else SPARE}">{escape(run)}</font>')
+    return "".join(out)
+
+
+def unreadable(text: str) -> float:
+    """Share of letters no bundled face can print (for example Hindi or Chinese)."""
+    letters = [c for c in text if c.isalpha()]
+    return sum(1 for c in letters if ord(c) not in _HAVE and ord(c) not in _SPARE) / len(letters) if letters else 0.0
+
+
+def inline(node: Node | list, cites: set[str], bold: bool = False) -> str:
+    """Inline markup for a ReportLab Paragraph."""
+    out: list[str] = []
+    for k in node.kids if isinstance(node, Node) else node:
+        if isinstance(k, str):
+            at = 0
+            flat = re.sub(r"\s+", " ", k)
+            for m in CITE.finditer(flat):
+                out.append(fonts(tidy(flat[at : m.start()]).rstrip() if m.start() > at else "", bold))
+                ref = m.group(1)
+                mark = f'<super rise="3.6" size="6.6"><font name="{BOLD}" color="#b4152d">{ref}</font></super>'
+                out.append(f'<a href="#ref-{ref}">{mark}</a>' if ref in cites else mark)
+                at = m.end()
+            out.append(fonts(tidy(flat[at:]), bold))
+        elif k.tag in ("strong", "b"):
+            out.append(f'<font name="{BOLD}">{inline(k, cites, True)}</font>')
+        elif k.tag in ("em", "i"):
+            out.append(f'<font name="{ITALIC}">{inline(k, cites, bold)}</font>')
+        elif k.tag == "code":
+            out.append(f'<font name="{MONO}" size="-1.4" backColor="#fbe7e4">&nbsp;{fonts(k.text(), mono=True)}&nbsp;</font>')
+        elif k.tag == "a":
+            href = k.attrs.get("href", "")
+            label = inline(k, cites, bold)
+            out.append(f'<a href="{escape(href, {chr(34): "&quot;"})}" color="#8a0b1f"><u>{label}</u></a>' if re.match(r"https?://", href) else label)
+        elif k.tag == "br":
+            out.append("<br/>")
+        elif k.tag not in _BLOCK:
+            out.append(inline(k, cites, bold))
+    return "".join(out)
+
+
+def loose(node: Node) -> tuple[list, list[Node]]:
+    """Split a list item into its own words and the blocks nested in it."""
+    words: list = []
+    blocks: list[Node] = []
+    for k in node.kids:
+        if isinstance(k, Node) and k.tag in _BLOCK:
+            if k.tag == "p" and not blocks and not any(not isinstance(w, str) or w.strip() for w in words):
+                words = list(k.kids)
+            else:
+                blocks.append(k)
+        elif blocks and isinstance(k, str) and not k.strip():
+            continue
+        else:
+            words.append(k)
+    return words, blocks

@@ -18,7 +18,7 @@ function Dots({ r }: { r: Rate }) {
 }
 
 /** What didn't land. Counts only; the wording never claims more than they show. */
-export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel, sample }: {
+export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel, sample, reportUrl }: {
   quiz: Quiz
   r: QuizResults
   onExclude?: (ids: string[]) => void
@@ -26,6 +26,7 @@ export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel
   onRepair?: () => void
   repairLabel?: string
   sample?: boolean
+  reportUrl?: string
 }) {
   const [before, setBefore] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
@@ -81,6 +82,12 @@ export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel
         <div className="grid"><div className="stage-go wide-go">
           <button className="btn primary large" onClick={onRepair}>{repairLabel}</button>
           <p className="muted">You see every change before it reaches the lesson.</p>
+        </div></div>
+      )}
+      {reportUrl && (
+        <div className="grid"><div className="stage-go wide-go">
+          <a className={`btn large ${flagged.length ? '' : 'primary'}`} href={reportUrl} download>Download the class report</a>
+          <p className="muted">A PDF with these counts and no names.</p>
         </div></div>
       )}
       <div className="grid by-q">

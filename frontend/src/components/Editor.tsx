@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { GoLink } from '../fx/go'
 import type { Lesson } from '../types'
 import { ago } from '../util'
 import { Markdown, sourceIndex } from './Markdown'
@@ -73,7 +74,10 @@ export function Editor({ lesson, value, dirty, saving, restored, onChange, onSav
               <button className="btn primary" disabled={saving} onClick={onSave} title="Ctrl+S or ⌘S">Save changes</button>
             </>
           ) : (
-            <button className="btn plain" disabled={busy} onClick={onRegenerate} title="Write a new draft from the same research">Write a new draft</button>
+            <>
+              <button className="btn plain" disabled={busy} onClick={onRegenerate} title="Write a new draft from the same research">Write a new draft</button>
+              <GoLink kind="tab" to={`/lessons/${lesson.id}/pdf`} className="btn primary">Get the PDF</GoLink>
+            </>
           )}
         </div>
         {ruler}

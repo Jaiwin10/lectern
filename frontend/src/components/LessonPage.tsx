@@ -13,6 +13,7 @@ import { History } from './History'
 import { Issues, keyOf, type Rec } from './Issues'
 import { Menu } from './Menu'
 import { Pill } from './Pill'
+import { PdfStudio } from './PdfStudio'
 import { Preview } from './Preview'
 import { Ruler } from './Ruler'
 import { Review } from './Review'
@@ -283,6 +284,9 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
           <GoLink kind="tab" to={`/lessons/${lesson.id}/class`} aria-current={tab === 'class' ? 'page' : undefined}>
             Class
           </GoLink>
+          <GoLink kind="tab" to={`/lessons/${lesson.id}/pdf`} aria-current={tab === 'pdf' ? 'page' : undefined}>
+            PDF
+          </GoLink>
           <Menu label={detail ? detail.label : 'Details'} active={!!detail}>
             {DETAILS.map((t) => (
               <GoLink key={t.key} kind="tab" to={`/lessons/${lesson.id}/${t.key}`} aria-current={tab === t.key ? 'page' : undefined}>
@@ -295,7 +299,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
             <GoLink kind="tab" to={`/lessons/${lesson.id}/preview`}>Preview with references</GoLink>
             {lesson.content && (
               <>
-                <a href={api.exportUrl(lesson.id, 'lesson.html')} target="_blank" rel="noreferrer">Print or save as PDF</a>
+                <a href={api.exportUrl(lesson.id, 'lesson.html')} target="_blank" rel="noreferrer">Lesson as a web page</a>
                 <a href={api.exportUrl(lesson.id, 'bundle')}>Everything as a zip</a>
                 {EXPORTS.map(([k, label]) => (
                   <a key={k} href={api.exportUrl(lesson.id, k)}>{label}</a>
@@ -392,6 +396,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
           onRerun={() => run(tab === 'facts' ? 'qc_facts' : 'qc_teaching')}
         />
       )}
+      {tab === 'pdf' && (lesson.content ? <PdfStudio lesson={lesson} dirty={dirty} /> : <p className="lead">Your PDF appears here once the lesson is written.</p>)}
       {tab === 'preview' && <Preview lesson={lesson} dirty={dirty} />}
       {tab === 'history' && <History lesson={lesson} dirty={dirty} onRestore={(l) => setLesson(l)} />}
     </div>

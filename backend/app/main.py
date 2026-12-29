@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import checks, db, export, llm, loop_api, loop_db, pipeline
+from . import checks, db, export, llm, loop_api, loop_db, pdf_api, pipeline
 from .config import ROOT, settings
 from .timing import estimate
 
@@ -47,6 +47,7 @@ def _tidy_hourly(stop: threading.Event) -> None:
 
 app = FastAPI(title="Lectern", lifespan=lifespan)
 app.include_router(loop_api.router)
+app.include_router(pdf_api.router)
 
 LAYERS = {"facts": "qc_facts", "teaching": "qc_teaching", "class": "qc_class"}
 
