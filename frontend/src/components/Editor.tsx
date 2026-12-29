@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react'
+import { GoLink } from '../fx/go'
 import type { Lesson } from '../types'
 import { ago } from '../util'
-import { Budget } from './Budget'
 import { Markdown, sourceIndex } from './Markdown'
+import { Pill } from './Pill'
+import { Writing } from './Writing'
 
 interface Props {
   lesson: Lesson
@@ -15,9 +17,15 @@ interface Props {
   onDiscard: () => void
   onRegenerate: () => void
   busy: boolean
+  editing: boolean
+  onEditing: (on: boolean) => void
+  paper: React.RefObject<HTMLElement>
+  aside: React.ReactNode
+  ruler: React.ReactNode
+  onPaperClick: (e: React.MouseEvent) => void
 }
 
-export function Editor({ lesson, value, dirty, saving, restored, onChange, onSave, onDiscard, onRegenerate, busy }: Props) {
+export function Editor({ lesson, value, dirty, saving, restored, onChange, onSave, onDiscard, onRegenerate, busy, editing, onEditing, paper, aside, ruler, onPaperClick }: Props) {
   const saveRef = useRef(onSave)
   saveRef.current = onSave
 
@@ -41,58 +49,60 @@ export function Editor({ lesson, value, dirty, saving, restored, onChange, onSav
         </p>
       )
     }
-    return (
-      <div className="working">
-        {lesson.steps.research.status === 'running' ? 'Collecting sources…' : 'Writing the lesson from the sources…'}
-        <div className="line" />
-        <p className="small" style={{ marginTop: 18 }}>
-          This usually takes one to two minutes. You can leave this page; the work continues.
-        </p>
-      </div>
-    )
+    return <Writing lesson={lesson} />
   }
 
   const sources = sourceIndex(lesson.research)
+  const notes = lesson.timing?.warnings ?? []
   return (
     <>
-      {lesson.timing && <Budget timing={lesson.timing} />}
       {restored && (
-        <div className="notice warn" style={{ marginBottom: 12 }}>
-          <p>Restored unsaved edits from your last visit. Save them, or discard to go back to the saved version.</p>
+        <div className="notice"><p>Your unsaved edits from last time are back. Save them, or discard them to return to the saved version.</p></div>
+      )}
+      <div className="bench">
+        <div className="bench-row">
+          <Pill aria-label="View">
+            <button aria-pressed={!editing} onClick={() => onEditing(false)}>Read</button>
+            <button aria-pressed={editing} onClick={() => onEditing(true)}>Edit</button>
+          </Pill>
+          <span className={`save-state ${dirty ? 'dirty' : ''}`} role="status">
+            {saving ? 'Saving…' : dirty ? 'Unsaved changes' : `Saved ${ago(lesson.updated_at)}`}
+          </span>
+          {dirty ? (
+            <>
+              <button className="btn plain" onClick={onDiscard}>Discard changes</button>
+              <button className="btn primary" disabled={saving} onClick={onSave} title="Ctrl+S or ⌘S">Save changes</button>
+            </>
+          ) : (
+            <>
+              <button className="btn plain" disabled={busy} onClick={onRegenerate} title="Write a new draft from the same research">Write a new draft</button>
+              <GoLink kind="tab" to={`/lessons/${lesson.id}/pdf`} className="btn primary">Get the PDF</GoLink>
+            </>
+          )}
+        </div>
+        {ruler}
+      </div>
+      {editing ? (
+        <div className="split">
+          <textarea value={value} onChange={(e) => onChange(e.target.value)} spellCheck aria-label="Lesson text in Markdown" />
+          <div className="live prose"><Markdown text={value} sources={sources} /></div>
+        </div>
+      ) : (
+        <div className="reading">
+          <div>
+            <article className={`prose ${value.startsWith(`# ${lesson.title}\n`) ? 'titled' : ''}`} ref={paper} onClick={onPaperClick}>
+              <Markdown text={value} sources={sources} />
+            </article>
+            {notes.length > 0 && (
+              <details className="timing-notes">
+                <summary>{notes.length === 1 ? '1 note on timing' : `${notes.length} notes on timing`}</summary>
+                <ul>{notes.map((w) => <li key={w}>{w}</li>)}</ul>
+              </details>
+            )}
+          </div>
+          <aside className="recs" aria-label="Recommendations">{aside}</aside>
         </div>
       )}
-      <div className="editor-bar">
-        <span className={`save-state ${dirty ? 'dirty' : ''}`}>
-          <span className={`dot ${dirty ? '' : 'ok'}`} style={dirty ? { background: 'var(--warn)' } : undefined} />
-          {saving ? 'Saving…' : dirty ? 'Unsaved changes' : `Saved ${ago(lesson.updated_at)}`}
-        </span>
-        <span className="spacer" />
-        <button className="btn quiet" disabled={busy || dirty} onClick={onRegenerate} title="Write a new draft from the same research">
-          Regenerate draft
-        </button>
-        {dirty && (
-          <button className="btn" onClick={onDiscard}>
-            Discard changes
-          </button>
-        )}
-        <button className="btn primary" disabled={!dirty || saving} onClick={onSave}>
-          Save <span className="kbd">⌘S</span>
-        </button>
-      </div>
-      <div className="split">
-        <textarea
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          spellCheck
-          aria-label="Lesson text in Markdown"
-        />
-        <div className="live">
-          <div className="pane-label">Live preview</div>
-          <div className="prose">
-            <Markdown text={value} sources={sources} />
-          </div>
-        </div>
-      </div>
     </>
   )
 }

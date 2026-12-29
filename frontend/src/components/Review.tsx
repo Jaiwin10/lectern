@@ -1,25 +1,23 @@
-import { useState } from 'react'
-import type { Check, FactsReport, Issue, Layer, Lesson, TeachingReport } from '../types'
+import { GoLink } from '../fx/go'
+import type { Check, FactsReport, Layer, Lesson, TeachingReport } from '../types'
 import { ago } from '../util'
-
-type Action = 'apply' | 'apply-ai' | 'dismiss' | 'reopen'
+import { Icon } from './Icon'
 
 interface Props {
   lesson: Lesson
   layer: Layer
   dirty: boolean
   busy: boolean
-  onAction: (issueId: string, action: Action) => Promise<void>
   onRerun: () => void
 }
 
 const INTRO: Record<Layer, { title: string; text: string }> = {
   facts: {
-    title: 'Research and factual accuracy',
+    title: 'Fact check',
     text: 'An independent reviewer checks each key claim against the collected sources, rates the sources, and looks for gaps or contradictions.',
   },
   teaching: {
-    title: 'Instructional quality',
+    title: 'Teaching review',
     text: 'A separate reviewer, who never sees the sources or the fact check, judges alignment with the objective, clarity, structure, examples, practice and timing.',
   },
 }
@@ -32,16 +30,16 @@ const VERDICT: Record<string, { label: string; tone: string }> = {
   incorrect: { label: 'Incorrect', tone: 'bad' },
 }
 
-export function Review({ lesson, layer, dirty, busy, onAction, onRerun }: Props) {
+export function Review({ lesson, layer, dirty, busy, onRerun }: Props) {
   const step = lesson.steps[layer === 'facts' ? 'qc_facts' : 'qc_teaching']
   const report = layer === 'facts' ? lesson.qc_facts : lesson.qc_teaching
   const intro = INTRO[layer]
+  const open = report?.issues.filter((i) => i.status === 'open').length ?? 0
 
   const header = (
     <div className="row" style={{ marginBottom: 22, alignItems: 'flex-start' }}>
       <div style={{ flex: 1, minWidth: 260 }}>
-        <p className="kicker">QC layer {layer === 'facts' ? 1 : 2}</p>
-        <h2 className="section" style={{ margin: '0 0 6px', fontSize: 24 }}>
+        <h2 className="report-title">
           {intro.title}
         </h2>
         <p className="muted small" style={{ margin: 0, maxWidth: '68ch' }}>
@@ -115,7 +113,11 @@ export function Review({ lesson, layer, dirty, busy, onAction, onRerun }: Props)
         </div>
       </div>
 
-      <Issues issues={report.issues} dirty={dirty} busy={busy} onAction={onAction} />
+      <p className="report-link">
+        <GoLink kind="tab" to={`/lessons/${lesson.id}`} className="btn">
+          {open ? `Open ${open} ${open === 1 ? 'recommendation' : 'recommendations'} in the lesson` : 'Open the lesson'}
+        </GoLink>
+      </p>
 
       {layer === 'facts' ? <FactsDetail r={report as FactsReport} lesson={lesson} /> : <TeachingDetail r={report as TeachingReport} />}
 
@@ -128,16 +130,17 @@ export function Review({ lesson, layer, dirty, busy, onAction, onRerun }: Props)
 // ---------------------------------------------------------------- scores
 
 function FactsScore({ r }: { r: FactsReport }) {
-  const counts = r.claims.reduce<Record<string, number>>((acc, c) => ({ ...acc, [c.verdict]: (acc[c.verdict] ?? 0) + 1 }), {})
+  const counts: Record<string, number> = r.counts ?? r.claims.reduce<Record<string, number>>((acc, c) => ({ ...acc, [c.verdict]: (acc[c.verdict] ?? 0) + 1 }), {})
+  const all = Object.values(counts).reduce((x, y) => x + y, 0)
   return (
     <div className="score">
       <div className="big">
-        {r.score ?? '–'}
-        <small>%</small>
+        {(counts.supported ?? 0) + (counts.well_established ?? 0)}
+        <small> of {all}</small>
       </div>
-      <div className="cap">of {r.claims.length} key claims are supported by a source or well established</div>
+      <div className="cap">claims are supported by a source or well established</div>
       <div className="verdicts">
-        {Object.entries(counts).map(([v, n]) => (
+        {Object.entries(counts).filter(([, n]) => n > 0).map(([v, n]) => (
           <span key={v} className={`tag ${VERDICT[v]?.tone ?? ''}`}>
             {n} {VERDICT[v]?.label.toLowerCase() ?? v}
           </span>
@@ -156,116 +159,7 @@ function TeachingScore({ r }: { r: TeachingReport }) {
         <small> / 5</small>
       </div>
       <div className="cap">
-        average rubric score · {covered} of {r.coverage.length} parts of the objective fully covered
-      </div>
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------- issues
-
-function Issues({ issues, dirty, busy, onAction }: { issues: Issue[]; dirty: boolean; busy: boolean; onAction: Props['onAction'] }) {
-  const [filter, setFilter] = useState<'open' | 'applied' | 'dismissed'>('open')
-  const shown = issues.filter((i) => i.status === filter)
-  const count = (s: string) => issues.filter((i) => i.status === s).length
-  return (
-    <>
-      <div className="row" style={{ margin: '28px 0 10px' }}>
-        <h2 className="section" style={{ margin: 0 }}>
-          Recommendations
-        </h2>
-        <span className="spacer" />
-        <div className="filters">
-          {(['open', 'applied', 'dismissed'] as const).map((f) => (
-            <button key={f} className={`filter ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}>
-              {f[0].toUpperCase() + f.slice(1)} {count(f)}
-            </button>
-          ))}
-        </div>
-      </div>
-      {dirty && filter === 'open' && (
-        <div className="notice warn" style={{ marginBottom: 12 }}>
-          <p>You have unsaved edits in the editor. Save them before applying recommendations.</p>
-        </div>
-      )}
-      {shown.length === 0 && (
-        <p className="muted small" style={{ padding: '8px 0 4px' }}>
-          {filter === 'open' ? (issues.length ? 'Nothing left open.' : 'The reviewer found no issues.') : `No ${filter} recommendations.`}
-        </p>
-      )}
-      {shown.map((issue) => (
-        <IssueCard key={issue.id} issue={issue} disabled={busy || dirty} onAction={onAction} />
-      ))}
-    </>
-  )
-}
-
-function IssueCard({ issue, disabled, onAction }: { issue: Issue; disabled: boolean; onAction: Props['onAction'] }) {
-  const [working, setWorking] = useState<Action | null>(null)
-  const act = async (a: Action) => {
-    setWorking(a)
-    try {
-      await onAction(issue.id, a)
-    } finally {
-      setWorking(null)
-    }
-  }
-  const hasFix = issue.fix.type !== 'none' && issue.fix.text
-  return (
-    <div className={`issue ${issue.status !== 'open' ? 'done' : ''}`}>
-      <div className={`sev ${issue.severity}`} />
-      <div className="body">
-        <div className="top">
-          <span className="id-chip">{issue.id}</span>
-          <span className={`tag ${issue.severity === 'high' ? 'bad' : issue.severity === 'medium' ? 'warn' : ''}`}>
-            {issue.severity}
-          </span>
-          <span>{issue.category}</span>
-          {issue.location && <span>· {issue.location}</span>}
-        </div>
-        <p className="problem">{issue.problem}</p>
-        <p className="suggestion">{issue.suggestion}</p>
-        {(issue.excerpt || hasFix) && (
-          <div className="diff">
-            {issue.excerpt && <div className={`del ${issue.fix.type === 'insert_after' ? 'anchor' : ''}`}>{issue.excerpt}</div>}
-            {hasFix && <div className="ins">{issue.fix.text}</div>}
-          </div>
-        )}
-        <div className="actions">
-          {issue.status === 'open' ? (
-            <>
-              {hasFix && (
-                <button
-                  className="btn primary small"
-                  disabled={disabled || !issue.applicable || working !== null}
-                  onClick={() => act('apply')}
-                >
-                  {working === 'apply' ? 'Applying…' : 'Apply change'}
-                </button>
-              )}
-              <button className="btn small" disabled={disabled || working !== null} onClick={() => act('apply-ai')}>
-                {working === 'apply-ai' ? 'Revising…' : 'Apply with AI'}
-              </button>
-              <button className="btn quiet small" disabled={working !== null} onClick={() => act('dismiss')}>
-                Dismiss
-              </button>
-              {hasFix && !issue.applicable && (
-                <span className="why-not">The quoted passage is no longer in the text. Use AI or edit by hand.</span>
-              )}
-            </>
-          ) : (
-            <>
-              <span className="why-not">
-                {issue.status === 'applied' ? 'Applied. The previous text is in History.' : 'Dismissed.'}
-              </span>
-              {issue.status === 'dismissed' && (
-                <button className="btn quiet small" onClick={() => act('reopen')}>
-                  Reopen
-                </button>
-              )}
-            </>
-          )}
-        </div>
+        average rubric score, {covered} of {r.coverage.length} parts of the objective fully covered
       </div>
     </div>
   )
@@ -279,7 +173,7 @@ function FactsDetail({ r, lesson }: { r: FactsReport; lesson: Lesson }) {
   return (
     <>
       <h3 className="sub">Claims checked</h3>
-      <table className="table">
+      <div className="table-box"><table className="table">
         <thead>
           <tr>
             <th style={{ width: '46%' }}>Claim</th>
@@ -306,12 +200,12 @@ function FactsDetail({ r, lesson }: { r: FactsReport; lesson: Lesson }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
 
       <div className="two-col">
         <div>
           <h3 className="sub">Source reliability</h3>
-          <table className="table">
+          <div className="table-box"><table className="table">
             <tbody>
               {r.source_review.map((s) => (
                 <tr key={s.source_id}>
@@ -332,7 +226,7 @@ function FactsDetail({ r, lesson }: { r: FactsReport; lesson: Lesson }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
         <div>
           <h3 className="sub">Gaps and inconsistencies</h3>
@@ -355,7 +249,7 @@ function TeachingDetail({ r }: { r: TeachingReport }) {
   return (
     <>
       <h3 className="sub">Objective coverage</h3>
-      <table className="table">
+      <div className="table-box"><table className="table">
         <thead>
           <tr>
             <th>Part of the objective</th>
@@ -373,7 +267,7 @@ function TeachingDetail({ r }: { r: TeachingReport }) {
                   {c.coverage}
                 </span>
               </td>
-              <td>{c.practiced ? 'Yes' : <span style={{ color: 'var(--warn)' }}>No</span>}</td>
+              <td>{c.practiced ? 'Yes' : <span className="bad-text">No</span>}</td>
               <td className="note">
                 {c.where && <b style={{ fontWeight: 500, color: 'var(--ink)' }}>{c.where}. </b>}
                 {c.note}
@@ -381,7 +275,7 @@ function TeachingDetail({ r }: { r: TeachingReport }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
 
       <div className="two-col">
         <div>
@@ -424,12 +318,12 @@ function Row({ dimension, score, reason }: { dimension: string; score: number; r
 }
 
 function Checks({ checks }: { checks: Check[] }) {
-  const mark = { pass: '✓', warn: '!', fail: '×' }
+  const mark = { pass: 'check', warn: 'alert', fail: 'cross' } as const
   return (
     <ul className="checks">
       {checks.map((c) => (
         <li key={c.id} className={c.status}>
-          <span className="mark">{mark[c.status]}</span>
+          <span className="mark"><Icon name={mark[c.status]} /></span>
           <span>
             {c.label}
             <div className="d">{c.detail}</div>

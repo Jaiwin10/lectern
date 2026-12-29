@@ -1,6 +1,14 @@
+import { Suspense, lazy, useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Research } from '../types'
+
+const Diagram = lazy(() => import('./Diagram'))
+type Maths = typeof import('./maths')
+
+/** Equations are the backend's rule: $$…$$, or $…$ that isn't a price such as $5. */
+const MATH = /\$\$([\s\S]+?)\$\$|(?<![\\$\w])\$(?=\S)([^$\n]+?)(?<=\S)\$(?![\w$])/g
+const PICTURES = 'https://upload.wikimedia.org/'
 
 interface SourceRef {
   title: string
@@ -25,15 +33,29 @@ function separateHeaderLines(md: string): string {
 function linkCitations(md: string): string {
   return separateHeaderLines(md)
     .split(/(```[\s\S]*?```|`[^`\n]*`)/g)
-    .map((part, i) => (i % 2 === 1 ? part : part.replace(/\[([SBV]\d+)\](?!\()/g, '[$1](#cite-$1)')))
+    .map((part, i) => (i % 2 === 1 ? part : part
+      .replace(/\[([SBV]\d+)\](?!\()/g, '[$1](#cite-$1)')
+      .replace(MATH, (_, block?: string, inline?: string) => (block ? ['\n\n$$', block.trim(), '$$\n\n'].join('\n') : ['$$', inline, '$$'].join('')))))
     .join('')
 }
 
 export function Markdown({ text, sources }: { text: string; sources: Record<string, SourceRef> }) {
+  const [maths, setMaths] = useState<Maths | null>(null)
+  const needed = text.includes('$')
+  useEffect(() => { if (needed) import('./maths').then(setMaths, () => undefined) }, [needed])
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
+      remarkPlugins={maths ? [remarkGfm, [...maths.remark]] : [remarkGfm]}
+      rehypePlugins={maths ? [[...maths.rehype]] : []}
       components={{
+        img: ({ src, alt }) => (src?.startsWith(PICTURES) ? <img src={src} alt={alt ?? ''} loading="lazy" /> : <em>{alt}</em>),
+        pre({ children }) {
+          const code = (Array.isArray(children) ? children[0] : children) as React.ReactElement<{ className?: string; children?: React.ReactNode }> | undefined
+          const source = String(code?.props?.children ?? '')
+          return code?.props?.className?.includes('language-mermaid')
+            ? <Suspense fallback={<pre><code>{source}</code></pre>}><Diagram source={source.trim()} /></Suspense>
+            : <pre>{children}</pre>
+        },
         a({ href, children }) {
           if (href?.startsWith('#cite-')) {
             const id = href.slice(6)

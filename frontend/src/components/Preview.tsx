@@ -15,22 +15,22 @@ export function Preview({ lesson, dirty }: { lesson: Lesson; dirty: boolean }) {
     <>
       <div className="export-grid">
         <a className="btn primary" href={url('bundle')}>
-          Download everything (.zip)
+          Download everything as a zip
         </a>
         <a className="btn" href={url('lesson.md')}>
-          Lesson .md
+          Lesson as Markdown
         </a>
         <a className="btn" href={url('lesson.html')} target="_blank" rel="noreferrer">
-          Printable page / PDF
+          Lesson as a web page
         </a>
         <a className="btn" href={url('references.md')}>
           References
         </a>
         <a className="btn" href={url('qc1.md')}>
-          QC 1 report
+          Fact check report
         </a>
         <a className="btn" href={url('qc2.md')}>
-          QC 2 report
+          Teaching report
         </a>
       </div>
       {dirty && (
@@ -38,9 +38,8 @@ export function Preview({ lesson, dirty }: { lesson: Lesson; dirty: boolean }) {
           <p>You have unsaved edits. The preview and exports show the last saved version.</p>
         </div>
       )}
-      <p className="muted small" style={{ marginTop: -8 }}>
-        The zip contains the lesson as Markdown and HTML, the references, both QC reports, and a JSON copy of everything. To
-        get a PDF, open the printable page and use your browser’s Print → Save as PDF.
+      <p className="muted export-note">
+        The zip holds both PDFs, the lesson as Markdown and a web page, the references, both review reports, and a JSON copy of everything.
       </p>
 
       <article className="paper">

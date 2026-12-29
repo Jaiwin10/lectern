@@ -14,6 +14,8 @@ import markdown as md
 import nh3
 from latex2mathml.converter import convert as to_mathml
 
+from . import pdf
+from .pdf_text import MATH
 from .checks import cited_ids
 from . import timing
 
@@ -163,9 +165,9 @@ HTML_TEMPLATE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <style>
-  :root {{ --ink:#1d1b18; --muted:#5f5a52; --rule:#e4dfd6; --paper:#fbfaf7; --accent:#2f5d50; --code:#f2efe8; }}
+  :root {{ --ink:#1b0c0f; --muted:#64505a; --rule:#e3d2d1; --paper:#fff; --accent:#8a0b1f; --code:#fbe7e4; }}
   body {{ margin:0; background:var(--paper); color:var(--ink);
-         font:18px/1.65 "Source Serif 4", "Iowan Old Style", Georgia, serif; }}
+         font:18px/1.55 "Familjen Grotesk", "Helvetica Neue", Arial, sans-serif; }}
   main {{ max-width:42rem; margin:0 auto; padding:3rem 1.25rem 5rem; }}
   h1 {{ font-size:2.2rem; line-height:1.15; margin:0 0 1.25rem; letter-spacing:-0.01em; }}
   h2 {{ font-size:1.35rem; margin:2.6rem 0 0.6rem; padding-top:1.2rem; border-top:1px solid var(--rule); }}
@@ -173,12 +175,12 @@ HTML_TEMPLATE = """<!doctype html>
   a {{ color:var(--accent); }}
   sup a {{ text-decoration:none; font:600 0.7em ui-sans-serif, system-ui, sans-serif; }}
   code {{ font:0.86em "IBM Plex Mono", ui-monospace, Menlo, monospace; background:var(--code); padding:0.1em 0.3em; border-radius:3px; }}
-  pre {{ background:var(--code); padding:1rem 1.1rem; border-radius:6px; overflow-x:auto; line-height:1.5; }}
+  pre {{ background:var(--code); padding:1rem 1.1rem; border-radius:16px; overflow-x:auto; line-height:1.5; }}
   pre code {{ background:none; padding:0; }}
   table {{ border-collapse:collapse; width:100%; font-size:0.92em; margin:1rem 0; }}
   th, td {{ text-align:left; padding:0.45rem 0.6rem; border-bottom:1px solid var(--rule); vertical-align:top; }}
-  blockquote {{ margin:1.2rem 0; padding:0.2rem 1rem; border-left:3px solid var(--accent); color:var(--muted); }}
-  img {{ max-width:100%; height:auto; }}
+  blockquote {{ margin:1.2rem 0; padding:0.6rem 1.2rem; background:var(--code); border-radius:16px; }}
+  img {{ max-width:100%; height:auto; border-radius:16px; }}
   .meta {{ font:14px/1.5 ui-sans-serif, system-ui, sans-serif; color:var(--muted); margin-bottom:2rem; }}
   @media print {{ body {{ background:#fff; font-size:12pt; }} main {{ padding:0; }} h2 {{ break-after:avoid; }} pre, table {{ break-inside:avoid; }} }}
 </style>
@@ -192,9 +194,6 @@ HTML_TEMPLATE = """<!doctype html>
 
 def _link_citations(rendered: str) -> str:
     return re.sub(r"\[([SBV]\d+)\]", r'<sup><a href="#ref-\1">\1</a></sup>', rendered)
-
-
-MATH = re.compile(r"(```.*?```|`[^`\n]*`)|\$\$(.+?)\$\$|(?<![\\$\w])\$(?=\S)([^$\n]+?)(?<=\S)\$(?![\w$])", re.S)
 
 
 def _set_aside_math(text: str) -> tuple[str, list[str]]:
@@ -244,6 +243,9 @@ mermaid.run();
 def bundle(lesson: dict[str, Any]) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        if lesson["content"]:
+            z.writestr("teacher-edition.pdf", pdf.build(lesson, pdf.Options("teacher")))
+            z.writestr("student-handout.pdf", pdf.build(lesson, pdf.Options("student")))
         z.writestr("lesson.md", lesson_md(lesson))
         z.writestr("lesson.html", lesson_html(lesson))
         z.writestr("references.md", f"# {lesson['title']}: references\n\n" + references_md(lesson).split("\n", 1)[1])

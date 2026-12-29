@@ -4,7 +4,7 @@ import type { Lesson, Version } from '../types'
 import { stamp } from '../util'
 import { Markdown, sourceIndex } from './Markdown'
 
-const WHO: Record<Version['author'], string> = { ai: 'AI', instructor: 'You', qc: 'QC fix' }
+const WHO: Record<Version['author'], string> = { ai: 'AI', instructor: 'You', qc: 'Applied fix' }
 
 export function History({ lesson, dirty, onRestore }: { lesson: Lesson; dirty: boolean; onRestore: (l: Lesson) => void }) {
   const [versions, setVersions] = useState<Version[] | null>(null)
@@ -50,16 +50,16 @@ export function History({ lesson, dirty, onRestore }: { lesson: Lesson; dirty: b
             <span>
               {v.note}
               <div className="who">
-                {WHO[v.author]} · {(v.size / 1000).toFixed(1)}k characters{i === 0 ? ' · current' : ''}
+                {WHO[v.author]}, {(v.size / 1000).toFixed(1)}k characters{i === 0 ? ', current version' : ''}
               </div>
             </span>
             <span className="row">
-              <button className="btn small quiet" onClick={() => open(v)}>
-                View
+              <button className="btn" onClick={() => open(v)}>
+                View version
               </button>
               {i > 0 && (
-                <button className="btn small" disabled={dirty || lesson.busy} onClick={() => restore(v)}>
-                  Restore
+                <button className="btn" disabled={dirty || lesson.busy} onClick={() => restore(v)}>
+                  Restore version
                 </button>
               )}
             </span>
@@ -73,8 +73,8 @@ export function History({ lesson, dirty, onRestore }: { lesson: Lesson; dirty: b
               Version from {stamp(selected.created_at)}
             </h2>
             <span className="spacer" />
-            <button className="btn quiet small" onClick={() => setSelected(null)}>
-              Close
+            <button className="btn" onClick={() => setSelected(null)}>
+              Close version
             </button>
           </div>
           <article className="paper">

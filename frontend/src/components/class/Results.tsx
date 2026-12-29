@@ -1,0 +1,127 @@
+import { useState } from 'react'
+import type { Quiz, QuizResults, Rate } from '../../types'
+import { Pill } from '../Pill'
+import { Pit } from '../Pit'
+import { Roll } from '../Roll'
+
+function Dots({ r }: { r: Rate }) {
+  // One dot per answer while that is readable, then one dot per 1% of answers.
+  const each = r.answers <= 128
+  const n = each ? Math.max(r.answers, 1) : 100
+  const on = each ? r.choices : Math.round((r.choices / r.answers) * 100)
+  return (
+    <div className="answers" role="img" aria-label={`${r.choices} of ${r.answers} answers`}>
+      {Array.from({ length: n }, (_, i) => <i key={i} className={i < on ? 'on' : ''} style={{ transitionDelay: `${(i % 16) * 9}ms` }} />)}
+      {!each && <small>Each dot is 1% of answers</small>}
+    </div>
+  )
+}
+
+/** What didn't land. Counts only; the wording never claims more than they show. */
+export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel, sample, reportUrl }: {
+  quiz: Quiz
+  r: QuizResults
+  onExclude?: (ids: string[]) => void
+  onSameGroup?: (same: boolean) => void
+  onRepair?: () => void
+  repairLabel?: string
+  sample?: boolean
+  reportUrl?: string
+}) {
+  const [before, setBefore] = useState(false)
+  const [open, setOpen] = useState<string | null>(null)
+  const flagged = r.findings.filter((f) => f.flagged)
+  const cmp = r.comparison
+  const nums = ['No', 'One', 'Two', 'Three']
+  const title = r.small_group
+    ? 'Too few answers to be sure'
+    : flagged.length === 0 ? 'No wrong idea stood out' : `${nums[flagged.length] ?? flagged.length} ${flagged.length === 1 ? 'idea' : 'ideas'} didn’t land`
+  const number = (id: string) => quiz.questions.findIndex((q) => q.id === id) + 1
+
+  return (
+    <div className="results">
+      <div className="grid results-top">
+        <h2 className="mega">{title}</h2>
+        <div className="results-say">
+          <p>{r.respondents} {r.respondents === 1 ? 'student' : 'students'}, {quiz.questions.length} questions.{r.small_group && ' With fewer than 10, read these as raw counts, not a pattern.'}</p>
+          {sample && <p className="sample-note">Made-up numbers, to show what a real class looks like here.</p>}
+          {r.to_settle.length > 0 && <p className="sample-note">{r.to_settle.length} unclear {r.to_settle.length === 1 ? 'mark counts' : 'marks count'} as unanswered until you settle {r.to_settle.length === 1 ? 'it' : 'them'}.</p>}
+        </div>
+      </div>
+      {cmp && (
+        <div className="grid cmp">
+          <div className="quiz-pick"><Pill aria-label="Which quiz to show">
+            <button aria-pressed={before} onClick={() => setBefore(true)}>First quiz</button>
+            <button aria-pressed={!before} onClick={() => setBefore(false)}>Second quiz</button>
+          </Pill></div>
+          <div className="cmp-notes">
+            {cmp.notes.map((n) => <p key={n}>{n}</p>)}
+            {onSameGroup && (
+              <label className="tick"><input type="checkbox" checked={cmp.same_group} onChange={(e) => onSameGroup(e.target.checked)} /> The same students took both</label>
+            )}
+          </div>
+        </div>
+      )}
+      {r.findings.map((f) => {
+        const row = cmp?.rows.find((x) => x.misconception_id === f.misconception_id)
+        const show: Rate = before && row ? row.before : f
+        const hot = f.flagged && !r.small_group
+        return (
+          <section key={f.misconception_id} className={`grid idea ${hot ? 'hot' : ''}`} {...(hot ? { 'data-ground': 'red' } : {})}>
+            <h3>“{f.text}”</h3>
+            <p className="idea-n">
+              {show.rate === null ? <b className="none">–</b> : <b><Roll value={show.choices} /></b>} {show.rate === null ? 'No answers to count' : `of ${show.answers} answers`}
+              <span>{row?.repaired && !before ? 'Changed after the repair.' : f.questions.filter((q) => !q.excluded).map((q) => `Question ${number(q.question_id)}: ${q.choices} of ${q.answers}`).join('. ') + '.'}</span>
+            </p>
+            {show.rate !== null && (hot ? <Pit dark wrong={show.choices} answers={show.answers} label={`${show.choices} of ${show.answers} answers`} /> : <Dots r={show} />)}
+            <p className="idea-pass">{f.excerpt ? <><b>{row?.repaired ? 'Linked passage before the repair' : f.linked ? 'Linked passage' : 'Linked passage, changed since'}{f.heading && `, ${f.heading.replace(/\s*\(.*?\)\s*$/, '')}`}</b>{f.excerpt}</> : <b>No passage is linked to this idea</b>}</p>
+          </section>
+        )
+      })}
+      {onRepair && flagged.length > 0 && (
+        <div className="grid"><div className="stage-go wide-go">
+          <button className="btn primary large" onClick={onRepair}>{repairLabel}</button>
+          <p className="muted">You see every change before it reaches the lesson.</p>
+        </div></div>
+      )}
+      {reportUrl && (
+        <div className="grid"><div className="stage-go wide-go">
+          <a className={`btn large ${flagged.length ? '' : 'primary'}`} href={reportUrl} download>Download the class report</a>
+          <p className="muted">A PDF with these counts and no names.</p>
+        </div></div>
+      )}
+      <div className="grid by-q">
+        <h2 className="big">Question by question</h2>
+        <ol>
+          {quiz.questions.map((q, n) => {
+            const c = r.counts[q.id] ?? {}
+            const most = Math.max(1, ...q.options.map((o) => c[o.key] ?? 0))
+            const out = r.excluded.includes(q.id)
+            const isOpen = open === q.id
+            return (
+              <li key={q.id} className={out ? 'out' : ''}>
+                <button className="q-line" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : q.id)}>
+                  <span>{n + 1}. {q.text}</span>
+                  <span className="mini" aria-hidden="true">{q.options.map((o) => <i key={o.key} className={o.correct ? 'right' : ''} style={{ height: `${10 + ((c[o.key] ?? 0) / most) * 90}%` }} />)}</span>
+                </button>
+                {isOpen && (
+                  <div className="q-more">
+                    {q.options.map((o) => (
+                      <p key={o.key} className={o.correct ? 'right' : ''}>
+                        <b>{o.key}</b><span>{o.text}</span><i style={{ transform: `scaleX(${(c[o.key] ?? 0) / most})` }} /><em>{c[o.key] ?? 0}</em>
+                      </p>
+                    ))}
+                    {!!c.blank && <p className="muted small">{c.blank} left it blank</p>}
+                    {onExclude && (
+                      <label className="tick"><input type="checkbox" checked={out} onChange={() => onExclude(out ? r.excluded.filter((x) => x !== q.id) : [...r.excluded, q.id])} /> This question was confusing, leave it out</label>
+                    )}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+      </div>
+    </div>
+  )
+}

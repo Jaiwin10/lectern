@@ -1,6 +1,7 @@
 import type { Lesson } from '../types'
 import { ago, duration } from '../util'
 
+const STATUS = { full: 'Answered', partial: 'Partly answered', none: 'Not answered' } as const
 const TIER: Record<string, { label: string; tone: string }> = {
   high: { label: 'Official / standard', tone: 'good' },
   good: { label: 'Established reference', tone: 'accent' },
@@ -20,11 +21,10 @@ export function Sources({ lesson, onRerun, busy }: { lesson: Lesson; onRerun: ()
     <div className="page narrow" style={{ padding: 0, margin: 0, maxWidth: 860 }}>
       <div className="row" style={{ marginBottom: 6 }}>
         <p className="muted small" style={{ margin: 0 }}>
-          Collected {ago(r.collected_at)} · Web: {r.providers.web || 'none'} · Books: {r.providers.books || 'none'} ·
-          Videos: {r.providers.videos || 'none'}
+          Collected {ago(r.collected_at)}. Web: {r.providers.web || 'none'}. Books: {r.providers.books || 'none'}. Videos: {r.providers.videos || 'none'}
         </p>
         <span className="spacer" />
-        <button className="btn small" disabled={busy} onClick={onRerun}>
+        <button className="btn" disabled={busy} onClick={onRerun}>
           Search again
         </button>
       </div>
@@ -37,7 +37,19 @@ export function Sources({ lesson, onRerun, busy }: { lesson: Lesson; onRerun: ()
         </div>
       )}
 
-      <h2 className="section">Web pages</h2>
+      {!!r.coverage?.length && (
+        <>
+          <h2 className="section">What the research had to answer</h2>
+          <ul className="asked">
+            {r.coverage.map((c) => (
+              <li key={c.id} className={c.status}>
+                <i aria-hidden="true" /><span><b>{c.question}</b><small>{STATUS[c.status]}{c.sources.length > 0 && ` by ${c.sources.join(', ')}`}{c.status !== 'full' && c.missing && `. Missing: ${c.missing}`}</small></span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <h2 className="section">Pages and studies</h2>
       {r.web.map((s) => (
         <div className="source" key={s.id}>
           <span className="id-chip">{s.id}</span>
@@ -49,7 +61,7 @@ export function Sources({ lesson, onRerun, busy }: { lesson: Lesson; onRerun: ()
             </div>
             <div className="meta">
               <span>{s.domain}</span>
-              <span className={`tag ${TIER[s.tier]?.tone ?? ''}`}>{TIER[s.tier]?.label ?? s.tier}</span>
+              {s.kind === 'upload' ? <span className="tag good">Your own material</span> : s.kind === 'study' ? <span className="tag good">Study of student misunderstandings</span> : <span className={`tag ${TIER[s.tier]?.tone ?? ''}`}>{TIER[s.tier]?.label ?? s.tier}</span>}
               <span>via {s.provider}</span>
               {cited.has(s.id) ? <span className="tag accent">Cited in lesson</span> : <span>Not cited</span>}
             </div>
