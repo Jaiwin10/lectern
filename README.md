@@ -131,7 +131,7 @@ Each step stores its own result in the database. If a step fails, it shows the e
 - **Subject.** The plan picks what an expert teacher would use: equations, worked steps, code, diagrams, timelines, original documents, cases, data, experiments, debates or credited pictures.
 - **Level.** Six levels described by age, not grade. Each sets the reading pace, sentence style and how much time goes to reading instead of doing.
 - **Length.** 20 to 120 minutes, and the text is measured against it.
-- **Language.** 12 languages that can be written, searched, timed and printed. More follow when all four work.
+- **Language.** 15 languages that can be written, searched, timed and printed. More follow when all four work.
 - **Country.** If the right answer depends on the country, as in law, Lectern asks.
 
 ### Where facts come from
