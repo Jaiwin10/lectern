@@ -4,7 +4,11 @@ from alembic import op
 
 from app.schema import json_type
 
+<<<<<<<< HEAD:backend/migrations/versions/0007_free_allowances.py
 revision = "0007"
+========
+revision = "0008"
+>>>>>>>> origin/claude/learning-loop-design:backend/migrations/versions/0008_free_allowances.py
 down_revision = "0006"
 branch_labels = None
 depends_on = None
