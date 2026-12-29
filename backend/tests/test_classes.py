@@ -168,3 +168,17 @@ def test_review_quiz_covers_several_lessons(client, two, monkeypatch):
     r = client.get(f"/api/quizzes/{made_quiz['id']}/results").json()
     assert all(f["linked"] == bool(f["excerpt"]) for f in r["findings"])
     assert client.post(f"/api/quizzes/{made_quiz['id']}/repair?lesson_id=other").status_code == 422
+
+
+def test_a_review_is_filled_up_when_fewer_than_three_are_due(monkeypatch):
+    """Two overdue ideas and one that isn't yet: the third still joins the quiz."""
+    from app import llm, memory
+    lesson = db.create_lesson("One", "Explain something to people.", "")
+    db.save_content(lesson["id"], "# One\n\n## A (12 min)\nPOST sends data in the body.\n", "d", "ai")
+    ideas = [{"misconception_id": t["id"], "text": t["text"], "heading": "", "excerpt": "", "lesson_id": lesson["id"], "lesson_title": "One", "due": i < 2} for i, t in enumerate(TARGETS)]
+    monkeypatch.setattr(memory, "timeline", lambda *_: ideas)
+    tags = {t["id"]: f"M{i}" for i, t in enumerate(TARGETS, 1)}
+    monkeypatch.setattr(llm, "complete_json", lambda system, prompt, **k: {"questions": [] if "answer key" in prompt else [
+        {"text": q["text"], "options": [{"text": o["text"], "correct": o["correct"], "misconception": tags.get(o["misconception_id"], "")} for o in q["options"]]} for q in QUESTIONS]})
+    made = loop_db.get_quiz(quiz.generate_review(lesson["id"])["quiz_id"])
+    assert len(made["misconceptions"]) == 3

@@ -17,6 +17,8 @@ export function Nav() {
       <Pill aria-label="Main" className={pathname === '/' || pathname === '/new' ? 'on-glass' : ''}>
         <GoLink to="/new" {...on(pathname === '/' || pathname === '/new')}>Write</GoLink>
         <GoLink to="/lessons" {...on(pathname.startsWith('/lessons'))}>Lessons</GoLink>
+        <GoLink to="/classes" {...on(pathname.startsWith('/classes'))}>Classes</GoLink>
+        <GoLink to="/courses" {...on(pathname.startsWith('/courses'))}>Courses</GoLink>
         <GoLink to="/sample" {...on(pathname === '/sample')}>Sample<span className="wide"> results</span></GoLink>
       </Pill>
     </header>
