@@ -33,6 +33,7 @@ def _plain_latex(latex: str) -> str:
     latex = latex.replace(r"\dfrac", r"\frac").replace(r"\tfrac", r"\frac").replace(r"\,", r"\ ").replace(r"\!", "").replace("&", "")
     latex = re.sub(r"\\(?:text|mathrm|textrm)\{([^{}]*)\}", lambda m: r"\mathrm{" + m.group(1).replace(" ", r"\ ") + "}", latex)
     latex = re.sub(r"\\ce\{([^{}]*)\}", lambda m: r"\mathrm{" + re.sub(r"(?<=[A-Za-z)])(\d+)", r"_{\1}", m.group(1)).replace("->", r"\rightarrow ") + "}", latex)
+    latex = re.sub(r"\\(?:[bB]ig{1,2}|[bB]igg)[lrm]?(?=[\\()\[\]|{}./])", "", latex)  # sized brackets, which the renderer doesn't know
     return latex.strip()
 
 

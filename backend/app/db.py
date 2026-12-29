@@ -6,6 +6,7 @@ or applied fix is ever lost.
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from contextlib import contextmanager
@@ -22,6 +23,7 @@ from .schema import jobs, lessons, versions
 
 STEPS = ("plan", "research", "draft", "qc_facts", "qc_teaching")
 STALE_AFTER = 45 * 60  # a claim older than this belongs to a worker that died
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 _BACKEND = Path(__file__).resolve().parents[1]
 
 
@@ -61,9 +63,9 @@ def write() -> Iterator[sa.Connection]:
 
 
 def clean(value: Any) -> Any:
-    """Postgres rejects NUL characters, which models occasionally produce."""
+    """Remove control characters, which models occasionally produce. Postgres and Word files reject them."""
     if isinstance(value, str):
-        return value.replace("\x00", "")
+        return _CONTROL.sub("", value)
     if isinstance(value, dict):
         return {clean(k): clean(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):

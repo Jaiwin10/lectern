@@ -42,7 +42,7 @@ def fit_minutes(sections: list[dict[str, Any]], minutes: int, reading_share: flo
     active = [i for i, s in enumerate(sections) if s["kind"] in ACTIVE_KINDS]
     reading = [i for i in range(len(sections)) if i not in active]
     # An opening or a recap that runs long is reading for its own sake. Give that time to the ideas.
-    wanted = [min(max(float(s["minutes"]), 1.0), 3.0 if s["kind"] in ("hook", "recap") else 120.0) for s in sections]
+    wanted = [min(max(float(s["minutes"]), 1.0), {"hook": 3.0, "recap": 3.0, "refresher": 5.0}.get(s["kind"], 120.0)) for s in sections]
     total = sum(wanted)
     read = round(minutes * sum(wanted[i] for i in reading) / total) if active else minutes
     if active and reading:
@@ -109,6 +109,9 @@ def make(lesson: dict[str, Any]) -> dict[str, Any]:
         data = llm.complete_json(plan_prompts.PLANNER_SYSTEM, prompt + extra, model=settings.qc_model, temperature=0.4)
         plan = _read(data, lesson)
         wrong = problems(plan, lesson["minutes"])
+        weak = (lesson.get("taught_before") or {}).get("weak")
+        if weak and "refresher" not in [s["kind"] for s in plan["sections"]]:
+            wrong.append("Add a refresher section for the ideas that are still weak.")
         if len(plan["needs"]) < 4:
             wrong.append(f"Give 4 to 7 evidence questions; you gave {len(plan['needs'])}.")
         if not wrong:
