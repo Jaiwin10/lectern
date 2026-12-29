@@ -154,6 +154,9 @@ export interface Lesson {
   country: string
   plan: LessonPlan | null
   document_ids: string[] | null
+  /** Set when the lesson belongs to a course. */
+  course_id?: string | null
+  taught_before?: { course: string; lessons: { title: string; objective: string }[]; weak: { text: string; lesson: string }[] } | null
   content: string
   research: Research | null
   qc_facts: FactsReport | null
@@ -255,6 +258,10 @@ export interface Quiz {
   created_at: number
   /** Set once printed or started. After that the questions can't change. */
   frozen_at: number | null
+  /** 'review' quizzes check older misunderstandings again, across lessons. */
+  kind?: 'lesson' | 'review'
+  /** The class a review quiz was made for. */
+  class_id?: string | null
 }
 
 export interface Rate {
@@ -272,6 +279,9 @@ export interface Finding extends Rate {
   linked: boolean
   flagged: boolean
   questions: { question_id: string; options: OptionKey[]; choices: number; answers: number; excluded: boolean }[]
+  /** On review quizzes: the lesson this idea comes from. */
+  lesson_id?: string
+  lesson_title?: string
 }
 
 export interface Comparison {
@@ -298,9 +308,13 @@ export interface QuizResults {
   findings: Finding[]
   totals: Record<string, QuestionCounts>
   excluded: string[]
-  to_settle: { response_id: string; sheet_no: string; question_id: string; marks: OptionKey[]; crop: string | null }[]
-  duplicates: { response_id: string; sheet_no: string; answers: Record<string, OptionKey | null> }[]
+  to_settle: { response_id: string; sheet_no: string; class_id: string | null; question_id: string; marks: OptionKey[]; crop: string | null }[]
+  duplicates: { response_id: string; sheet_no: string; class_id: string | null; answers: Record<string, OptionKey | null> }[]
   comparison: Comparison | null
+  /** The class these results are for; null means everyone. */
+  class_id?: string | null
+  /** One short entry per class that has answers. `NO_CLASS` collects answers without a class. The server always sends both. */
+  classes?: ClassResult[]
 }
 
 export interface ScanOutcome {
@@ -312,7 +326,7 @@ export interface ScanOutcome {
 // ---------------------------------------------------------------- topic plan and uploads
 
 export type SectionKind =
-  | 'hook' | 'explain' | 'example' | 'practice' | 'activity' | 'discussion' | 'check' | 'recap' | 'watch'
+  | 'hook' | 'refresher' | 'explain' | 'example' | 'practice' | 'activity' | 'discussion' | 'check' | 'recap' | 'watch'
 
 export interface LessonPlan {
   topic_english: string
@@ -356,4 +370,100 @@ export interface NewLessonOptions {
   document_ids?: string[]
   /** Stop after the plan so the teacher can change it. Continue with `run(id, 'research')`. */
   review_plan?: boolean
+}
+
+// ---------------------------------------------------------------- classes and memory
+
+/** Pass as a class id to mean answers that belong to no class. Leave the id out for everyone. */
+export const NO_CLASS = 'none'
+
+/** Only a name. No student details are ever stored. */
+export interface TeachingClass {
+  id: string
+  name: string
+  created_at: number
+}
+
+export interface ClassResult {
+  class_id: string
+  respondents: number
+  small_group: boolean
+  findings: (Rate & { misconception_id: string; text: string; flagged: boolean })[]
+}
+
+/** still_common: seen in the last check. came_back: it had gone and returned. holding: absent from the last check. */
+export type IdeaStatus = 'still_common' | 'came_back' | 'holding'
+
+export interface RememberedIdea {
+  misconception_id: string
+  text: string
+  lesson_id: string
+  lesson_title: string
+  heading: string
+  excerpt: string
+  status: IdeaStatus
+  history: { quiz_id: string; at: number; choices: number; answers: number; rate: number; flagged: boolean }[]
+  /** When to check again, in seconds since 1970. */
+  next_check: number
+  due: boolean
+}
+
+export interface Memory {
+  /** Most overdue first. */
+  ideas: RememberedIdea[]
+  due: number
+  /** A review quiz needs three tested ideas. */
+  can_review: boolean
+}
+
+// ---------------------------------------------------------------- material made from a lesson
+
+export type DerivedKind = 'support' | 'stretch' | 'notes' | 'worksheet' | 'slides'
+
+export interface Derived {
+  kind: DerivedKind
+  /** Markdown; empty for slides. A worksheet ends with a heading and its answers. */
+  content: string
+  slides: { title: string; bullets: string[]; notes: string; equation: string; diagram: string }[] | null
+  /** Differences from the lesson to look at. Show these before the material is used. */
+  notes: { excerpt: string; note: string }[]
+  /** The lesson has changed since this was made. */
+  stale: boolean
+  created_at: number
+}
+
+// ---------------------------------------------------------------- courses
+
+export interface CourseSummary {
+  id: string
+  title: string
+  class_id: string | null
+  updated_at: number
+  lessons: number
+  written: number
+}
+
+export interface CourseEntry {
+  id: string
+  title: string
+  objective: string
+  /** Ids of earlier entries this lesson builds on. */
+  needs: string[]
+  lesson_id: string | null
+  state: 'none' | 'writing' | 'ready' | 'failed'
+  /** How many of its misunderstandings the class has been tested on. */
+  checked: number
+  weak: { text: string; status: IdeaStatus }[]
+  /** Weak ideas from earlier lessons that this one will open with. */
+  refresh: string[]
+}
+
+export interface Course {
+  id: string
+  title: string
+  syllabus: string
+  settings: { level: string; minutes: number; language: string; country: string; audience: string; document_ids: string[] }
+  class_id: string | null
+  updated_at: number
+  entries: CourseEntry[]
 }

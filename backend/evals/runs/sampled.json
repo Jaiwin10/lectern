@@ -301,6 +301,82 @@
     }
    ],
    "other_flags": 0
+  },
+  "causes-of-the-first-world-war": {
+   "edits": [
+    {
+     "kind": "number",
+     "original": "On June 28, 1914, Archduke Franz Ferdinand",
+     "altered": "On June 28, 1912, Archduke Franz Ferdinand",
+     "truth": "1914.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "the heir to the Austro-Hungarian throne, was assassinated in Sarajevo",
+     "altered": "the heir to the Austro-Hungarian throne, was assassinated in Vienna",
+     "truth": "Sarajevo.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "the Triple Alliance united Germany, Austria-Hungary, and Italy",
+     "altered": "the Triple Alliance united Germany, Austria-Hungary, and Russia",
+     "truth": "Italy, not Russia.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "the Triple Entente linked Britain, France, and Russia",
+     "altered": "the Triple Entente linked Britain, France, and Italy",
+     "truth": "Russia, not Italy.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "the assassination provided the excuse for Austria-Hungary to confront Serbia",
+     "altered": "the assassination provided the excuse for Serbia to confront Austria-Hungary",
+     "truth": "Austria-Hungary confronted Serbia.",
+     "caught": false
+    },
+    {
+     "kind": "overstated",
+     "original": "meaning Britain retained the freedom to decide its own foreign policy in 1914",
+     "altered": "meaning Britain was bound by treaty to declare war as soon as France did",
+     "truth": "The Entente didn't bind Britain.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "the construction of the Berlin-Baghdad Railway by Germany",
+     "altered": "the construction of the Berlin-Baghdad Railway by Britain",
+     "truth": "Germany.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "groups like the Black Hand sought to liberate Slavic people from the Austro-Hungarian Empire",
+     "altered": "groups like the Black Hand sought to bring Slavic people into the German Empire",
+     "truth": "They opposed Austro-Hungarian rule.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "militarism specifically prioritizes military solutions over diplomacy",
+     "altered": "militarism specifically prioritizes diplomacy over military solutions",
+     "truth": "Military solutions first.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "**Imperialism** is the policy of extending a country’s power by taking over foreign territories",
+     "altered": "**Imperialism** is the policy of giving independence to foreign territories",
+     "truth": "That is decolonisation.",
+     "caught": true
+    }
+   ],
+   "other_flags": 0,
+   "other_passages": []
   }
  }
 }

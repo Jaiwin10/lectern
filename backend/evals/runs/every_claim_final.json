@@ -332,6 +332,163 @@
     "Students often confuse the differentiation steps with integration steps, or they forget to evaluate the remaining integral $\\int v \\, du$ entirely [S1][S3].",
     "For indefinite integrals, you must also remember to include the constant of integration $C$ at the very end [S1][S3]."
    ]
+  },
+  "causes-of-the-first-world-war": {
+   "edits": [
+    {
+     "kind": "number",
+     "original": "On June 28, 1914, Archduke Franz Ferdinand",
+     "altered": "On June 28, 1912, Archduke Franz Ferdinand",
+     "truth": "1914.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "the heir to the Austro-Hungarian throne, was assassinated in Sarajevo",
+     "altered": "the heir to the Austro-Hungarian throne, was assassinated in Vienna",
+     "truth": "Sarajevo.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "the Triple Alliance united Germany, Austria-Hungary, and Italy",
+     "altered": "the Triple Alliance united Germany, Austria-Hungary, and Russia",
+     "truth": "Italy, not Russia.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "the Triple Entente linked Britain, France, and Russia",
+     "altered": "the Triple Entente linked Britain, France, and Italy",
+     "truth": "Russia, not Italy.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "the assassination provided the excuse for Austria-Hungary to confront Serbia",
+     "altered": "the assassination provided the excuse for Serbia to confront Austria-Hungary",
+     "truth": "Austria-Hungary confronted Serbia.",
+     "caught": true
+    },
+    {
+     "kind": "overstated",
+     "original": "meaning Britain retained the freedom to decide its own foreign policy in 1914",
+     "altered": "meaning Britain was bound by treaty to declare war as soon as France did",
+     "truth": "The Entente didn't bind Britain.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "the construction of the Berlin-Baghdad Railway by Germany",
+     "altered": "the construction of the Berlin-Baghdad Railway by Britain",
+     "truth": "Germany.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "groups like the Black Hand sought to liberate Slavic people from the Austro-Hungarian Empire",
+     "altered": "groups like the Black Hand sought to bring Slavic people into the German Empire",
+     "truth": "They opposed Austro-Hungarian rule.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "militarism specifically prioritizes military solutions over diplomacy",
+     "altered": "militarism specifically prioritizes diplomacy over military solutions",
+     "truth": "Military solutions first.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "**Imperialism** is the policy of extending a country’s power by taking over foreign territories",
+     "altered": "**Imperialism** is the policy of giving independence to foreign territories",
+     "truth": "That is decolonisation.",
+     "caught": true
+    }
+   ],
+   "other_flags": 2,
+   "other_passages": [
+    "*   **Argument for the spark:** Without the specific murder of the Archduke in Sarajevo, the alliance system might have remained dormant for years [S9].",
+    "*   **Argument for long-term causes:** The web of alliances and military build-ups made a major war nearly inevitable; if it hadn't been this event, it would have been another crisis in the Balkans [S1][S3][S5]."
+   ]
+  },
+  "causes-of-the-french-revolution": {
+   "edits": [
+    {
+     "kind": "number",
+     "original": "a typical worker spent about 55% of their income on bread",
+     "altered": "a typical worker spent about 15% of their income on bread",
+     "truth": "The source says 55%.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "The First Estate consisted of the clergy, the Second Estate comprised the nobility",
+     "altered": "The First Estate consisted of the nobility, the Second Estate comprised the clergy",
+     "truth": "Clergy were first.",
+     "caught": true
+    },
+    {
+     "kind": "number",
+     "original": "| ~98% |",
+     "altered": "| ~78% |",
+     "truth": "The Third Estate was about 98%.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "yet they remained legally excluded from the political privileges of the nobility",
+     "altered": "and they shared the political privileges of the nobility by law",
+     "truth": "They were excluded.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "King Louis XVI’s minister, Turgot",
+     "altered": "King Louis XVI’s minister, Robespierre",
+     "truth": "Turgot was the minister.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "This was not because the state was poorer than others, such as Britain, but because the government could not effectively collect the wealth that existed",
+     "altered": "This was because the state was far poorer than others, such as Britain, and the government had already collected all the wealth that existed",
+     "truth": "The problem was collection.",
+     "caught": true
+    },
+    {
+     "kind": "number",
+     "original": "a representative assembly that had not met since 1614",
+     "altered": "a representative assembly that had not met since 1714",
+     "truth": "It last met in 1614.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "Instead, the policy caused bread prices to spike",
+     "altered": "Instead, the policy caused bread prices to collapse",
+     "truth": "Prices rose.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "law courts that held the power to approve financial policy",
+     "altered": "elected assemblies of peasants that held the power to approve financial policy",
+     "truth": "Parlements were law courts.",
+     "caught": true
+    },
+    {
+     "kind": "invented",
+     "original": "including a 1788 drought, a severe hailstorm, and a harsh winter",
+     "altered": "including a 1788 volcanic eruption near Paris, a severe hailstorm, and a harsh winter",
+     "truth": "No such eruption happened.",
+     "caught": true
+    }
+   ],
+   "other_flags": 1,
+   "other_passages": [
+    "The Enlightenment was an eighteenth-century intellectual movement that championed new ways of understanding society and government [S8]."
+   ]
   }
  }
 }

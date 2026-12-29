@@ -28,9 +28,9 @@
 
 ## Tasks
 
-- [ ] **1. Classes.** `classes` table; `responses.class_id`, `quizzes.class_totals`; `classes.py`, routes, results per class and side by side. `results(quiz, class_id)` with `None` for everyone and `"none"` for answers without a class.
-- [ ] **2. Memory.** `memory.py`: `timeline(class_id) -> list`, statuses `still_common`, `came_back`, `holding`; next check after 7, 21, then 56 days, or 3 days if still common. Mixed review quizzes that re-test the three most overdue ideas across lessons.
-- [ ] **3. Derived material.** `derived.py` and table `derived`: `support`, `stretch`, `notes`, `worksheet`, `slides`. Checked against the lesson; differences are fixed or shown.
-- [ ] **4. Word and PowerPoint.** `office.py`: `docx(lesson, text) -> bytes`, `pptx(lesson, slides) -> bytes`. Equations and diagrams as pictures, citations and credits kept, teacher notes in the speaker notes.
-- [ ] **5. Courses.** `courses` table, `lessons.course_id`; `courses.py` turns a syllabus into linked lessons. A new lesson knows what was taught before, and opens with a refresher when memory shows a needed idea is still weak.
+- [x] **1. Classes.** `classes` table; `responses.class_id`, `quizzes.class_totals`; `classes.py`, routes, results per class and side by side. `results(quiz, class_id)` with `None` for everyone and `"none"` for answers without a class.
+- [x] **2. Memory.** `memory.py`: `timeline(class_id) -> list`, statuses `still_common`, `came_back`, `holding`; next check after 7, 21, then 56 days, or 3 days if still common. Mixed review quizzes that re-test the three most overdue ideas across lessons.
+- [x] **3. Derived material.** `derived.py` and table `derived`: `support`, `stretch`, `notes`, `worksheet`, `slides`. Checked against the lesson; differences are fixed or shown.
+- [x] **4. Word and PowerPoint.** `office.py`: `docx(lesson, text) -> bytes`, `pptx(lesson, slides) -> bytes`. Equations and diagrams as pictures, citations and credits kept, teacher notes in the speaker notes.
+- [x] **5. Courses.** `courses` table, `lessons.course_id`; `courses.py` turns a syllabus into linked lessons. A new lesson knows what was taught before, and opens with a refresher when memory shows a needed idea is still weak.
 - [ ] **6. Live run** on the production stack, documentation, push, and a hand-over to the front-end chat.

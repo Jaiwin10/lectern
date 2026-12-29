@@ -7,8 +7,10 @@ Lectern researches a topic, writes a cited lesson and has it checked by independ
 3. **Snap.** Students answer on paper. Photograph the sheets and Lectern reads them with image processing. Photos are never stored or sent to an AI service.
 4. **Repair.** For each common misunderstanding: a fact-checked fix for the linked passage and a 5-minute starter for the next class.
 5. **Compare.** A second quiz with new questions shows what changed.
+6. **Remember.** Results stay apart by class. Lectern suggests when to check an idea again, and a mixed quiz re-tests the most overdue ones.
+7. **Build on it.** A syllabus becomes linked lessons. If a class still gets an earlier idea wrong, the lesson that needs it opens with a refresher.
 
-> **How well does it check facts?** In a small benchmark, the first version caught 13 of 40 planted errors and the current one catches 39. See [how it was measured and its limits](docs/EVALUATION.md).
+> **How well does it check facts?** On the five lessons measured with both, the first version caught 20 of 50 planted errors and the current one 49. More lessons are being measured. See [how it was measured and its limits](docs/EVALUATION.md).
 >
 > **Status:** any-topic lessons and the learning loop work through the API and its tests. Their screens are being built. The [design](docs/superpowers/specs/2026-12-29-lectern-learning-loop-design.md) covers what comes next.
 
@@ -115,6 +117,16 @@ Each issue quotes the exact passage and proposes replacement text, so **Apply ch
 
 **Reading accuracy so far:** on 240 *simulated* photos with harsh shadows, blur, curl and rotation, 191 were read and 49 were refused with a request to retake. All 955 answers it accepted were correct. Real photos haven't been tested yet. Try it with `python -m tests.stress_scan` in `backend/`.
 
+## Courses, memory and other formats
+
+| Part | How it works |
+|---|---|
+| **Classes** | A class is only a name. Results are kept per class and side by side. A pile added under the wrong class can be moved |
+| **Memory** | Bookkeeping, not AI. After a clear check, the next one is due in 7, then 21, then 56 days; after a poor one, in 3. An idea that returns is shown as "came back" |
+| **Courses** | Every link points to an earlier lesson, so a course can't contain a loop. Weak ideas are followed through the whole chain of prerequisites |
+| **From one lesson** | An easier and a harder version, study notes, a worksheet with answers, and slides. Each is compared with the checked lesson, and marked out of date when the lesson changes |
+| **Word and PowerPoint** | Editable files with teacher notes, credits and alt text. Simple equations stay editable. Those LibreOffice would misread, such as P(A\|B), become pictures |
+
 ## Design decisions
 
 - **Real research, not model memory.** The writer only sees text that was actually fetched, and must cite it by ID. This lets QC 1 check claims against evidence instead of asking the model whether its own text sounds right.
@@ -163,6 +175,11 @@ backend/app/
   scan.py        reads photographed sheets
   results.py     what didn't land, before and after
   repair.py      lesson repairs and starters
+  classes.py     results per class
+  memory.py      what to check again, and when
+  courses.py     syllabus to linked lessons (course_api.py)
+  derived.py     versions, notes, worksheet, slides
+  office.py      Word and PowerPoint files
   jobs.py        background jobs on threads or Celery (worker.py)
   schema.py      tables; db.py and loop_db.py read and write them
 backend/migrations/  database changes, applied on start
@@ -188,5 +205,5 @@ See [docs/FACT_VERIFICATION.md](docs/FACT_VERIFICATION.md) for the key facts in 
 
 ## Acknowledgements
 
-Open-source libraries: FastAPI, Uvicorn, SQLAlchemy, Alembic, Celery, OpenCV, ReportLab, pypdfium2, Pillow, httpx, python-dotenv, Python-Markdown, pytest, React, React Router, react-markdown, remark-gfm, Vite, and the Source Serif 4, IBM Plex Sans and IBM Plex Mono typefaces (via Fontsource, SIL Open Font License) and DejaVu Sans.
+Open-source libraries: FastAPI, Uvicorn, SQLAlchemy, Alembic, Celery, OpenCV, ReportLab, python-docx, python-pptx, pypdfium2, Pillow, httpx, python-dotenv, Python-Markdown, pytest, React, React Router, react-markdown, remark-gfm, Vite, and the Source Serif 4, IBM Plex Sans and IBM Plex Mono typefaces (via Fontsource, SIL Open Font License) and DejaVu Sans.
 Data sources: Tavily, MDN Web Docs (CC-BY-SA), Wikipedia (CC BY-SA), OpenAlex (CC0), ERIC, Wikimedia Commons (credited per picture), Google Books, Open Library, YouTube.
