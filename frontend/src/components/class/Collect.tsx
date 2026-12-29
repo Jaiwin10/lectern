@@ -7,7 +7,9 @@ import { Settle } from './Settle'
 const COLS = ['A', 'B', 'C', 'D', 'blank'] as const
 const SAID = { read: 'Read', check: 'Needs your eye', duplicate: 'Seen before', failed: 'Not read' }
 
-export function Collect({ quiz, results, locked, scanning, outcomes, onPrint, onFreeze, onScan, onSettle, onDuplicate, onTotals, onNext }: {
+export function Collect({ quiz, results, locked, scanning, outcomes, onPrint, onFreeze, onScan, onSettle, onDuplicate, onTotals, onNext, phones }: {
+  /** The phone panel, which looks after itself. */
+  phones: React.ReactNode
   quiz: Quiz
   results: QuizResults | null
   locked: boolean
@@ -34,8 +36,9 @@ export function Collect({ quiz, results, locked, scanning, outcomes, onPrint, on
     <>
       {!!results?.to_settle.length && <Settle key={quiz.id} items={results.to_settle} quiz={quiz} onSettle={onSettle} />}
       <div className="grid stage collect">
+        {phones}
         <section className="print">
-          <h2 className="big">{frozen ? 'Print more sheets' : 'Print the answer sheets'}</h2>
+          <h2 className="big">{frozen ? 'Print more sheets' : 'Or print answer sheets'}</h2>
           <p>One page per student, numbered, with no names. {!frozen && 'Printing locks the questions, so the paper always matches.'}</p>
           <div className="stepper">
             <label htmlFor="sheets">Sheets</label>
@@ -46,7 +49,7 @@ export function Collect({ quiz, results, locked, scanning, outcomes, onPrint, on
           <div className="actions">
             <button className="btn primary large" disabled={locked} onClick={() => onPrint(safe)}>Get {safe} {safe === 1 ? 'sheet' : 'sheets'} as a PDF</button>
           </div>
-          {!frozen && <button className="btn plain" disabled={locked} onClick={onFreeze}>Start without printing, and type totals instead</button>}
+          {!frozen && <button className="btn plain" disabled={locked} onClick={onFreeze}>Start without either, and type totals instead</button>}
         </section>
 
         <section className={`drop ${over ? 'over' : ''} ${frozen ? '' : 'off'}`}
@@ -113,7 +116,7 @@ function Totals({ quiz, saved, locked, onSave }: { quiz: Quiz; saved: Record<str
   useEffect(() => setT(saved), [saved])
   return (
     <form className="totals" onSubmit={(e) => { e.preventDefault(); onSave(t) }}>
-      <p className="muted">How many students chose each answer. These add to the photographed sheets, so only type answers you didn’t photograph.</p>
+      <p className="muted">How many students chose each answer. These add to answers from phones and photographed sheets, so only type what Lectern hasn’t counted.</p>
       <div className="table-box">
         <table className="table">
           <thead><tr><th scope="col">Question</th>{COLS.map((c) => <th scope="col" className="n" key={c}>{c === 'blank' ? 'Blank' : c}</th>)}</tr></thead>

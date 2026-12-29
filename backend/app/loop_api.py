@@ -311,7 +311,8 @@ def read_results(quiz_id: str) -> dict[str, Any]:
     return {
         "quiz_id": quiz_id,
         **analysis,
-        "sheets": len(counted),
+        "sheets": sum(1 for r in counted if r["source"] == "sheet"),
+        "phones": sum(1 for r in counted if r["source"] == "phone"),
         "totals": found["totals"],
         "excluded": found["excluded"],
         "to_settle": [

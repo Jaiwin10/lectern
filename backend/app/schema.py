@@ -118,7 +118,18 @@ responses = sa.Table(
     sa.Column("answers", json_type(), nullable=False),   # {"Q1": "A" or null}; unsettled ones are absent
     sa.Column("review", json_type(), nullable=False),    # {"Q2": {"marks": [...], "crop": "data:..."}}
     sa.Column("created_at", sa.Double, nullable=False),
+    sa.Column("source", sa.Text, nullable=False, server_default="sheet"),  # sheet, phone
     sa.Index("responses_quiz", "quiz_id", "sheet_no"),
+)
+
+# A quiz opened for phones. Students type the code or scan it.
+links = sa.Table(
+    "links", metadata,
+    quiz_fk(primary_key=True),
+    sa.Column("code", sa.Text, nullable=False, unique=True),
+    sa.Column("show_answers", sa.Boolean, nullable=False, server_default=sa.false()),  # before the quiz closes
+    sa.Column("opened_at", sa.Double, nullable=False),
+    sa.Column("closed_at", sa.Double),
 )
 
 repairs = sa.Table(
