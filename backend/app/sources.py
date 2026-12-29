@@ -1,4 +1,4 @@
-"""Source reliability tiers.
+"""Source reliability tiers, for any subject and country.
 
 A fixed, readable list instead of asking the LLM. The ranking is the same on
 every run and anyone can check why a source got its rating. QC Layer 1 then
@@ -7,6 +7,7 @@ adds its own judgement of each source on top.
 
 from __future__ import annotations
 
+import re
 from urllib.parse import urlparse
 
 TIERS: dict[str, dict] = {
@@ -21,9 +22,12 @@ TIERS: dict[str, dict] = {
             "docs.aws.amazon.com", "developer.apple.com", "developer.android.com", "owasp.org",
             "nist.gov", "iso.org", "ieee.org", "acm.org", "unicode.org", "iana.org",
             "docs.github.com", "go.dev", "rust-lang.org", "typescriptlang.org", "nature.com",
-            "nih.gov", "who.int",
+            "nih.gov", "who.int", "un.org", "unesco.org", "unicef.org", "worldbank.org", "imf.org", "oecd.org",
+            "wto.org", "ilo.org", "fao.org", "ipcc.ch", "icrc.org", "europa.eu", "coe.int", "icj-cij.org",
+            "science.org", "royalsociety.org", "iupac.org", "bipm.org", "cern.ch", "esa.int", "gouv.fr",
+            "admin.ch", "bund.de", "canada.ca", "gc.ca",
         ],
-        "suffixes": [".gov", ".edu", ".ac.uk", ".ac.in"],
+        "suffixes": [".gov", ".edu", ".int"],
     },
     "good": {
         "rank": 1,
@@ -34,6 +38,10 @@ TIERS: dict[str, dict] = {
             "realpython.com", "postman.com", "coursera.org", "atlassian.com", "jetbrains.com",
             "martinfowler.com", "openstax.org", "datacamp.com", "learn.microsoft.com",
             "developers.google.com", "httpwg.org", "akamai.com", "fastly.com",
+            "wikisource.org", "gutenberg.org", "jstor.org", "oup.com", "cambridge.org", "springer.com",
+            "sciencedirect.com", "wiley.com", "tandfonline.com", "sagepub.com", "plos.org", "arxiv.org",
+            "nationalgeographic.org", "bbc.co.uk", "rsc.org", "aps.org", "aip.org", "ams.org",
+            "metmuseum.org", "britishmuseum.org", "bl.uk", "smarthistory.org", "nrich.maths.org",
         ],
         "suffixes": [],
     },
@@ -44,6 +52,7 @@ TIERS: dict[str, dict] = {
             "geeksforgeeks.org", "w3schools.com", "tutorialspoint.com", "stackoverflow.com",
             "programiz.com", "javatpoint.com", "baeldung.com", "restfulapi.net", "educative.io",
             "simplilearn.com", "guru99.com", "scaler.com", "codecademy.com", "sitepoint.com",
+            "wikibooks.org", "wikiversity.org", "libretexts.org", "coursehero.com", "mathsisfun.com",
             "css-tricks.com", "smashingmagazine.com", "stackexchange.com",
         ],
         "suffixes": [],
@@ -60,6 +69,11 @@ TIERS: dict[str, dict] = {
     },
 }
 
+# Government and university addresses worldwide: gov.in, gob.mx, go.jp, ac.za, edu.au and so on.
+_OFFICIAL = re.compile(r"\.(gov|gob|gouv|govt|gub|go|edu|ac)\.[a-z]{2}$")
+
+UPLOAD = {"tier": "high", "rank": -1, "label": "Your own material"}
+RESEARCH = {"tier": "good", "rank": 1, "label": "Published research (abstract)"}
 UNKNOWN = {"tier": "unknown", "rank": 3, "label": "Unrated publisher. Check before relying on it"}
 
 
@@ -74,6 +88,8 @@ def _matches(host: str, domain: str) -> bool:
 
 def rate(url: str) -> dict:
     host = domain_of(url)
+    if _OFFICIAL.search("." + host):
+        return {"tier": "high", "rank": 0, "label": "Official or academic institution"}
     for tier, spec in TIERS.items():
         if any(_matches(host, d) for d in spec["domains"]) or any(host.endswith(s) for s in spec["suffixes"]):
             return {"tier": tier, "rank": spec["rank"], "label": spec["label"]}

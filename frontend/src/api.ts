@@ -1,6 +1,6 @@
 import type {
-  Job, Layer, Lesson, LessonSummary, Misconception, OptionKey, QuestionCounts, Quiz, QuizQuestion, QuizResults,
-  ScanOutcome, ServerStatus, StepName, Version,
+  Job, Layer, Lesson, LessonPlan, LessonSummary, Misconception, NewLessonOptions, OptionKey, QuestionCounts, Quiz, QuizQuestion, QuizResults,
+  ScanOutcome, ServerStatus, StepName, UploadedDocument, Version,
 } from './types'
 
 export class ApiError extends Error {
@@ -54,13 +54,27 @@ const put = (body: unknown): RequestInit => ({ method: 'PUT', body: JSON.stringi
 export const api = {
   status: () => request<ServerStatus>('/status'),
   lessons: () => request<LessonSummary[]>('/lessons'),
-  create: (title: string, objective: string, audience: string) =>
-    request<Lesson>('/lessons', json({ title, objective, audience })),
+  create: (title: string, objective: string, options: string | NewLessonOptions = {}) =>
+    request<Lesson>('/lessons', json({ title, objective, ...(typeof options === 'string' ? { audience: options } : options) })),
   lesson: (id: string) => request<Lesson>(`/lessons/${id}`),
   remove: (id: string) => request<void>(`/lessons/${id}`, { method: 'DELETE' }),
   save: (id: string, content: string, note = '') =>
     request<Lesson>(`/lessons/${id}/content`, { method: 'PUT', body: JSON.stringify({ content, note }) }),
-  run: (id: string, step: StepName) => request<Lesson>(`/lessons/${id}/run`, json({ step })),
+  /** acceptThin: go on although few reliable sources were found. The lesson keeps a warning. */
+  run: (id: string, step: StepName | 'plan', acceptThin = false) =>
+    request<Lesson>(`/lessons/${id}/run`, json({ step, accept_thin: acceptThin })),
+  plan: (id: string) => request<{ plan: LessonPlan | null; misconceptions: Misconception[] }>(`/lessons/${id}/plan`),
+  /** Section minutes must add up to the lesson's length. */
+  savePlan: (id: string, changes: Partial<Pick<LessonPlan, 'sections' | 'needs' | 'forms'>> & { country?: string }) =>
+    request<{ plan: LessonPlan; misconceptions: Misconception[] }>(`/lessons/${id}/plan`, put(changes)),
+  documents: () => request<UploadedDocument[]>('/documents'),
+  /** PDF, Word, PowerPoint or text. */
+  upload: (file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    return request<UploadedDocument>('/documents', { method: 'POST', body })
+  },
+  removeDocument: (id: string) => request<void>(`/documents/${id}`, { method: 'DELETE' }),
   issue: (id: string, layer: Layer | 'class', issueId: string, action: 'apply' | 'apply-ai' | 'dismiss' | 'reopen') =>
     request<Lesson>(`/lessons/${id}/qc/${layer}/issues/${issueId}/${action}`, { method: 'POST' }),
   versions: (id: string) => request<Version[]>(`/lessons/${id}/versions`),

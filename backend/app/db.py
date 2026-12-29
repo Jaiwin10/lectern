@@ -20,7 +20,7 @@ from alembic.config import Config
 from .config import settings
 from .schema import jobs, lessons, versions
 
-STEPS = ("research", "draft", "qc_facts", "qc_teaching")
+STEPS = ("plan", "research", "draft", "qc_facts", "qc_teaching")
 STALE_AFTER = 45 * 60  # a claim older than this belongs to a worker that died
 _BACKEND = Path(__file__).resolve().parents[1]
 
@@ -105,13 +105,14 @@ def _empty_steps() -> dict[str, dict[str, Any]]:
     return {s: {"status": "idle", "error": None, "started_at": None, "finished_at": None} for s in STEPS}
 
 
-def create_lesson(title: str, objective: str, audience: str) -> dict[str, Any]:
+def create_lesson(title: str, objective: str, audience: str, **settings_: Any) -> dict[str, Any]:
+    """`settings_` may hold level, minutes, language, country and document_ids."""
     now = time.time()
     lesson_id = new_id()
     with write() as conn:
         conn.execute(lessons.insert().values(
             id=lesson_id, title=clean(title), objective=clean(objective), audience=clean(audience),
-            content="", steps=_empty_steps(), created_at=now, updated_at=now,
+            content="", steps=_empty_steps(), created_at=now, updated_at=now, **clean(settings_),
         ))
     return get_lesson(lesson_id)  # type: ignore[return-value]
 
@@ -206,11 +207,16 @@ def mark_interrupted(older_than: float = 0) -> None:
             if changed:
                 values["steps"] = row["steps"]
             conn.execute(lessons.update().where(c.id == row["id"]).values(**values))
-            conn.execute(
+            conn.execute(  # work on this lesson
                 jobs.update()
                 .where(jobs.c.lesson_id == row["id"], jobs.c.status.in_(("pending", "running")))
                 .values(status="failed", error="Interrupted because the server stopped. Try again.", finished_at=now)
             )
+        conn.execute(  # work that belongs to no lesson
+            jobs.update()
+            .where(jobs.c.lesson_id.is_(None), jobs.c.status.in_(("pending", "running")), jobs.c.created_at <= now - older_than)
+            .values(status="failed", error="Interrupted because the server stopped. Try again.", finished_at=now)
+        )
 
 
 # ---------------------------------------------------------------- versions

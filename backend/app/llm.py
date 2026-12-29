@@ -8,14 +8,18 @@ readable `LLMError`.
 from __future__ import annotations
 
 import json
+import logging
 import re
-import threading
 import time
 from typing import Any, Callable
 
 import httpx
 
+from . import pace
 from .config import settings
+
+
+log = logging.getLogger("lectern.llm")
 
 
 class LLMError(RuntimeError):
@@ -28,20 +32,12 @@ class _Retryable(Exception):
         self.retry_after = retry_after
 
 
+ATTEMPTS = 7  # about 3 minutes of patience: overloaded models usually recover, and jobs run in the background
 _RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
-_rate_lock = threading.Lock()
-_last_call = [0.0]
-
-
-def _throttle() -> None:
-    if settings.llm_rpm <= 0:
-        return
-    gap = 60.0 / settings.llm_rpm
-    with _rate_lock:
-        wait = _last_call[0] + gap - time.monotonic()
-        if wait > 0:
-            time.sleep(wait)
-        _last_call[0] = time.monotonic()
+def _throttle(model: str) -> None:
+    """Space out requests to a model. Provider limits are per model."""
+    if settings.llm_rpm > 0:
+        pace.wait_turn(f"model:{model}", 60.0 / settings.llm_rpm)
 
 
 def _key() -> str:
@@ -72,6 +68,11 @@ def _post(url: str, headers: dict[str, str], payload: dict[str, Any], timeout: f
         raise _Retryable("the request timed out") from exc
     except httpx.TransportError as exc:
         raise _Retryable(f"network error: {exc}") from exc
+    if resp.status_code == 429 and "PerDay" in resp.text:
+        raise LLMError(
+            "Today's free allowance for this AI model is used up. It resets within 24 hours. "
+            "To continue now, choose another model in .env or turn on billing for your key."
+        )
     if resp.status_code in _RETRYABLE_STATUS:
         retry_after = resp.headers.get("retry-after")
         raise _Retryable(
@@ -94,8 +95,10 @@ def _error_text(resp: httpx.Response) -> str:
         return resp.text[:300]
 
 
-def _gemini(system: str, prompt: str, model: str, json_mode: bool, max_tokens: int, temperature: float) -> str:
+def _gemini(system: str, prompt: str, model: str, json_mode: bool, max_tokens: int, temperature: float, reason: bool = False) -> str:
     config: dict[str, Any] = {"maxOutputTokens": max_tokens}
+    if reason and re.match(r"gemini-[3-9]", model):
+        config["thinkingConfig"] = {"thinkingLevel": "high"}
     # Google advises leaving Gemini 3 at its default temperature.
     if not model.startswith("gemini-3"):
         config["temperature"] = temperature
@@ -122,7 +125,7 @@ def _gemini(system: str, prompt: str, model: str, json_mode: bool, max_tokens: i
     return "".join(p.get("text", "") for p in parts if not p.get("thought"))
 
 
-def _openai(system: str, prompt: str, model: str, json_mode: bool, max_tokens: int, temperature: float) -> str:
+def _openai(system: str, prompt: str, model: str, json_mode: bool, max_tokens: int, temperature: float, reason: bool = False) -> str:
     payload: dict[str, Any] = {
         "model": model,
         "max_completion_tokens": max_tokens,
@@ -142,11 +145,11 @@ def _openai(system: str, prompt: str, model: str, json_mode: bool, max_tokens: i
     return (choice.get("message") or {}).get("content") or ""
 
 
-def _ollama(system: str, prompt: str, model: str, json_mode: bool, max_tokens: int, temperature: float) -> str:
+def _ollama(system: str, prompt: str, model: str, json_mode: bool, max_tokens: int, temperature: float, reason: bool = False) -> str:
     payload: dict[str, Any] = {
         "model": model,
         "stream": False,
-        "think": False,
+        "think": reason,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
         "options": {"temperature": temperature, "num_ctx": 32768, "num_predict": max_tokens},
     }
@@ -171,7 +174,9 @@ def complete(
     model: str | None = None,
     max_tokens: int = 32000,
     temperature: float = 0.3,
+    reason: bool = False,
 ) -> str:
+    """`reason` lets the model think before answering. Slower, but it catches more when checking facts."""
     provider = settings.llm_provider
     caller = _CALLERS.get(provider)
     if caller is None:
@@ -180,19 +185,30 @@ def complete(
         raise LLMError(f"No API key is set for {provider}. Add it to .env and restart the server.")
     model = model or settings.llm_model
     last: Exception | None = None
-    for attempt in range(4):
-        _throttle()
+    for attempt in range(ATTEMPTS):
+        _throttle(model)
         try:
-            text = caller(system, prompt, model, json_mode, max_tokens, temperature)
+            started = time.monotonic()
+            text = caller(system, prompt, model, json_mode, max_tokens, temperature, reason)
+            log.info("%s answered in %.0fs (%d characters in, %d out)", model, time.monotonic() - started, len(system) + len(prompt), len(text))
             text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
             if not text:
                 raise LLMError("The model returned an empty answer. Retry this step.")
             return text
         except _Retryable as exc:
             last = exc
-            if attempt < 3:
+            log.warning("%s failed, attempt %d: %s", model, attempt + 1, exc)
+            if attempt < ATTEMPTS - 1:
                 time.sleep(min(exc.retry_after or 4 * (attempt + 1) ** 2, 45))
-    raise LLMError(f"{provider} kept failing after 4 attempts ({last}). Wait a minute and retry.")
+    raise LLMError(f"{provider} kept failing after {ATTEMPTS} attempts ({last}). The model may be overloaded. Retry in a few minutes.")
+
+
+# LaTeX commands whose first letter also makes a JSON escape: \\frac would otherwise become a form feed + "rac".
+_LATEX = re.compile(
+    r"(?<!\\)\\(?=(?:frac|forall|flat|times|theta|tan|text\w*|to|tfrac|tau|triangle\w*|top|beta|bar|begin|binom|bmod|boxed|big\w*|bullet|"
+    r"nabla|neq|notin|rho|right\w*|rangle|rm|rfloor|rceil|bf|bot|backslash)(?![a-z]))"
+)
+_BAD_ESCAPE = re.compile(r'(?<!\\)((?:\\\\)*)\\(?!["\\/bfnrtu])')
 
 
 def parse_json(text: str) -> dict[str, Any]:
@@ -201,7 +217,7 @@ def parse_json(text: str) -> dict[str, Any]:
         if not candidate:
             continue
         try:
-            value = json.loads(candidate)
+            value = json.loads(_BAD_ESCAPE.sub(r"\1\\\\", _LATEX.sub(r"\\\\", candidate)), strict=False)
         except ValueError:
             continue
         if isinstance(value, dict):
@@ -216,3 +232,51 @@ def complete_json(system: str, prompt: str, **kwargs: Any) -> dict[str, Any]:
     except LLMError:
         retry_prompt = prompt + "\n\nYour previous answer was not valid JSON. Reply with one valid JSON object only."
         return parse_json(complete(system, retry_prompt, json_mode=True, **kwargs))
+
+
+# ---------------------------------------------------------------- embeddings
+
+EMBEDDERS = {"gemini": "gemini-embedding-001", "openai": "text-embedding-3-small", "ollama": "nomic-embed-text"}
+
+
+def embedder() -> str:
+    return EMBEDDERS.get(settings.llm_provider, "")
+
+
+def embed(texts: list[str], *, query: bool = False) -> list[list[float]]:
+    """768 numbers per text that capture its meaning, for finding related passages."""
+    model, out = embedder(), []
+    for start in range(0, len(texts), 100):
+        out += _embed_batch(model, texts[start:start + 100], query)
+    return out
+
+
+def _embed_batch(model: str, texts: list[str], query: bool) -> list[list[float]]:
+    last: Exception | None = None
+    for attempt in range(3):
+        try:
+            if settings.llm_provider == "gemini":
+                task = "RETRIEVAL_QUERY" if query else "RETRIEVAL_DOCUMENT"
+                data = _post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:batchEmbedContents",
+                    {"x-goog-api-key": settings.gemini_api_key},
+                    {"requests": [
+                        {"model": f"models/{model}", "content": {"parts": [{"text": t}]}, "taskType": task, "outputDimensionality": 768}
+                        for t in texts]},
+                    timeout=60,
+                )
+                return [e["values"] for e in data["embeddings"]]
+            if settings.llm_provider == "openai":
+                data = _post(
+                    "https://api.openai.com/v1/embeddings", {"Authorization": f"Bearer {settings.openai_api_key}"},
+                    {"model": model, "input": texts, "dimensions": 768}, timeout=60,
+                )
+                return [e["embedding"] for e in sorted(data["data"], key=lambda e: e["index"])]
+            if settings.llm_provider == "ollama":
+                return _post(f"{settings.ollama_url}/api/embed", {}, {"model": model, "input": texts}, timeout=120)["embeddings"]
+            raise LLMError("This provider has no embedding model.")
+        except _Retryable as exc:
+            last = exc
+            if attempt < 2:
+                time.sleep(min(exc.retry_after or 3 * (attempt + 1), 30))
+    raise LLMError(f"Embeddings kept failing ({last}).")

@@ -1,0 +1,193 @@
+"""Claim checking, headings, pictures, export safety, and the whole pipeline with a scripted AI."""
+
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import db, export, llm, pipeline, providers, research, verify
+from app.main import app
+from tests.test_planner import RAW
+
+GOOD, BAD = "Chlorophyll absorbs light [S1].", "Plants release nitrogen in photosynthesis [S1]."
+
+
+def test_every_passage_is_checked_and_nothing_is_lost():
+    body = "\n\n".join(f"Sentence number {i} says something about leaves and light in some detail." for i in range(200))
+    text = f"# T\n\nIntro line.\n\n## One (5 min)\n{body}\n\n```py\na = 1\n\nb = 2\n```\n\n## Two (5 min)\nShort.\n"
+    parts = verify.passages(text)
+    assert len(parts) > 3 and max(len(p.split()) for p in parts) < verify.PASSAGE_WORDS + 60
+    joined = "\n".join(parts)
+    assert all(f"Sentence number {i} says" in joined for i in range(200)) and "a = 1\n\nb = 2" in joined and "Short." in joined
+
+
+def reply(*claims):
+    return {"claims": [{"claim": c[0], "verdict": c[1], "excerpt": c[2], "fix": c[3], "note": "n", "sources": []} for c in claims]}
+
+
+LESSON = {"title": "t", "objective": "o", "audience": "", "research": {"web": []}, "language": "en"}
+
+
+def test_corrections_apply_only_when_safe(monkeypatch):
+    text = f"## A (5 min)\n{GOOD} {BAD} It has 3 stages."
+    monkeypatch.setattr(llm, "complete_json", lambda *a, **k: reply(
+        ("ok", "supported", GOOD, "ignored"), ("gas", "incorrect", BAD, "Plants release oxygen in photosynthesis [S1]."),
+        ("long", "misleading", "It has 3 stages.", "word " * 200), ("gone", "incorrect", "Not in the text at all.", "x")))
+    fixed, changed = verify.correct(LESSON, text)
+    assert fixed == f"## A (5 min)\n{GOOD} Plants release oxygen in photosynthesis [S1]. It has 3 stages." and len(changed) == 1
+
+
+def test_unsound_claims_become_recommendations(monkeypatch):
+    text = f"## A (5 min)\n{GOOD} {BAD}"
+    monkeypatch.setattr(llm, "complete_json", lambda *a, **k: reply(("ok", "supported", GOOD, ""), ("gas", "incorrect", BAD, "Fixed.")))
+    issue, = verify.issues(verify.claims(LESSON, text), text)
+    assert (issue["severity"], issue["location"], issue["fix"]["type"]) == ("high", "A (5 min)", "replace")
+
+
+def test_headings_are_restored_to_the_plan():
+    plan = {"sections": [{"title": "La luz", "kind": "explain", "minutes": 10}, {"title": "Ver", "kind": "watch", "minutes": 0}]}
+    assert pipeline.match_headings("# T\n\n## 1. La luz (diez minutos)\nx\n\n## Videos\ny", plan) == "# T\n\n## La luz (10 min)\nx\n\n## Ver\ny"
+    assert pipeline.match_headings("## La luz [explain]\nx", plan) == "## La luz (10 min)\nx"
+    assert pipeline.match_headings("## A\n## B\n## C\n", plan) == "## A\n## B\n## C\n"
+
+
+def test_only_listed_pictures_survive_and_are_credited():
+    p = {"id": "P1", "title": "Leaf", "image": "https://upload.wikimedia.org/a.png", "url": "https://commons.wikimedia.org/a", "author": "<b>Ann</b>", "licence": "CC BY 4.0"}
+    text = pipeline.place_pictures("![A leaf](P1)\n\n![x](https://evil.example/t.png)", [p])
+    assert "![A leaf](https://upload.wikimedia.org/a.png)" in text and "bAnn/b, CC BY 4.0" in text and "evil" not in text
+
+
+def test_export_cannot_run_scripts_and_shows_equations():
+    lesson = {
+        "title": "<script>", "language": "es", "research": {"web": [{"id": "S1", "kind": "upload", "title": "Book, page 3", "domain": "Your material", "url": "/api/documents/1/pages/3"}]},
+        "content": "# T\n\n<script>alert(1)</script><img src=x onerror=alert(1)>[a](javascript:alert(1))\n\nEnergy is $E = mc^2$ and costs $5 or $6. [S1]\n\n$$x^2 < 4$$\n\n```\nprice = $a$\n```\n",
+    }
+    page = export.lesson_html(lesson)
+    body = page.split("<main>")[1]
+    assert "alert(1)</script>" not in body and "onerror" not in body and "javascript:" not in body
+    assert page.count("<math") == 2 and "costs $5 or $6" in body and "price = $a$" in body and 'lang="es"' in page
+    assert "/api/documents" not in body and "Book, page 3" in body
+
+
+SECTIONS = ["Una hoja en la oscuridad", "La luz", "Prueba", "Comprueba", "Resumen"]
+
+
+class Script:
+    """Answers each prompt by recognising it."""
+    checks = 0
+
+    def json(self, system, prompt, **_):
+        if "Plan one lesson" in prompt:
+            return RAW
+        if "wrong ideas students most often hold" in prompt:
+            return {"ideas": [{"text": f"Idea falsa {i}", "study": "", "quote": ""} for i in range(3)]}
+        if "Decide what they can support" in prompt:
+            return {"needs": [{"id": n, "sources": ["K1", "K2", "K3"], "status": "full"} for n in ("N1", "N2", "N3", "N4")]}
+        if "Check EVERY factual claim" in prompt:
+            self.checks += 1
+            claims = [("ok", "supported", GOOD, "")] if GOOD in prompt.split("PASSAGE:")[1] else []
+            if BAD in prompt.split("PASSAGE:")[1]:
+                claims.append(("gas", "incorrect", BAD, "Plants release oxygen [S1]."))
+            return reply(*claims)
+        if "as a whole" in prompt:
+            return {"summary": "Fine.", "source_review": [], "gaps": []}
+        return {"summary": "Good.", "coverage": [], "rubric": [{"dimension": "Clarity", "score": 4}], "strengths": [], "issues": []}
+
+    def text(self, system, prompt, **_):
+        if "One section of your lesson" in prompt:
+            return f"## {SECTIONS[1]} (14 min)\nMás corto."
+        assert "in Spanish" in prompt and "Idea falsa 1" in prompt and "sources S1" in prompt
+        body = f"{GOOD} {BAD} " + "La planta usa la luz para hacer glucosa. " * 60
+        return "# Fotosíntesis\n\n" + "\n\n".join(f"## {t}\n{body}" for t in SECTIONS)
+
+
+@pytest.fixture
+def client(monkeypatch):
+    script = Script()
+    monkeypatch.setattr(llm, "complete_json", script.json)
+    monkeypatch.setattr(llm, "complete", script.text)
+    monkeypatch.setattr(providers, "eric", lambda t: [])
+    monkeypatch.setattr(providers, "wikipedia", lambda q, lang: [
+        {"title": f"{q}{i}", "url": f"https://{lang}.wikipedia.org/{q}{i}", "text": "cloroplasto " * 40, "provider": "Wikipedia"} for i in range(3)])
+    monkeypatch.setattr(providers, "openalex", lambda q, lang: [])
+    monkeypatch.setattr(providers, "pictures", lambda q: [])
+    monkeypatch.setattr(research, "find_books", lambda *a: ([], "none"))
+    monkeypatch.setattr(research, "find_videos", lambda *a: [])
+    with TestClient(app) as c:
+        yield c
+
+
+def settled(client, lesson_id):
+    for _ in range(400):
+        lesson = client.get(f"/api/lessons/{lesson_id}").json()
+        if not lesson["busy"]:
+            return lesson
+        time.sleep(0.01)
+    raise AssertionError("still busy")
+
+
+BODY = {"title": "Fotosíntesis", "objective": "Explicar la fotosíntesis con un modelo.", "language": "es", "minutes": 50, "level": "lower_secondary"}
+
+
+def test_plan_first_then_the_whole_pipeline(client):
+    lid = client.post("/api/lessons", json={**BODY, "review_plan": True}).json()["id"]
+    lesson = settled(client, lid)
+    assert lesson["steps"]["plan"]["status"] == "done" and lesson["steps"]["research"]["status"] == "idle" and not lesson["content"]
+    plan = client.get(f"/api/lessons/{lid}/plan").json()["plan"]
+    assert client.put(f"/api/lessons/{lid}/plan", json={"country": "Mexico", "needs": plan["needs"]}).json()["plan"]["ask_country"] is False
+    client.post(f"/api/lessons/{lid}/run", json={"step": "research"})
+    lesson = settled(client, lid)
+    assert {s["status"] for s in lesson["steps"].values()} == {"done"}, lesson["steps"]
+    assert lesson["country"] == "Mexico" and lesson["content"].count(" min)\n") == 5
+    assert "Plants release oxygen [S1]." in lesson["content"]
+    history = [v["note"] for v in client.get(f"/api/lessons/{lid}/versions").json()]
+    assert history[1] == "AI draft" and "corrected" in history[0]
+    assert lesson["qc_facts"]["counts"]["incorrect"] == 0 and lesson["qc_facts"]["score"] == 100
+    status = {c["id"]: c["status"] for c in lesson["qc_teaching"]["checks"]}
+    assert status["activity"] == status["quiz"] == status["recap"] == "pass" and "readability" not in status
+
+
+def test_bad_settings_are_explained(client):
+    r = client.post("/api/lessons", json={**BODY, "level": "grade 9", "minutes": 500, "language": "tlh", "document_ids": ["nope"]})
+    assert r.status_code == 422 and set(r.json()["detail"]["fields"]) == {"level", "minutes", "language", "document_ids"}
+
+
+def test_upload_and_read_a_page(client):
+    text = "Photosynthesis makes glucose from water and carbon dioxide using light energy. " * 5
+    doc = client.post("/api/documents", files={"file": ("notes.txt", text.encode(), "text/plain")}).json()
+    r = client.get(f"/api/documents/{doc['id']}/pages/1")
+    assert r.headers["content-type"].startswith("text/plain") and "glucose" in r.text
+    assert client.post("/api/documents", files={"file": ("a.exe", b"MZ")}).status_code == 422
+    assert client.delete(f"/api/documents/{doc['id']}").status_code == 204
+
+
+def test_thin_sections_are_expanded_with_code_and_equations_intact(monkeypatch):
+    text = "# T\n\n## A (10 min)\nShort.\n\n## B (5 min)\nKeep me.\n"
+    longer = "Here you go:\n\n## A (10 min)\nLonger $\\frac{1}{2}$ text.\n\n```py\nprint(\"a\\n\")\n```"
+    asked = []
+
+    def write(system, prompt, **k):
+        asked.append(prompt)
+        return longer if "## A (10 min)" in prompt else "## B (5 min)\nNo."
+    monkeypatch.setattr(llm, "complete", write)
+    lesson = {**LESSON, "content": text, "minutes": 15, "plan": None, "level": ""}
+    out = pipeline.expand_sections(lesson, text, pipeline.timing.of(lesson))
+    assert "\\frac{1}{2}" in out and 'print("a\\n")' in out and "Keep me." in out and "Here you go" not in out
+    assert len(asked) == 2 and "about 1235 words" in " ".join(asked)
+    longer = "## A (10 min)\n" + "far too long " * 1500
+    assert pipeline.expand_sections(lesson, text, pipeline.timing.of(lesson)) == text
+
+
+def test_json_keeps_latex_and_raw_newlines():
+    raw = '{"fix": "Use $\\frac{a}{b} \\times \\sin x$ and\nnew line\\nescaped, \\\\alpha", "ok": "tab\\tend"}'
+    data = llm.parse_json(raw)
+    assert data["fix"] == "Use $\\frac{a}{b} \\times \\sin x$ and\nnew line\nescaped, \\alpha" and data["ok"] == "tab\tend"
+
+
+def test_checker_gets_the_sources_that_matter():
+    web = [{"id": f"S{i}", "content": f"unrelated topic number {i} about trains"} for i in range(1, 12)]
+    web[8]["content"] = "chlorophyll absorbs light in leaves"
+    kept = [s["id"] for s in verify.relevant({"web": web}, "Chlorophyll absorbs light [S3]. More [S11].", most=3)["web"]]
+    assert kept == ["S3", "S9", "S11"]
+    many = "".join(f"[S{i}]" for i in range(1, 10))
+    assert len(verify.relevant({"web": web}, many, most=3)["web"]) == 9  # a cited source is never left out

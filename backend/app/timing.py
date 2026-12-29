@@ -1,14 +1,16 @@
-"""Check the 45-minute budget against the actual text.
+"""Check the time budget against the actual text.
 
 Each `## Section (N min)` heading is the planned time. We then estimate how long
-the section really takes a learner working alone:
-  - prose at 130 words per minute (study pace for technical text, slower than
-    the ~200-250 wpm of casual reading),
+the section really takes:
+  - prose at the reading pace of the lesson's level (130 words a minute for
+    undergraduates, slower for younger students),
   - code at 8 seconds per line,
-  - plus half a minute to work through each code block or table.
-Activity and knowledge-check sections take their planned time, because the
-learner is doing work rather than reading. The estimate is compared with the
-45-minute budget in both directions: too long and too short.
+  - plus half a minute to work through each code block, table, equation or picture.
+Activities, discussions and checks take their planned time, because students are
+working rather than reading. The estimate is compared with the budget both ways.
+
+Section kinds come from the topic plan when there is one, so this works in any
+language. Lessons without a plan fall back to English heading words.
 """
 
 from __future__ import annotations
@@ -16,11 +18,14 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from . import locale_data
+
 WPM = 130
 SECONDS_PER_CODE_LINE = 8
 MINUTES_PER_BLOCK = 0.5
 TARGET = 45
-TOLERANCE = (40, 50)
+SLACK = 0.11  # 45 minutes may measure 40 to 50
+ACTIVE_KINDS = {"practice", "activity", "discussion", "check"}
 
 H2 = re.compile(r"^##\s+(?!#)(.+?)\s*$", re.M)
 MINUTES = re.compile(r"\(\s*(\d+(?:\.\d+)?)\s*(?:[-–]\s*(\d+(?:\.\d+)?)\s*)?min(?:ute)?s?\s*\)", re.I)
@@ -47,13 +52,16 @@ def prose_words(text: str) -> int:
     text = CODE_BLOCK.sub(" ", text)
     text = re.sub(r"\[(?:[SBV]\d+(?:,\s*)?)+\]", " ", text)
     text = re.sub(r"\]\([^)]*\)", "]", text)
-    return len(re.findall(r"[A-Za-z0-9][A-Za-z0-9'’\-]*", text))
+    text = re.sub(r"\$\$.+?\$\$", " ", text, flags=re.S)
+    return len(re.findall(r"[^\W_][\w'’\-]*", text))
 
 
 def blocks(text: str) -> int:
     """Code blocks and tables, each of which takes a moment to work through."""
     tables = len(re.findall(r"^\s*\|?\s*:?-{3,}", text, re.M))
-    return len(CODE_BLOCK.findall(text)) + tables
+    equations = len(re.findall(r"\$\$.+?\$\$", text, re.S))
+    pictures = len(re.findall(r"!\[[^\]]*\]\(", text))
+    return len(CODE_BLOCK.findall(text)) + tables + equations + pictures
 
 
 def code_lines(text: str) -> int:
@@ -64,33 +72,45 @@ def code_lines(text: str) -> int:
     return total
 
 
-def estimate(markdown: str) -> dict[str, Any]:
+def bare(heading: str) -> str:
+    """A heading without its minutes, as the plan stores it."""
+    return MINUTES.sub("", heading).strip(" -–:")
+
+
+def kinds_from(plan: dict[str, Any] | None) -> dict[str, str]:
+    return {bare(s["title"]).casefold(): s["kind"] for s in (plan or {}).get("sections", [])}
+
+
+def estimate(markdown: str, minutes: int = TARGET, plan: dict[str, Any] | None = None, wpm: int = WPM) -> dict[str, Any]:
     sections = []
+    kinds = kinds_from(plan)
+    low, high = minutes * (1 - SLACK), minutes * (1 + SLACK)
     for heading, body in split_sections(markdown):
         m = MINUTES.search(heading)
         planned = float(m.group(2) or m.group(1)) if m else None
         words = prose_words(body)
         code = code_lines(body)
-        reading = words / WPM + code * SECONDS_PER_CODE_LINE / 60 + blocks(body) * MINUTES_PER_BLOCK
-        active = bool(ACTIVE.search(heading))
+        reading = words / wpm + code * SECONDS_PER_CODE_LINE / 60 + blocks(body) * MINUTES_PER_BLOCK
+        kind = kinds.get(bare(heading).casefold())
+        active = kind in ACTIVE_KINDS if kind else bool(ACTIVE.search(heading))
         estimated = max(reading, planned or 0) if active else reading
         sections.append({
-            "heading": MINUTES.sub("", heading).strip(" -–:"),
+            "heading": bare(heading),
             "planned": planned,
             "words": words,
             "code_lines": code,
             "reading": round(reading, 1),
             "estimated": round(estimated, 1),
             "kind": "activity" if active else "reading",
-            "optional": bool(OPTIONAL.search(heading)),
+            "optional": kind == "watch" if kind else bool(OPTIONAL.search(heading)),
         })
 
     counted = [s for s in sections if not s["optional"]]
     planned_total = sum(s["planned"] or 0 for s in counted)
     estimated_total = sum(s["estimated"] for s in counted)
     warnings = []
-    if planned_total and abs(planned_total - TARGET) > 1:
-        warnings.append(f"The planned section times add up to {planned_total:g} min, not {TARGET}.")
+    if planned_total and abs(planned_total - minutes) > 1:
+        warnings.append(f"The planned section times add up to {planned_total:g} min, not {minutes}.")
     if not planned_total:
         warnings.append("No section has a planned time. Add '(N min)' to each ## heading.")
     for s in counted:
@@ -102,20 +122,26 @@ def estimate(markdown: str) -> dict[str, Any]:
             warnings.append(
                 f"“{s['heading']}” is planned for {s['planned']:g} min but has only about {s['reading']:.0f} min of material."
             )
-    if estimated_total > TOLERANCE[1]:
-        warnings.append(f"Estimated total is {estimated_total:.0f} min, over the {TARGET}-minute budget.")
-    elif estimated_total < TOLERANCE[0]:
+    if estimated_total > high:
+        warnings.append(f"Estimated total is {estimated_total:.0f} min, over the {minutes}-minute budget.")
+    elif estimated_total < low:
         warnings.append(
             f"Estimated total is {estimated_total:.0f} min, so the lesson will likely finish early. Add depth or practice."
         )
-    fits = TOLERANCE[0] <= estimated_total <= TOLERANCE[1] and abs(planned_total - TARGET) <= 1
+    fits = low <= estimated_total <= high and abs(planned_total - minutes) <= 1
     return {
         "sections": sections,
         "planned_total": round(planned_total, 1),
         "estimated_total": round(estimated_total, 1),
         "words": sum(s["words"] for s in sections),
-        "wpm": WPM,
-        "target": TARGET,
+        "wpm": wpm,
+        "target": minutes,
         "fits": fits,
         "warnings": warnings,
     }
+
+
+def of(lesson: dict[str, Any], content: str | None = None) -> dict[str, Any]:
+    """Time a lesson with its own length, plan and level."""
+    pace = locale_data.level(lesson)["wpm"] if lesson.get("level") else WPM
+    return estimate(lesson["content"] if content is None else content, lesson.get("minutes") or TARGET, lesson.get("plan"), pace)

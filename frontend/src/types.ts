@@ -10,7 +10,8 @@ export interface Step {
 
 export interface WebSource {
   id: string
-  kind: 'web'
+  /** 'upload' is the teacher's own page; its url opens inside Lectern. 'study' is research on student misunderstandings. */
+  kind: 'web' | 'upload' | 'study'
   title: string
   url: string
   domain: string
@@ -53,6 +54,13 @@ export interface Research {
   videos: Video[]
   notes: string[]
   providers: Record<string, string>
+  /** Missing on lessons made before the research agent. */
+  images?: Picture[]
+  coverage?: { id: string; question: string; status: 'full' | 'partial' | 'none'; sources: string[]; missing: string }[]
+  /** What the agent did in each round. */
+  trace?: { round: number; queries: string[]; found: Record<string, number>; covered?: number; questions?: number; missing?: string[] }[]
+  /** Few reliable sources: always show a warning on the lesson. */
+  thin?: boolean
   collected_at: number
 }
 
@@ -98,6 +106,8 @@ interface ReportBase {
 
 export interface FactsReport extends ReportBase {
   score: number | null
+  /** Prefer these plain counts to `score`. Missing on older reviews. */
+  counts?: Record<Claim['verdict'], number>
   claims: Claim[]
   source_review: { source_id: string; relevance: string; reliability: string; note: string }[]
   gaps: string[]
@@ -137,6 +147,13 @@ export interface Lesson {
   title: string
   objective: string
   audience: string
+  /** Empty on older lessons. Labels come from `status().levels`. */
+  level: string
+  minutes: number
+  language: string
+  country: string
+  plan: LessonPlan | null
+  document_ids: string[] | null
   content: string
   research: Research | null
   qc_facts: FactsReport | null
@@ -171,6 +188,8 @@ export interface Version {
 export interface ServerStatus {
   llm: { provider: string; model: string; qc_model: string; configured: boolean }
   research: { web: string; videos: string; books_provider: string }
+  levels: { id: string; label: string }[]
+  languages: { id: string; name: string }[]
 }
 
 export type Layer = 'facts' | 'teaching'
@@ -288,4 +307,53 @@ export interface ScanOutcome {
   file: string
   status: 'read' | 'check' | 'duplicate' | 'failed'
   message: string
+}
+
+// ---------------------------------------------------------------- topic plan and uploads
+
+export type SectionKind =
+  | 'hook' | 'explain' | 'example' | 'practice' | 'activity' | 'discussion' | 'check' | 'recap' | 'watch'
+
+export interface LessonPlan {
+  topic_english: string
+  forms: string[]
+  sections: { title: string; kind: SectionKind; minutes: number; covers: string }[]
+  needs: { id: string; question: string; queries: string[] }[]
+  /** What differs between countries, when that matters for this topic. */
+  country_note: string
+  /** Ask the teacher for a country before writing. */
+  ask_country: boolean
+  studies: { id: string; title: string; url: string }[]
+  accept_thin: boolean
+}
+
+export interface Picture {
+  id: string
+  title: string
+  description: string
+  image: string
+  url: string
+  author: string
+  licence: string
+}
+
+export interface UploadedDocument {
+  id: string
+  title: string
+  pages: number
+  characters: number
+  /** Null while meaning-based search is being prepared. The file is usable already. */
+  embedded_with: string | null
+  created_at: number
+}
+
+export interface NewLessonOptions {
+  audience?: string
+  level?: string
+  minutes?: number
+  language?: string
+  country?: string
+  document_ids?: string[]
+  /** Stop after the plan so the teacher can change it. Continue with `run(id, 'research')`. */
+  review_plan?: boolean
 }

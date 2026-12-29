@@ -103,7 +103,7 @@ def test_fact_checks_catch_unverified_video():
 
 
 def test_teaching_checks_find_quiz_and_sections():
-    result = {c["id"]: c for c in checks.teaching_checks(LESSON, "Explain GET and POST requests and the server response")}
+    result = {c["id"]: c for c in checks.teaching_checks({"content": LESSON, "objective": "Explain GET and POST requests and the server response"})}
     assert result["quiz"]["status"] == "pass"
     assert result["quiz_size"]["status"] == "pass"
     assert result["objective_terms"]["status"] == "pass"

@@ -1,4 +1,4 @@
-"""Runs the four steps: research -> draft -> QC 1 (facts) + QC 2 (teaching).
+"""Runs the steps: plan -> research -> draft -> QC 1 (facts) + QC 2 (teaching).
 
 Each step saves its own output, so a failure only needs that step to be
 retried. The two QC layers are independent: they use different prompts,
@@ -11,17 +11,16 @@ import hashlib
 import logging
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from . import checks, db, jobs, llm, loop_db, prompts
+from . import agent, checks, db, jobs, llm, loop_db, planner, prompts, timing, verify
 from .config import settings
-from .research import ResearchError, run_research
-from .timing import MINUTES, estimate
+from .research import ResearchError
+from .timing import bare
 
 log = logging.getLogger("lectern.pipeline")
 
-LENGTH_PASS_BELOW = 40  # minutes
-VERDICTS = {"supported", "well_established", "unsupported", "misleading", "incorrect"}
 SEVERITIES = ("high", "medium", "low")
 
 
@@ -36,10 +35,14 @@ def is_busy(lesson_id: str) -> bool:
 def plan_for(lesson: dict[str, Any], step: str) -> list[str]:
     """Which steps to run when the instructor (re)starts `step`."""
     status = {k: v.get("status") for k, v in lesson["steps"].items()}
+    # Lessons made before plans existed get one the next time they are researched or rewritten.
+    first = [] if lesson.get("plan") else ["plan"]
+    if step == "plan":
+        return ["plan"] + [s for s in ("research", "draft", "qc_facts", "qc_teaching") if status.get(s) != "done"]
     if step == "research":
-        return ["research"] + [s for s in ("draft", "qc_facts", "qc_teaching") if status.get(s) != "done"]
+        return first + ["research"] + [s for s in ("draft", "qc_facts", "qc_teaching") if status.get(s) != "done"]
     if step == "draft":
-        return ["draft", "qc_facts", "qc_teaching"]
+        return first + ["draft", "qc_facts", "qc_teaching"]
     return [step]
 
 
@@ -71,8 +74,8 @@ def _run_step(lesson_id: str, step: str) -> None:
         return
     db.set_step(lesson_id, step, "running")
     try:
-        {"research": _research, "draft": _draft, "qc_facts": _qc_facts, "qc_teaching": _qc_teaching}[step](lesson)
-    except (llm.LLMError, ResearchError) as exc:
+        {"plan": _plan, "research": _research, "draft": _draft, "qc_facts": _qc_facts, "qc_teaching": _qc_teaching}[step](lesson)
+    except (llm.LLMError, ResearchError, jobs.JobError) as exc:
         db.set_step(lesson_id, step, "failed", str(exc))
     except Exception as exc:  # keep the server alive and tell the instructor
         log.exception("step %s failed for %s", step, lesson_id)
@@ -82,6 +85,8 @@ def _run_step(lesson_id: str, step: str) -> None:
 
 
 def _prerequisite_problem(lesson: dict[str, Any], step: str) -> str | None:
+    if step == "research" and not lesson.get("plan"):
+        return "Waiting for the plan."
     if step == "draft" and not (lesson.get("research") and lesson["steps"]["research"]["status"] == "done"):
         return "Waiting for research to finish."
     if step.startswith("qc") and not lesson["content"].strip():
@@ -93,9 +98,39 @@ def _prerequisite_problem(lesson: dict[str, Any], step: str) -> str | None:
 
 # ---------------------------------------------------------------- steps
 
+def _plan(lesson: dict[str, Any]) -> None:
+    plan = planner.make(lesson)
+    plan["studies"] = planner.find_ideas(lesson, plan)
+    db.update_lesson(lesson["id"], plan=plan)
+
+
 def _research(lesson: dict[str, Any]) -> None:
-    research = run_research(lesson["title"], lesson["objective"])
+    try:
+        research = agent.run(lesson, lesson["plan"])
+    except agent.ThinEvidence as exc:
+        db.update_lesson(lesson["id"], research=exc.found)  # show what was found, even though it isn't enough
+        raise
+    _credit_studies(lesson, research)
     db.update_lesson(lesson["id"], research=research)
+
+
+def _credit_studies(lesson: dict[str, Any], research: dict[str, Any]) -> None:
+    """Give studies of student misunderstandings an ID in this lesson's sources, so their credit can be opened."""
+    ids = {}
+    for study in lesson["plan"].get("studies") or []:
+        ids[study["id"]] = f"S{len(research['web']) + 1}"
+        research["web"].append({
+            "id": ids[study["id"]], "kind": "study", "title": study["title"], "url": study["url"], "domain": "eric.ed.gov",
+            "tier": study["rating"]["tier"], "tier_label": study["rating"]["label"], "content": study["text"][:3000],
+            "provider": "ERIC", "query": "student misunderstandings", "needs": [],
+        })
+    # Searching again renumbers the sources, so follow each credit by its address.
+    old = {s["id"]: s["url"] for s in (lesson.get("research") or {}).get("web", [])}
+    new = {s["url"]: s["id"] for s in research["web"]}
+    known = loop_db.list_misconceptions(lesson["id"])
+    for m in known:
+        m["source_id"] = ids.get(m["source_id"]) or new.get(old.get(m["source_id"]))
+    loop_db.replace_misconceptions(lesson["id"], known)
 
 
 def clean_markdown(text: str) -> str:
@@ -127,36 +162,65 @@ def repair_tables(text: str) -> str:
 def normalise_citations(text: str) -> str:
     """[S1, S3] -> [S1][S3] so every citation renders and checks the same way."""
     def split(m: re.Match[str]) -> str:
-        return "".join(f"[{p}]" for p in re.split(r"\s*,\s*", m.group(1)))
+        return "".join(f"[{p}]" for p in re.split(r"\s*[,;]\s*", m.group(1)))
 
-    return re.sub(r"\[((?:[SBV]\d+)(?:\s*,\s*[SBV]\d+)+)\]", split, text)
+    return re.sub(r"\[((?:[SBV]\d+)(?:\s*[,;]\s*[SBV]\d+)+)\]", split, text)
+
+
+def match_headings(text: str, plan: dict[str, Any]) -> str:
+    """Restore the plan's headings where the model reworded, renumbered or annotated them."""
+    sections = plan["sections"]
+    lines = list(re.finditer(r"^##\s+(?!#)(.+?)\s*$", text, re.M))
+    wanted = [s for s in sections if s["kind"] != "watch"]
+    has_watch = len(lines) == len(wanted) + 1
+    if len(lines) != len(wanted) and not has_watch:
+        return text  # a section is missing or extra; the checks below decide
+    for m, s in reversed(list(zip(lines, sections))):
+        heading = f"## {s['title']}" + (f" ({s['minutes']} min)" if s["kind"] != "watch" else "")
+        text = text[: m.start()] + heading + text[m.end():]
+    return text
+
+
+def place_pictures(text: str, images: list[dict[str, Any]]) -> str:
+    """Turn ![caption](P1) into the real picture with its credit. Remove any other picture."""
+    known = {p["id"]: p for p in images}
+
+    def swap(m: re.Match[str]) -> str:
+        p = known.get(m.group(2).strip())
+        if not p:
+            return ""
+        caption = m.group(1).replace("[", "(").replace("]", ")") or p["title"]
+        author = re.sub(r"[\[\]<>]", "", p["author"])
+        return f"![{caption}]({p['image']})\n\n*{caption}. Picture: {author}, {p['licence']}, [Wikimedia Commons]({p['url']}).*"
+
+    return re.sub(r"!\[([^\]]*)\]\(([^)]*)\)", swap, text)
 
 
 def _draft(lesson: dict[str, Any]) -> None:
-    text = llm.complete(prompts.WRITER_SYSTEM, prompts.writer_prompt(lesson), temperature=0.4)
-    text = normalise_citations(clean_markdown(text))
-    if len(text) < 1500 or text.count("\n## ") < 4:
+    plan, research = lesson["plan"], lesson["research"]
+    ideas = loop_db.list_misconceptions(lesson["id"])
+    text = llm.complete(prompts.WRITER_SYSTEM, prompts.writer_prompt(lesson, plan, ideas), temperature=0.4)
+    text = match_headings(normalise_citations(clean_markdown(text)), plan)
+    needed = sum(1 for s in plan["sections"] if s["kind"] != "watch")
+    if len(text) < 1200 or text.count("\n## ") < needed:
         raise llm.LLMError("The draft came back incomplete (too short or missing sections). Retry this step.")
+
+    # Models often write short. Expand only the thin sections, once.
+    measured = timing.of(lesson, text)
+    if measured["estimated_total"] < lesson["minutes"] * (1 - timing.SLACK) and prompts.thin_sections(measured):
+        text = expand_sections(lesson, text, measured)
+    text = place_pictures(text, research.get("images") or [])
     note = "AI draft" if not lesson["content"] else "AI draft (regenerated; earlier text kept in history)"
     db.save_content(lesson["id"], text, note, "ai")
 
-    # Models often write short. If the measured time falls well under 45 minutes,
-    # rewrite only the thin sections once. The first draft stays in history.
-    timing = estimate(text)
-    if timing["estimated_total"] < LENGTH_PASS_BELOW and prompts.thin_sections(timing):
-        try:
-            longer = expand_sections(lesson, text, timing)
-        except llm.LLMError as exc:
-            log.warning("length pass failed, keeping first draft: %s", exc)
-            longer = None
-        if longer:
-            after = estimate(longer)
-            if after["words"] > timing["words"]:
-                db.save_content(
-                    lesson["id"], longer,
-                    f"AI draft expanded to fit 45 min (measured {timing['estimated_total']:.0f} → {after['estimated_total']:.0f} min)",
-                    "ai",
-                )
+    # Correct unsound claims before the teacher sees them. The first draft stays in history.
+    try:
+        corrected, changed = verify.correct(lesson, text)
+    except llm.LLMError as exc:
+        log.warning("correction pass failed, keeping the draft for review: %s", exc)
+        changed = []
+    if changed:
+        db.save_content(lesson["id"], corrected, f"AI corrected {len(changed)} statement(s) after checking every claim against the sources", "ai")
     # Older reviews no longer describe this text.
     db.update_lesson(lesson["id"], qc_facts=None, qc_teaching=None, qc_class=None)
 
@@ -167,27 +231,36 @@ def section_bodies(text: str) -> dict[str, tuple[str, str]]:
     matches = list(re.finditer(r"^##\s+(?!#)(.+?)\s*$", text, re.M))
     for i, m in enumerate(matches):
         end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
-        clean = MINUTES.sub("", m.group(1)).strip(" -–:")
+        clean = bare(m.group(1))
         out[clean] = (m.group(0).lstrip("# ").strip(), text[m.end():end])
     return out
 
 
-def expand_sections(lesson: dict[str, Any], text: str, timing: dict[str, Any]) -> str | None:
+def expand_sections(lesson: dict[str, Any], text: str, measured: dict[str, Any]) -> str:
+    """Rewrite each thin section on its own. Models follow a length for one section far better than for several."""
     bodies = section_bodies(text)
-    data = llm.complete_json(prompts.WRITER_SYSTEM, prompts.expand_prompt(lesson, text, timing, bodies), temperature=0.4)
-    by_line = {line.lower(): clean for clean, (line, _) in bodies.items()}
-    changed = text
-    for item in data.get("sections", []):
-        if not isinstance(item, dict):
-            continue
-        heading = re.sub(r"^#+\s*", "", str(item.get("heading", ""))).strip().lower()
-        clean = by_line.get(heading) or next((c for c in bodies if c.lower() in heading), None)
-        body = repair_tables(normalise_citations(str(item.get("body", "")))).strip()
-        if not clean or len(body) < len(bodies[clean][1].strip()):
-            continue  # unknown section, or the rewrite is shorter: keep the original
+
+    def rewrite(section: dict[str, Any]) -> tuple[str, str] | None:
+        clean = section["heading"]
         line, old = bodies[clean]
-        changed = changed.replace(f"## {line}{old}", f"## {line}\n{body}\n\n", 1)
-    return changed if changed != text else None
+        try:
+            answer = llm.complete(prompts.WRITER_SYSTEM, prompts.expand_prompt(lesson, section, line, old, measured), temperature=0.4)
+        except llm.LLMError as exc:
+            log.warning("could not expand %r, keeping it: %s", clean, exc)
+            return None
+        found = section_bodies("\n" + repair_tables(normalise_citations(answer.strip())))
+        body = (found.get(clean) or next(iter(found.values()), ("", "")))[1].strip()
+        # Keep the original if the rewrite is no longer, or runs far past its time.
+        if len(found) > 1 or not len(old.strip()) < len(body) or timing.estimate(f"## x\n{body}", wpm=measured["wpm"])["estimated_total"] > section["planned"] * 1.4 + 1:
+            return None
+        return clean, body
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        done = [r for r in pool.map(rewrite, prompts.thin_sections(measured)) if r]
+    for clean, body in done:
+        line, old = bodies[clean]
+        text = text.replace(f"## {line}{old}", f"## {line}\n{body}\n\n", 1)
+    return text
 
 
 def _normalise_issues(raw: list[Any], prefix: str) -> list[dict[str, Any]]:
@@ -213,26 +286,22 @@ def _normalise_issues(raw: list[Any], prefix: str) -> list[dict[str, Any]]:
 
 
 def _qc_facts(lesson: dict[str, Any]) -> None:
-    data = llm.complete_json(prompts.FACTS_SYSTEM, prompts.facts_prompt(lesson), model=settings.qc_model, temperature=0.1)
-    claims = [
-        {
-            "claim": str(c.get("claim", "")),
-            "verdict": c.get("verdict") if c.get("verdict") in VERDICTS else "unsupported",
-            "sources": [str(s) for s in (c.get("sources") or [])],
-            "note": str(c.get("note") or ""),
-        }
-        for c in data.get("claims", []) if isinstance(c, dict)
-    ]
-    sound = sum(1 for c in claims if c["verdict"] in ("supported", "well_established"))
+    content = lesson["content"]
+    claims = verify.claims(lesson, content)
+    if not claims:
+        raise llm.LLMError("The fact check returned no claims. Retry this step.")
+    data = llm.complete_json(prompts.FACTS_SYSTEM, prompts.overall_prompt(lesson), model=settings.qc_model, temperature=0.1)
+    counts = {v: sum(1 for c in claims if c["verdict"] == v) for v in ("supported", "well_established", "unsupported", "misleading", "incorrect")}
     report = {
         "summary": str(data.get("summary", "")),
-        "score": round(100 * sound / len(claims)) if claims else None,
+        "score": round(100 * (counts["supported"] + counts["well_established"]) / len(claims)),
+        "counts": counts,
         "claims": claims,
         "source_review": [s for s in data.get("source_review", []) if isinstance(s, dict)],
         "gaps": [str(g) for g in data.get("gaps", [])],
-        "issues": _normalise_issues(data.get("issues", []), "F"),
-        "checks": checks.fact_checks(lesson["content"], lesson["research"] or {}),
-        "content_hash": content_hash(lesson["content"]),
+        "issues": _normalise_issues(verify.issues(claims, content), "F"),
+        "checks": checks.fact_checks(content, lesson["research"] or {}),
+        "content_hash": content_hash(content),
         "ran_at": time.time(),
         "model": f"{settings.llm_provider}/{settings.qc_model}",
     }
@@ -240,9 +309,9 @@ def _qc_facts(lesson: dict[str, Any]) -> None:
 
 
 def _qc_teaching(lesson: dict[str, Any]) -> None:
-    timing = estimate(lesson["content"])
+    measured = timing.of(lesson)
     data = llm.complete_json(
-        prompts.TEACHING_SYSTEM, prompts.teaching_prompt(lesson, timing), model=settings.qc_model, temperature=0.2
+        prompts.TEACHING_SYSTEM, prompts.teaching_prompt(lesson, measured), model=settings.qc_model, temperature=0.2
     )
     rubric = []
     for r in data.get("rubric", []):
@@ -269,7 +338,7 @@ def _qc_teaching(lesson: dict[str, Any]) -> None:
         "rubric": rubric,
         "strengths": [str(s) for s in data.get("strengths", [])],
         "issues": _normalise_issues(data.get("issues", []), "T"),
-        "checks": checks.teaching_checks(lesson["content"], lesson["objective"]),
+        "checks": checks.teaching_checks(lesson),
         "content_hash": content_hash(lesson["content"]),
         "ran_at": time.time(),
         "model": f"{settings.llm_provider}/{settings.qc_model}",

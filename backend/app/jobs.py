@@ -38,11 +38,14 @@ def handler(kind: str) -> Callable[[Handler], Handler]:
     return register
 
 
-def submit(kind: str, lesson_id: str, args: dict[str, Any] | None = None, before: Callable[[], None] | None = None) -> dict[str, Any]:
-    """Claim the lesson, record the job and hand it to a worker. Raises Busy if the lesson is taken."""
+def submit(kind: str, lesson_id: str | None, args: dict[str, Any] | None = None, before: Callable[[], None] | None = None) -> dict[str, Any]:
+    """Claim the lesson, record the job and hand it to a worker. Raises Busy if the lesson is taken.
+
+    `lesson_id` is None for work that isn't about one lesson; nothing is claimed then.
+    """
     if kind not in _handlers:
         raise ValueError(f"Unknown job kind {kind}")
-    if not db.claim(lesson_id):
+    if lesson_id and not db.claim(lesson_id):
         raise Busy("Another step is already running for this lesson.")
     job_id = db.new_id()
     try:
@@ -53,23 +56,26 @@ def submit(kind: str, lesson_id: str, args: dict[str, Any] | None = None, before
                 id=job_id, lesson_id=lesson_id, kind=kind, args=db.clean(args or {}), status="pending", created_at=time.time(),
             ))
     except Exception:
-        db.release(lesson_id)
+        if lesson_id:
+            db.release(lesson_id)
         raise
     try:
-        _dispatch(job_id)
+        _dispatch(job_id, kind)
     except Exception:
         log.exception("could not queue job %s", job_id)
         _finish(job_id, "failed", error="The job queue could not be reached. Try again shortly.")
-        db.release(lesson_id)
+        if lesson_id:
+            db.release(lesson_id)
         # Pipeline steps were already marked as queued. Nothing holds the lesson, so mark them failed.
         db.mark_interrupted(older_than=db.STALE_AFTER)
     return get(job_id)  # type: ignore[return-value]
 
 
-def _dispatch(job_id: str) -> None:
+def _dispatch(job_id: str, kind: str) -> None:
     if settings.job_backend == "celery":
         from .worker import run_job
-        run_job.apply_async(args=[job_id], retry=False)
+        # Whole lessons take minutes. Everything else gets its own queue, so nobody waits behind them.
+        run_job.apply_async(args=[job_id], queue="lessons" if kind == "pipeline" else "quick", retry=False)
     else:
         threading.Thread(target=run, args=(job_id,), daemon=True).start()
 
@@ -93,7 +99,8 @@ def run(job_id: str) -> None:
     else:
         _finish(job_id, "done", result=result)
     finally:
-        db.release(job["lesson_id"])
+        if job["lesson_id"]:
+            db.release(job["lesson_id"])
 
 
 def _finish(job_id: str, status: str, *, error: str | None = None, result: Any = None) -> None:

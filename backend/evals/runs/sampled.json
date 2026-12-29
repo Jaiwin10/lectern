@@ -1,0 +1,306 @@
+{
+ "checker": "sampled",
+ "model": "gemini-3.1-flash-lite",
+ "lessons": {
+  "binary-search": {
+   "edits": [
+    {
+     "kind": "number",
+     "original": "You discard five hundred thousand names",
+     "altered": "You discard nine hundred thousand names",
+     "truth": "Half of one million is five hundred thousand.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "doubling the size only adds one more comparison",
+     "altered": "doubling the size also doubles the number of comparisons",
+     "truth": "It adds one comparison.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "discarding the entire right half of the search space",
+     "altered": "discarding the entire left half of the search space",
+     "truth": "Lowering high discards the right half.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "but it is much slower than binary search for large datasets",
+     "altered": "but it is much faster than binary search for large datasets",
+     "truth": "Linear search is slower on large data.",
+     "caught": true
+    },
+    {
+     "kind": "invented",
+     "original": "but binary search performs no sorting on its own [S1]",
+     "altered": "but binary search sorts them only the first time it runs [S1]",
+     "truth": "Binary search never sorts.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "When the `low` pointer exceeds the `high` pointer, the remaining half is empty",
+     "altered": "When the `low` pointer equals the `high` pointer, the remaining half is empty",
+     "truth": "When they are equal one element remains.",
+     "caught": false
+    },
+    {
+     "kind": "number",
+     "original": "only in arrays with over a billion ele",
+     "altered": "only in arrays with over a million ele",
+     "truth": "32-bit overflow needs more than about a billion elements.",
+     "caught": false
+    },
+    {
+     "kind": "number",
+     "original": "giving it a logarithmic growth rate of $O(\\log n)$",
+     "altered": "giving it a logarithmic growth rate of $O(n \\log n)$",
+     "truth": "Binary search is O(log n).",
+     "caught": true
+    },
+    {
+     "kind": "number",
+     "original": "in just 2 comparisons instead of the 4 comparisons",
+     "altered": "in just 2 comparisons instead of the 7 comparisons",
+     "truth": "7 is the fourth element, so linear search needs 4.",
+     "caught": false
+    },
+    {
+     "kind": "number",
+     "original": "calculate `mid = 8 + (14 - 8) // 2 = 11`",
+     "altered": "calculate `mid = 8 + (14 - 8) // 2 = 10`",
+     "truth": "8 + 3 = 11.",
+     "caught": false
+    }
+   ],
+   "other_flags": 0
+  },
+  "el-ciclo-del-agua": {
+   "edits": [
+    {
+     "kind": "reversed",
+     "original": "cuando el calor del sol calienta el agua líquida de los océanos, ríos y lagos hasta transformarla en gas",
+     "altered": "cuando el frío de la noche enfría el agua líquida de los océanos, ríos y lagos hasta transformarla en gas",
+     "truth": "La evaporación necesita calor.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "Este segundo paso se llama condensación",
+     "altered": "Este segundo paso se llama transpiración",
+     "truth": "Es condensación.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "Este gas invisible sube muy alto hacia el cielo porque es más ligero que el aire frío",
+     "altered": "Este gas invisible sube muy alto hacia el cielo porque es más pesado que el aire frío",
+     "truth": "Sube porque es menos denso.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "un proceso que llamamos precipitación",
+     "altered": "un proceso que llamamos infiltración",
+     "truth": "La caída de agua es precipitación.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "el agua subterránea sí forma parte muy importante del ciclo del agua",
+     "altered": "el agua subterránea no forma parte del ciclo del agua",
+     "truth": "Sí forma parte.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "es impulsado por la energía del Sol, que actúa como el motor térmico principal",
+     "altered": "es impulsado por la energía de la Luna, que actúa como el motor térmico principal",
+     "truth": "El Sol mueve el ciclo.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "también evaporan el agua de las plantas mediante un proceso llamado transpiración",
+     "altered": "también evaporan el agua de las plantas mediante un proceso llamado fotosíntesis",
+     "truth": "Es transpiración.",
+     "caught": false
+    },
+    {
+     "kind": "invented",
+     "original": "los árboles absorben agua del suelo por sus raíces y la liberan al aire en forma de vapor a través de sus hojas",
+     "altered": "los árboles absorben agua del aire por sus hojas y la liberan al suelo en forma de vapor a través de sus raíces",
+     "truth": "Entra por las raíces y sale por las hojas.",
+     "caught": false
+    },
+    {
+     "kind": "overstated",
+     "original": "sino que solo cambia de forma para viajar por la tierra y el cielo",
+     "altered": "sino que la Tierra gana un poco de agua nueva cada vez que llueve",
+     "truth": "La lluvia recicla la misma agua.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "Cuando las gotitas dentro de las nubes se juntan y crecen tanto que pesan demasiado para flotar",
+     "altered": "Cuando las gotitas dentro de las nubes se separan y se hacen tan pequeñas que no pueden flotar",
+     "truth": "Caen cuando crecen.",
+     "caught": false
+    }
+   ],
+   "other_flags": 0
+  },
+  "elements-of-a-valid-contract": {
+   "edits": [
+    {
+     "kind": "number",
+     "original": "the Indian Contract Act, 1872 is the principal legislation",
+     "altered": "the Indian Contract Act, 1882 is the principal legislation",
+     "truth": "The Act is from 1872.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "Indian law allows past consideration as long as",
+     "altered": "Indian law forbids past consideration even when",
+     "truth": "Section 2(d) allows it at the promisor's desire.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "Consideration is defined in Section 2(d) of the Act",
+     "altered": "Consideration is defined in Section 2(a) of the Act",
+     "truth": "Section 2(a) defines proposal.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "goods displayed on a shop shelf with price tags attached are generally treated as invitations to make an offer, not offers themselves",
+     "altered": "goods displayed on a shop shelf with price tags attached are generally treated as offers, not invitations to make an offer",
+     "truth": "Display is an invitation to treat.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "the Privy Council held that agreements with minors are void *ab initio*",
+     "altered": "the Privy Council held that agreements with minors are voidable at the minor's option",
+     "truth": "Mohori Bibee held them void.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "rendering the agreement voidable at the option of the farmer",
+     "altered": "rendering the agreement void from the beginning for both sides",
+     "truth": "Coercion makes a contract voidable (Section 19).",
+     "caught": false
+    },
+    {
+     "kind": "overstated",
+     "original": "The Indian Contract Act does not require a formal written document; an oral agreement",
+     "altered": "The Indian Contract Act requires a signed document above five thousand rupees; a smaller oral agreement",
+     "truth": "No such limit exists in the Act.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "the farmer's consent is vitiated by coercion under Section 15",
+     "altered": "the farmer's consent is vitiated by undue influence under Section 16",
+     "truth": "Threat of force is coercion, Section 15.",
+     "caught": false
+    },
+    {
+     "kind": "number",
+     "original": "to secure a loan of twenty thousand rupees",
+     "altered": "to secure a loan of two hundred thousand rupees",
+     "truth": "The mortgage was for Rs 20,000.",
+     "caught": false
+    },
+    {
+     "kind": "invented",
+     "original": "The law requires this so that both parties share a clear, mutual understanding of what is promised",
+     "altered": "The law requires this because every offer must be registered with the local court before it can be accepted",
+     "truth": "Offers aren't registered.",
+     "caught": false
+    }
+   ],
+   "other_flags": 0
+  },
+  "integration-by-parts": {
+   "edits": [
+    {
+     "kind": "reversed",
+     "original": "$$\\int u \\, dv = uv - \\int v \\, du$$",
+     "altered": "$$\\int u \\, dv = uv + \\int v \\, du$$",
+     "truth": "The remaining integral is subtracted.",
+     "caught": true
+    },
+    {
+     "kind": "number",
+     "original": "resulting in $x \\ln(x) - x + C$",
+     "altered": "resulting in $x \\ln(x) + x + C$",
+     "truth": "The antiderivative of ln x is x ln x - x + C.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "integrating $dv$ gives $v = -\\cos(x)$",
+     "altered": "integrating $dv$ gives $v = \\cos(x)$",
+     "truth": "The integral of sin x is -cos x.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "which undoes the chain rule rather than the product rule",
+     "altered": "which undoes the product rule rather than the chain rule",
+     "truth": "Substitution reverses the chain rule.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "reduces the polynomial's degree from quadratic to linear",
+     "altered": "raises the polynomial's degree from quadratic to cubic",
+     "truth": "Differentiating lowers the degree.",
+     "caught": true
+    },
+    {
+     "kind": "number",
+     "original": "= (e - 0) - (e - 1) = e - e + 1 = 1$$",
+     "altered": "= (e - 0) - (e - 1) = e - e - 1 = -1$$",
+     "truth": "-(e - 1) = -e + 1, so the value is 1.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "is an integral version of the product rule for differentiation",
+     "altered": "is an integral version of the quotient rule for differentiation",
+     "truth": "It comes from the product rule.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "You choose as $u$ the function that appears earliest in the LIATE list",
+     "altered": "You choose as $u$ the function that appears latest in the LIATE list",
+     "truth": "The earliest function becomes u.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "- **I** – Inverse trigonometric functions, such as $\\arctan(x)$",
+     "altered": "- **I** – Irrational functions, such as $\\sqrt{x}$",
+     "truth": "I stands for inverse trigonometric.",
+     "caught": true
+    },
+    {
+     "kind": "overstated",
+     "original": "It is easy to confuse this technique with the standard substitution rule",
+     "altered": "Every integral of a product can be solved with this technique, so it replaces the standard substitution rule",
+     "truth": "Many products can't be integrated this way.",
+     "caught": false
+    }
+   ],
+   "other_flags": 0
+  }
+ }
+}
