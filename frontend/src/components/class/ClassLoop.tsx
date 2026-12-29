@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorText, loop } from '../../api'
 import type { Lesson, Misconception, Quiz, QuizResults, ScanOutcome } from '../../types'
 import { Icon } from '../Icon'
+import { Pill } from '../Pill'
 import { Collect } from './Collect'
 import { Ideas } from './Ideas'
 import { QuizStage } from './QuizStage'
@@ -122,7 +123,7 @@ export function ClassLoop({ lesson, dirty, onLesson, onIssue }: {
   return (
     <div className="class" ref={top}>
       <div className="grid"><div className="rail">
-        <nav aria-label="Class steps">
+        <Pill aria-label="Class steps" className="steps-pill">
           {STAGES.map((s) => (
             <button key={s.key} disabled={!can[s.key] || !!waiting} aria-current={stage === s.key ? 'step' : undefined} onClick={() => goStage(s.key)}>
               {s.label}
@@ -130,7 +131,7 @@ export function ClassLoop({ lesson, dirty, onLesson, onIssue }: {
               {s.key === 'quiz' && !!quiz?.warnings.length && !quiz.frozen_at && <span className="badge">{quiz.warnings.length}</span>}
             </button>
           ))}
-        </nav>
+        </Pill>
         {quizzes.length > 1 && (
           <label className="which">Showing <select value={qid ?? ''} disabled={!!waiting} onChange={(e) => run(null, () => openQuiz(quizzes.find((q) => q.id === e.target.value), lesson.qc_class?.quiz_id))}>
             {quizzes.map((q, i) => <option key={q.id} value={q.id}>{name(q, i)}</option>)}
@@ -139,7 +140,7 @@ export function ClassLoop({ lesson, dirty, onLesson, onIssue }: {
       </div></div>
       {error && <div className="grid"><p className="notice error" role="alert"><Icon name="alert" /> {error}</p></div>}
       {waiting ? <Waiting label={waiting.label} since={waiting.since} /> : (
-        <div className="stage-in" key={`${stage}${qid}`}>
+        <div className={`stage-in is-${stage}`} key={`${stage}${qid}`}>
           {stage === 'ideas' && (
             <Ideas
               lesson={lesson}

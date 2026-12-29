@@ -5,11 +5,11 @@ import { useGo } from '../fx/go'
 import { TOPICS } from '../sample'
 import type { LessonSummary, ServerStatus } from '../types'
 import { Blank } from './Blank'
-import { Drum } from './Drum'
-import { FindIt } from './FindIt'
-import { Glass } from './Glass'
+import { Check } from './Check'
+import { Features } from './Features'
+import { Glass, type GlassHandle } from './Glass'
 import { LessonIndex } from './Library'
-import { Walk } from './Walk'
+import { TopicBubbles } from './TopicBubbles'
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1).replace(/\.$/, '')
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -19,6 +19,7 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
   const go = useGo()
   const fresh = useLocation().pathname === '/new'
   const foot = useRef<HTMLFormElement>(null)
+  const glass = useRef<GlassHandle>(null)
   const [pick, setPick] = useState(0)
   const [title, setTitle] = useState(TOPICS[0].title)
   const [objective, setObjective] = useState(lower(TOPICS[0].objective))
@@ -38,8 +39,9 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
   }
   const retitle = (t: string) => {
     setTitle(t)
+    if (t !== TOPICS[pick]?.title) setPick(-1)
     // A ready-made objective only fits its own topic.
-    if (objective === lower(TOPICS[pick].objective)) setObjective('')
+    if (TOPICS[pick] && objective === lower(TOPICS[pick].objective)) setObjective('')
   }
   const submit = async () => {
     if (sending || noKey) return
@@ -65,7 +67,8 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
   return (
     <>
       <section className="press" data-ground="red">
-        <Glass text={title} foot={foot} top={78} />
+        <Glass ref={glass} text={title} foot={foot} top={84} span={0.62} />
+        <TopicBubbles glass={glass} form={foot} picked={pick} onPick={roll} />
         <form ref={foot} className="grid press-form" onSubmit={(e) => { e.preventDefault(); submit() }}>
           <h1 className="say">
             Teach{' '}
@@ -76,10 +79,6 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
             <Blank label="What students will be able to do" value={objective} onChange={setObjective} placeholder="explain, compare or build something" invalid={fields.objective} onEnter={submit} />
             .
           </h1>
-          <div className="press-side">
-            <p id="drum-l">Type over any underlined words, or roll to a ready-made topic.</p>
-            <Drum items={TOPICS.map((t) => t.title)} index={pick} onPick={roll} label="Ready-made topics" />
-          </div>
           <div className="press-go">
             <button className="btn huge" type="submit" disabled={sending || noKey}>
               {sending ? 'Starting…' : 'Write this lesson'}
@@ -91,13 +90,13 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
                 Add an API key for {status.llm.provider} to the <code>.env</code> file, then restart Lectern.
               </p>
             ) : (
-              <p>45 minutes, with sources cited and two reviews. Ready in about two minutes.</p>
+              <p>Type over any underlined words, or press a bubble. You get 45 minutes of lesson in about two.</p>
             )}
           </div>
         </form>
       </section>
-      <Walk />
-      <FindIt />
+      <Check />
+      <Features />
       {!!lessons?.length && (
         <section className="recent">
           <div className="grid"><h2 className="big">Your latest lessons</h2></div>

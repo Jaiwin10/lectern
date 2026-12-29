@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import type { Quiz, QuizResults, Rate } from '../../types'
+import { Pill } from '../Pill'
+import { Pit } from '../Pit'
 import { Roll } from '../Roll'
 
 function Dots({ r }: { r: Rate }) {
@@ -47,11 +49,10 @@ export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel
       </div>
       {cmp && (
         <div className="grid cmp">
-          <div className="quiz-pick" role="group" aria-label="Which quiz to show">
+          <div className="quiz-pick"><Pill aria-label="Which quiz to show">
             <button aria-pressed={before} onClick={() => setBefore(true)}>First quiz</button>
             <button aria-pressed={!before} onClick={() => setBefore(false)}>Second quiz</button>
-            <i aria-hidden="true" className={before ? '' : 'to-2'} />
-          </div>
+          </Pill></div>
           <div className="cmp-notes">
             {cmp.notes.map((n) => <p key={n}>{n}</p>)}
             {onSameGroup && (
@@ -71,7 +72,7 @@ export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel
               {show.rate === null ? <b className="none">–</b> : <b><Roll value={show.choices} /></b>} {show.rate === null ? 'No answers to count' : `of ${show.answers} answers`}
               <span>{row?.repaired && !before ? 'Changed after the repair.' : f.questions.filter((q) => !q.excluded).map((q) => `Question ${number(q.question_id)}: ${q.choices} of ${q.answers}`).join('. ') + '.'}</span>
             </p>
-            {show.rate !== null && <Dots r={show} />}
+            {show.rate !== null && (hot ? <Pit dark wrong={show.choices} answers={show.answers} label={`${show.choices} of ${show.answers} answers`} /> : <Dots r={show} />)}
             <p className="idea-pass">{f.excerpt ? <><b>{row?.repaired ? 'Linked passage before the repair' : f.linked ? 'Linked passage' : 'Linked passage, changed since'}{f.heading && `, ${f.heading.replace(/\s*\(.*?\)\s*$/, '')}`}</b>{f.excerpt}</> : <b>No passage is linked to this idea</b>}</p>
           </section>
         )

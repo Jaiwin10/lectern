@@ -40,16 +40,16 @@ export const SAMPLE_RESULTS: QuizResults = {
 
 /** Starting points for a new lesson. These only fill in the form. */
 export const TOPICS = [
-  { subject: 'Biology', title: 'Photosynthesis', objective: 'Explain how plants make glucose from water, carbon dioxide and light.' },
-  { subject: 'Computing', title: 'HTTP requests and responses', objective: 'Explain GET and POST methods and distinguish between 2xx, 4xx, and 5xx response status categories.' },
-  { subject: 'History', title: 'Causes of the First World War', objective: 'Compare the long-term and short-term causes of the First World War.' },
-  { subject: 'Maths', title: 'Completing the square', objective: 'Solve quadratic equations by completing the square and explain each step.' },
-  { subject: 'Economics', title: 'Supply and demand', objective: 'Predict how a shift in supply or demand changes the price of a good.' },
-  { subject: 'Computing', title: 'Git branching and merging', objective: 'Create and switch between Git branches, merge a branch into main, and resolve a simple merge conflict.' },
-  { subject: 'Law', title: 'Offer and acceptance', objective: 'Identify whether an offer and an acceptance have formed a contract in a short case.' },
-  { subject: 'Physics', title: 'Newton’s third law', objective: 'Identify the force pairs acting between two objects in everyday situations.' },
-  { subject: 'Literature', title: 'Unreliable narrators', objective: 'Explain how a writer signals that a narrator cannot be trusted, using evidence.' },
-  { subject: 'Chemistry', title: 'Ionic and covalent bonds', objective: 'Compare ionic and covalent bonding and predict which one two elements will form.' },
+  { short: 'Photosynthesis', title: 'Photosynthesis', objective: 'Explain how plants make glucose from water, carbon dioxide and light.' },
+  { short: 'HTTP', title: 'HTTP requests and responses', objective: 'Explain GET and POST methods and distinguish between 2xx, 4xx, and 5xx response status categories.' },
+  { short: 'World War I', title: 'Causes of the First World War', objective: 'Compare the long-term and short-term causes of the First World War.' },
+  { short: 'Quadratics', title: 'Completing the square', objective: 'Solve quadratic equations by completing the square and explain each step.' },
+  { short: 'Supply and demand', title: 'Supply and demand', objective: 'Predict how a shift in supply or demand changes the price of a good.' },
+  { short: 'Git branches', title: 'Git branching and merging', objective: 'Create and switch between Git branches, merge a branch into main, and resolve a simple merge conflict.' },
+  { short: 'Contract law', title: 'Offer and acceptance', objective: 'Identify whether an offer and an acceptance have formed a contract in a short case.' },
+  { short: 'Newton’s third', title: 'Newton’s third law', objective: 'Identify the force pairs acting between two objects in everyday situations.' },
+  { short: 'Narrators', title: 'Unreliable narrators', objective: 'Explain how a writer signals that a narrator cannot be trusted, using evidence.' },
+  { short: 'Bonding', title: 'Ionic and covalent bonds', objective: 'Compare ionic and covalent bonding and predict which one two elements will form.' },
 ]
 
 /** The find-the-mistake game on the home page. One line in each has a `fix`. */

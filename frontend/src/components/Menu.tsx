@@ -23,7 +23,7 @@ export function Menu({ label, children, active }: { label: string; children: Rea
   }, [open])
   return (
     <div className="menu" ref={box} onBlur={(e) => e.relatedTarget && !box.current?.contains(e.relatedTarget as Node) && setOpen(false)}>
-      <button ref={btn} type="button" className={`btn plain ${active ? 'on' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={btn} type="button" aria-current={active ? 'page' : undefined} aria-expanded={open} onClick={() => setOpen(!open)}>
         {label} <Icon name="down" size={14} />
       </button>
       {open && (

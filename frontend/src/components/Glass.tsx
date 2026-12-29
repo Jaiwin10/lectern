@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { GlassPane } from '../fx/glass'
 import { useCalm } from '../fx/motion'
 
 /** Fills its parent with live fluted glass and listens to the pointer over the whole parent.
  *  Decorative: any `text` is also on the page as real text. */
-export function Glass({ text = '', clear = 0, foot, top = 0, seed, dim }: {
+export type GlassHandle = Pick<GlassPane, 'setBubbles'> & { lens: (size: number) => void }
+export const Glass = forwardRef<GlassHandle, {
   text?: string
   clear?: number
   /** Content laid over the bottom. The gradient stays dark there and `text` sits above it. */
@@ -13,7 +14,9 @@ export function Glass({ text = '', clear = 0, foot, top = 0, seed, dim }: {
   seed?: number
   /** Below 1 for a darker pane, where text sits anywhere on it. */
   dim?: number
-}) {
+  /** Share of the width the word may use on wide screens. */
+  span?: number
+}>(function Glass({ text = '', clear = 0, foot, top = 0, seed, dim, span }, ref) {
   const calm = useCalm()
   const canvas = useRef<HTMLCanvasElement>(null)
   const pane = useRef<GlassPane | null>(null)
@@ -27,7 +30,7 @@ export function Glass({ text = '', clear = 0, foot, top = 0, seed, dim }: {
     if (!c || !host) return
     let g: GlassPane
     try {
-      g = new GlassPane(c, { still: calm, margin: window.innerWidth < 760 ? 20 : 40, top, seed, dim })
+      g = new GlassPane(c, { still: calm, margin: window.innerWidth < 760 ? 20 : 40, top, seed, dim, span })
     } catch {
       setPlain(true)
       return
@@ -35,7 +38,7 @@ export function Glass({ text = '', clear = 0, foot, top = 0, seed, dim }: {
     let dead = false
     const fit = () => g.resize(foot?.current?.offsetHeight ?? 0)
     const ro = new ResizeObserver(fit)
-    document.fonts.load("560 100px 'Archivo Variable'").catch(() => undefined).then(() => {
+    document.fonts.load("600 100px 'Familjen Grotesk Variable'").catch(() => undefined).then(() => {
       if (dead) return
       g.setText(now.current.text)
       g.setClear(now.current.clear)
@@ -66,10 +69,15 @@ export function Glass({ text = '', clear = 0, foot, top = 0, seed, dim }: {
       host.removeEventListener('pointercancel', leave)
       host.removeEventListener('pointerup', up)
     }
-  }, [calm, foot, top, seed, dim])
+  }, [calm, foot, top, seed, dim, span])
   useEffect(() => pane.current?.setText(text), [text])
   useEffect(() => pane.current?.setClear(clear), [clear])
 
+  useImperativeHandle(ref, () => ({
+    setBubbles: (b) => pane.current?.setBubbles(b),
+    lens: (size) => { if (pane.current) pane.current.lens = size },
+  }), [])
+
   if (plain) return <div className="glass plain" aria-hidden="true">{text}</div>
   return <canvas ref={canvas} className="glass" aria-hidden="true" />
-}
+})

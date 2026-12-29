@@ -3,6 +3,7 @@ import { GoLink } from '../fx/go'
 import { setCalm, useCalm } from '../fx/motion'
 import type { ServerStatus } from '../types'
 import { Mark } from './Logo'
+import { Pill } from './Pill'
 
 export function Nav() {
   const { pathname } = useLocation()
@@ -13,11 +14,11 @@ export function Nav() {
         <Mark size={26} />
         <span>Lectern</span>
       </GoLink>
-      <nav aria-label="Main">
+      <Pill aria-label="Main" className={pathname === '/' || pathname === '/new' ? 'on-glass' : ''}>
         <GoLink to="/new" {...on(pathname === '/' || pathname === '/new')}>Write</GoLink>
         <GoLink to="/lessons" {...on(pathname.startsWith('/lessons'))}>Lessons</GoLink>
-        <GoLink to="/sample" {...on(pathname === '/sample')}>Sample<span className="wide">&nbsp;results</span></GoLink>
-      </nav>
+        <GoLink to="/sample" {...on(pathname === '/sample')}>Sample<span className="wide"> results</span></GoLink>
+      </Pill>
     </header>
   )
 }
@@ -37,7 +38,7 @@ export function Footer({ status }: { status: ServerStatus | null }) {
       <label className="switch">
         <input type="checkbox" checked={!calm} onChange={(e) => setCalm(!e.target.checked)} />
         <span aria-hidden="true" />
-        Motion and dot cursor
+        Motion and bubble cursor
       </label>
     </footer>
   )

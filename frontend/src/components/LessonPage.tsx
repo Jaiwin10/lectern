@@ -12,6 +12,7 @@ import { Glass } from './Glass'
 import { History } from './History'
 import { Issues, keyOf, type Rec } from './Issues'
 import { Menu } from './Menu'
+import { Pill } from './Pill'
 import { Preview } from './Preview'
 import { Ruler } from './Ruler'
 import { Review } from './Review'
@@ -233,10 +234,12 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
   }
   const known = lesson ?? lessons?.find((l) => l.id === id)
   const head = (tools: React.ReactNode) => (
-    <header className="grid lesson-head" data-ground="red">
-      <Glass seed={1.9} dim={0.68} />
+    <header className="lesson-head">
+      <div className="grid head-pane" data-ground="red">
+      <Glass seed={1.9} dim={0.7} />
       <h1 className="title">{known?.title ?? 'Opening the lesson'}</h1>
       <p className="objective">{known?.objective}</p>
+      </div>
       <div className="lesson-tools">{tools}</div>
     </header>
   )
@@ -273,10 +276,11 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
     <>
       {head(
         <>
-          <GoLink kind="tab" to={`/lessons/${lesson.id}`} className={`btn plain ${tab === 'lesson' ? 'on' : ''}`} aria-current={tab === 'lesson' ? 'page' : undefined}>
+          <Pill aria-label="Lesson">
+          <GoLink kind="tab" to={`/lessons/${lesson.id}`} aria-current={tab === 'lesson' ? 'page' : undefined}>
             Lesson
           </GoLink>
-          <GoLink kind="tab" to={`/lessons/${lesson.id}/class`} className={`btn plain ${tab === 'class' ? 'on' : ''}`} aria-current={tab === 'class' ? 'page' : undefined}>
+          <GoLink kind="tab" to={`/lessons/${lesson.id}/class`} aria-current={tab === 'class' ? 'page' : undefined}>
             Class
           </GoLink>
           <Menu label={detail ? detail.label : 'Details'} active={!!detail}>
@@ -299,6 +303,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
               </>
             )}
           </Menu>
+          </Pill>
           <button className="btn plain delete" onClick={remove} disabled={lesson.busy}>
             Delete lesson
           </button>

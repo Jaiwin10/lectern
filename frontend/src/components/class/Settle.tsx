@@ -44,9 +44,9 @@ export function Settle({ items, quiz, onSettle }: { items: Item[]; quiz: Quiz; o
       </div>
       <div className="settle-keys" role="group" aria-label="Choose the answer">
         {KEYS.map((k) => (
-          <button key={k} disabled={busy} className={item.marks.includes(k) ? 'maybe' : ''} onClick={() => choose(k)}>{k}</button>
+          <button key={k} disabled={busy} className={`key ${item.marks.includes(k) ? 'maybe' : ''}`} onClick={() => choose(k)}>{k}</button>
         ))}
-        <button disabled={busy} className="blank-key" onClick={() => choose(null)}>Left blank</button>
+        <button disabled={busy} className="key wide-key" onClick={() => choose(null)}>Left blank</button>
       </div>
       <p className="settle-hint">Keys <kbd>A</kbd> to <kbd>D</kbd>, or <kbd>0</kbd> for blank.</p>
       <i className="settle-bar" aria-hidden="true" style={{ transform: `scaleX(${total ? Math.max(0, 1 - items.length / total) : 0})` }} />

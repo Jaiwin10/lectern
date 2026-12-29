@@ -1,10 +1,10 @@
-/** A grainy dark red gradient seen through fluted glass. The glass clears where the
- *  pointer is, light follows it, and new words pass behind the ribs before settling.
+/** A grainy dark red gradient behind softly fluted glass, with real bubbles on top.
+ *  Each bubble bends what is behind it. One follows the pointer; others are passed in.
  *  It draws only while something is changing. */
 
 const VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'
 const FRAG = `precision highp float;
-uniform vec2 res,ptr,light;uniform float px,rib,mixv,hover,clearTo,rough,floorY,seed,dim,topY;uniform vec3 rip[3];uniform sampler2D A,B;
+uniform vec2 res,ptr,light;uniform float px,rib,mixv,hover,clearTo,rough,floorY,seed,dim,topY;uniform vec3 rip[3];uniform vec4 bub[13];uniform sampler2D A,B;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec3 ramp(float t){
   vec3 c=mix(vec3(.075,.008,.018),vec3(.25,.016,.044),smoothstep(0.,.28,t));
@@ -22,34 +22,49 @@ float field(vec2 uv){
   vec2 d=(uv-light)/max(res.y,520.);t+=.20*exp(-dot(d,d)*5.)*(.35+.65*hover);
   float y=uv.y/res.y;t*=dim*mix(.42,1.,smoothstep(0.,1.,uv.y/max(topY,1.)));return t*mix(1.,.34,smoothstep(floorY-.30,floorY+.12,y));
 }
+vec3 look(vec2 s,float g){
+  vec3 c=ramp(field(s));vec2 q=s/res;float ink=mix(texture2D(A,q).a,texture2D(B,q).a,mixv);
+  return mix(c,vec3(1.,.975,.965),ink*(.98-.06*g));
+}
 void main(){
   vec2 uv=vec2(gl_FragCoord.x,res.y*px-gl_FragCoord.y)/px;
   float n=fract(uv.x/rib)*2.-1.;float mid=(floor(uv.x/rib)+.5)*rib;
-  float reach=clamp(res.x*.12,84.,190.);
-  vec2 pv=uv-ptr;float wob=sin(atan(pv.y,pv.x)*3.+ptr.x*.012)*9.+sin(atan(pv.y,pv.x)*5.-ptr.y*.016)*5.;
-  float dist=length(pv)+wob;
-  float lens=hover*(1.-smoothstep(reach-3.,reach+3.,dist));
   float swept=1.-smoothstep(clearTo-.012,clearTo+.012,mid/res.x);
-  float g=1.-max(lens,swept);
+  float g=1.-swept;
   float push=0.;for(int i=0;i<3;i++){if(rip[i].z>=0.){float l=abs(mid-rip[i].x);push+=exp(-pow((l-rip[i].z*1100.)/110.,2.))*(1.-rip[i].z);}}
-  float bend=n*(.55+.8*n*n)*rib*(res.x<700.?.5:1.)*(1.+rough*2.6+push*2.2);
-  vec2 s=vec2(mix(uv.x,mid+bend,g),uv.y);
-  float t=field(s);
-  vec3 c=ramp(t);
-  vec2 q=s/res;float ink=mix(texture2D(A,q).a,texture2D(B,q).a,mixv);
-  c=mix(c,vec3(1.,.975,.965),ink*(.97-.10*g));
+  float bend=n*(.62+.34*n*n)*rib*(1.+rough*3.4+push*2.2);
+  float shade=0.;
+  for(int i=0;i<13;i++){vec4 b=bub[i];if(b.z<1.)continue;vec2 d=uv-b.xy-vec2(0.,b.z*.16);shade=max(shade,.42*(1.-smoothstep(b.z*.72,b.z*1.34,length(d))));}
+  vec3 c=look(vec2(mix(uv.x,mid+bend,g),uv.y),g);
   float edge=pow(abs(n),5.);
-  c*=1.-g*edge*.46;
-  c+=g*vec3(1.,.72,.70)*exp(-pow((n+.62)/.13,2.))*(.05+.17*t);
-  c+=g*vec3(1.,.72,.70)*exp(-pow((n-.30)/.42,2.))*.03;
-  float rim=hover*exp(-pow((dist-reach)/1.6,2.));c+=vec3(1.,.80,.78)*rim*.55;
-  c*=1.+.05*hover*exp(-pow((dist-reach-7.)/9.,2.))*-4.;
-  c+=(h2(floor(gl_FragCoord.xy))-.5)*.075;
+  c*=1.-g*edge*.34;
+  c+=g*vec3(1.,.72,.70)*exp(-pow((n+.62)/.13,2.))*(.04+.13*field(uv));
+  c*=1.-shade;
+  for(int i=0;i<13;i++){
+    vec4 b=bub[i];if(b.z<1.)continue;
+    vec2 d=(uv-b.xy)/b.z;float l=length(d);if(l>1.04)continue;
+    float l2=l*l;float z=sqrt(max(0.,1.-l2));
+    vec2 s=b.xy+d*b.z*(.64+.52*l2*l2+.5*l2*l2*l2);
+    vec3 k=look(s+vec2(0.,b.z*.10),0.)*1.06+vec3(.030,.006,.010);
+    vec3 N=vec3(d,z);
+    float rim=pow(1.-z,2.6);
+    k+=vec3(1.,.74,.70)*rim*(.34+.38*max(0.,dot(N.xy,vec2(-.55,-.83))));
+    k+=vec3(1.,.62,.58)*pow(max(0.,dot(normalize(vec3(d,z*.9)),normalize(vec3(.52,.74,.42)))),7.)*.24;
+    vec2 hp=d-vec2(-.38,-.50);hp=mat2(.80,-.60,.60,.80)*hp;
+    k+=vec3(1.,.95,.93)*(1.-smoothstep(.55,1.,length(hp/vec2(.25,.11))))*.72;
+    k+=vec3(1.,.95,.93)*(1.-smoothstep(.4,1.,length((d-vec2(.46,.56))/.055)))*.5;
+    vec3 full=mix(vec3(1.,.985,.98),vec3(.96,.80,.78),smoothstep(-.3,1.15,d.y*.8+d.x*.35+l2*.3));
+    full+=vec3(1.)*(1.-smoothstep(.5,1.,length(hp/vec2(.25,.11))))*.3;
+    k=mix(k,full,clamp(b.w,0.,1.));
+    float a=(1.-smoothstep(1.-1.6/b.z,1.+.6/b.z,l))*clamp(b.w+1.,0.,1.);
+    c=mix(c,k,a);
+  }
+  c+=(h2(floor(gl_FragCoord.xy))-.5)*.062;
   gl_FragColor=vec4(c,1.);
 }`
 
-const FAMILY = "'Archivo Variable'"
-const WEIGHT = 560
+const FAMILY = "'Familjen Grotesk Variable'"
+const WEIGHT = 600
 
 /** Break a title into the one to three lines that let it be set largest. */
 function fit(ctx: CanvasRenderingContext2D, text: string, w: number, h: number) {
@@ -70,7 +85,7 @@ function fit(ctx: CanvasRenderingContext2D, text: string, w: number, h: number) 
   return best
 }
 
-export interface PaneOptions { still: boolean; margin: number; top: number; seed?: number; dim?: number }
+export interface PaneOptions { still: boolean; margin: number; top: number; seed?: number; dim?: number; span?: number }
 
 export class GlassPane {
   private gl: WebGLRenderingContext
@@ -89,6 +104,7 @@ export class GlassPane {
   private clearTo = -0.1
   private p = { x: 0, y: 0, tx: 0, ty: 0, lx: 0, ly: 0 }
   private rip: { x: number; t: number }[] = []
+  private bub = new Float32Array(13 * 4)
   private raf = 0
   private last = 0
 
@@ -111,7 +127,7 @@ export class GlassPane {
     const a = gl.getAttribLocation(prog, 'a')
     gl.enableVertexAttribArray(a)
     gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0)
-    for (const k of ['res', 'ptr', 'light', 'px', 'rib', 'mixv', 'hover', 'clearTo', 'rough', 'floorY', 'seed', 'dim', 'topY', 'rip', 'A', 'B']) this.u[k] = gl.getUniformLocation(prog, k)
+    for (const k of ['res', 'ptr', 'light', 'px', 'rib', 'mixv', 'hover', 'clearTo', 'rough', 'floorY', 'seed', 'dim', 'topY', 'rip', 'bub', 'A', 'B']) this.u[k] = gl.getUniformLocation(prog, k)
     for (let i = 0; i < 2; i++) {
       const t = gl.createTexture()!
       gl.bindTexture(gl.TEXTURE_2D, t)
@@ -130,7 +146,7 @@ export class GlassPane {
     const room = this.h - this.foot - this.o.top
     if (this.text.trim() && room > 40) {
       ctx.scale(s, s)
-      const { size, lines } = fit(ctx, this.text, this.w - this.o.margin * 2, room)
+      const { size, lines } = fit(ctx, this.text, this.w * (this.w < 900 ? 1 : this.o.span ?? 1) - this.o.margin * 2, room)
       ctx.font = `${WEIGHT} ${size}px ${FAMILY}`
       ctx.letterSpacing = `${-size * 0.03}px`
       // Sit on the sentence below, so the two read as one thing.
@@ -170,6 +186,14 @@ export class GlassPane {
     if (!this.o.still) this.rough = Math.max(this.rough, 0.55)
     this.wake()
   }
+  /** Up to 12 bubbles as x, y, radius, fill (0 clear, 1 solid white). */
+  setBubbles(b: { x: number; y: number; r: number; fill: number }[]) {
+    b.slice(0, 12).forEach((v, i) => this.bub.set([v.x, v.y, v.r, v.fill], (i + 1) * 4))
+    this.bub.fill(0, (Math.min(b.length, 12) + 1) * 4)
+    if (!this.raf && this.w) this.draw()
+  }
+  /** Size of the bubble under the pointer. */
+  lens = 1
   /** 0 is all glass, 1 is all clear, sweeping from the left. */
   setClear(v: number) { this.clearTo = v <= 0 ? -0.1 : v * 1.1; if (this.o.still) this.clear = this.clearTo; this.wake() }
   move(x: number, y: number) {
@@ -220,7 +244,7 @@ export class GlassPane {
     gl.uniform2f(u.ptr, p.x, p.y)
     gl.uniform2f(u.light, p.lx, p.ly)
     gl.uniform1f(u.px, this.px)
-    gl.uniform1f(u.rib, this.w < 700 ? 12 : 30)
+    gl.uniform1f(u.rib, this.w < 700 ? 13 : 26)
     gl.uniform1f(u.mixv, 1 - (1 - this.mix) ** 3)
     gl.uniform1f(u.hover, this.hover)
     gl.uniform1f(u.clearTo, this.clear)
@@ -230,6 +254,9 @@ export class GlassPane {
     gl.uniform1f(u.dim, this.o.dim ?? 1)
     gl.uniform1f(u.topY, this.o.top * 2.4)
     gl.uniform3fv(u.rip, [0, 1, 2].flatMap((i) => (this.rip[i] ? [this.rip[i].x, 0, this.rip[i].t] : [0, 0, -1])))
+    const reach = Math.max(58, Math.min(this.w * 0.075, 112)) * this.lens
+    this.bub.set([p.x, p.y, this.hover > 0.02 ? reach * this.hover : 0, 0], 0)
+    gl.uniform4fv(u.bub, this.bub)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 }

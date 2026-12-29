@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { Lesson } from '../types'
 import { ago } from '../util'
 import { Markdown, sourceIndex } from './Markdown'
+import { Pill } from './Pill'
 import { Writing } from './Writing'
 
 interface Props {
@@ -59,10 +60,10 @@ export function Editor({ lesson, value, dirty, saving, restored, onChange, onSav
       )}
       <div className="bench">
         <div className="bench-row">
-          <div className="seg" role="group" aria-label="View">
+          <Pill aria-label="View">
             <button aria-pressed={!editing} onClick={() => onEditing(false)}>Read</button>
             <button aria-pressed={editing} onClick={() => onEditing(true)}>Edit</button>
-          </div>
+          </Pill>
           <span className={`save-state ${dirty ? 'dirty' : ''}`} role="status">
             {saving ? 'Saving…' : dirty ? 'Unsaved changes' : `Saved ${ago(lesson.updated_at)}`}
           </span>

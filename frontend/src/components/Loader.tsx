@@ -5,13 +5,13 @@ import { Mark } from './Logo'
 const KEY = 'lectern:opened'
 const seen = () => { try { return sessionStorage.getItem(KEY) === '1' } catch { return false } }
 
-/** Opening page: The mark comes into focus, then the glass parts. About a second, once per visit. */
+/** Opening page: A bubble swells around the mark, then opens onto the page. About a second, once per visit. */
 export function Loader() {
   const [stage, setStage] = useState<'print' | 'lift' | 'gone'>(() => (isCalm() || seen() ? 'gone' : 'print'))
   useEffect(() => {
     if (stage === 'gone') return
     if (stage === 'lift') {
-      const t = window.setTimeout(() => setStage('gone'), 420)
+      const t = window.setTimeout(() => setStage('gone'), 520)
       return () => window.clearTimeout(t)
     }
     try { sessionStorage.setItem(KEY, '1') } catch { /* it will simply play again */ }
@@ -31,7 +31,7 @@ export function Loader() {
   if (stage === 'gone') return null
   return (
     <div className={`loader ${stage}`} data-ground="red" role="status" aria-label="Opening Lectern">
-      <Mark size={260} />
+      <div className="loader-b"><Mark size={92} /></div>
     </div>
   )
 }

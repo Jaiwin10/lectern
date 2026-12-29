@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { disintegrate } from '../fx/dust'
 import type { Issue, Layer } from '../types'
 import { Icon } from './Icon'
+import { Pill } from './Pill'
 
 export type Action = 'apply' | 'apply-ai' | 'dismiss' | 'reopen'
 export type Rec = Issue & { layer: Layer | 'class' }
@@ -69,13 +70,13 @@ export function Issues({ issues, dirty, busy, waiting, active, onActive, onHover
     <>
       <div className="recs-head">
         <h2>{count('open') === 1 ? '1 fix to look at' : `${count('open')} fixes to look at`}</h2>
-        <div className="filters" role="group" aria-label="Show">
+        <Pill className="filters" aria-label="Show">
           {(['open', 'applied', 'dismissed'] as const).map((f) => (
             <button key={f} aria-pressed={filter === f} onClick={() => { setFilter(f); onActive(null) }}>
               {f[0].toUpperCase() + f.slice(1)} {count(f)}
             </button>
           ))}
-        </div>
+        </Pill>
       </div>
       {waiting && <p className="recs-note">{waiting}</p>}
       {dirty && filter === 'open' && !!shown.length && <p className="recs-note">Save your changes before applying a fix.</p>}

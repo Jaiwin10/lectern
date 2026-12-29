@@ -6,7 +6,11 @@ import { isCalm } from './motion'
 type Kind = 'page' | 'tab'
 type VTDocument = Document & { startViewTransition?: (cb: () => void) => { finished: Promise<void> } }
 
-/** Navigate with a page turn (a slanted clip-path wipe; the slant is the logo's). */
+/** Where the last press was; the next page opens from there. */
+const from = { x: innerWidth / 2, y: innerHeight / 2 }
+addEventListener('pointerdown', (e) => { from.x = e.clientX; from.y = e.clientY }, { capture: true, passive: true })
+
+/** Navigate with the next page growing out of a bubble under the pointer. */
 export function useGo() {
   const navigate = useNavigate()
   return (to: string, kind: Kind = 'page') => {
@@ -18,6 +22,9 @@ export function useGo() {
     if (isCalm() || !doc.startViewTransition) return move()
     const root = document.documentElement
     root.dataset.turn = kind
+    root.style.setProperty('--ox', `${from.x}px`)
+    root.style.setProperty('--oy', `${from.y}px`)
+    root.style.setProperty('--or', `${Math.hypot(Math.max(from.x, innerWidth - from.x), Math.max(from.y, innerHeight - from.y)) + 40}px`)
     doc
       .startViewTransition(move)
       .finished.catch(() => undefined)
