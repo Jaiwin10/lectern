@@ -15,6 +15,7 @@ import nh3
 from latex2mathml.converter import convert as to_mathml
 
 from . import pdf
+from .pdf_text import MATH
 from .checks import cited_ids
 from . import timing
 
@@ -193,9 +194,6 @@ HTML_TEMPLATE = """<!doctype html>
 
 def _link_citations(rendered: str) -> str:
     return re.sub(r"\[([SBV]\d+)\]", r'<sup><a href="#ref-\1">\1</a></sup>', rendered)
-
-
-MATH = re.compile(r"(```.*?```|`[^`\n]*`)|\$\$(.+?)\$\$|(?<![\\$\w])\$(?=\S)([^$\n]+?)(?<=\S)\$(?![\w$])", re.S)
 
 
 def _set_aside_math(text: str) -> tuple[str, list[str]]:

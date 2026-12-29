@@ -28,6 +28,9 @@ _HAVE = set(pdfmetrics.getFont(SANS).face.charToGlyph)
 _SPARE = set(pdfmetrics.getFont(SPARE).face.charToGlyph)
 _MONO = set(pdfmetrics.getFont(MONO).face.charToGlyph)
 
+# Equations: $$ … $$ on their own, $ … $ in a line. Prices such as $5 are left alone.
+MATH = re.compile(r"(```.*?```|`[^`\n]*`)|\$\$(.+?)\$\$|(?<![\\$\w])\$(?=\S)([^$\n]+?)(?<=\S)\$(?![\w$])", re.S)
+_MARK = re.compile("\ue000([ds])([0-9a-f]+)\ue001")
 CITE = re.compile(r"\[([SBV]\d+)\]")
 _BLOCK = {"p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "pre", "table", "thead", "tbody", "tr", "th", "td", "hr"}
 _VOID = {"br", "hr", "img"}
@@ -71,9 +74,44 @@ class _Tree(HTMLParser):
         self.stack[-1].kids.append(data)
 
 
+def set_aside_math(text: str) -> str:
+    """Hide equations from Markdown as hex between two private characters."""
+    def swap(m: re.Match[str]) -> str:
+        if m.group(1):
+            return m.group(1)
+        kind, latex = ("d", m.group(2)) if m.group(2) else ("s", m.group(3))
+        mark = f"\ue000{kind}{latex.strip().encode().hex()}\ue001"
+        return f"\n\n{mark}\n\n" if kind == "d" else mark
+
+    return MATH.sub(swap, text)
+
+
+def displayed(text: str) -> str | None:
+    """The LaTeX, when a paragraph is one displayed equation."""
+    m = _MARK.fullmatch(text.strip())
+    return bytes.fromhex(m.group(2)).decode() if m and m.group(1) == "d" else None
+
+
+def words_only(text: str) -> str:
+    """Plain text for bookmarks: equations go back to how they were typed."""
+    return _MARK.sub(lambda m: bytes.fromhex(m.group(2)).decode(), text)
+
+
+def words(text: str, bold: bool = False, size: float = 11) -> str:
+    """Tidied, escaped text with its equations set."""
+    from .pdf_media import inline_equation  # it needs the fonts defined here
+
+    out, at = [], 0
+    for m in _MARK.finditer(text):
+        out += [fonts(tidy(text[at : m.start()]), bold), inline_equation(bytes.fromhex(m.group(2)).decode(), size, bold)]
+        at = m.end()
+    out.append(fonts(tidy(text[at:]), bold))
+    return "".join(out)
+
+
 def parse(text: str) -> Node:
     """Markdown to a tree. Raw HTML in a lesson is shown as text, never interpreted."""
-    text = _line_breaks(text)
+    text = _line_breaks(set_aside_math(text))
     parts = re.split(r"(```.*?```|`[^`\n]*`)", text, flags=re.S)
     safe = "".join(p if i % 2 else re.sub(r"<(?!https?://)", "&lt;", p) for i, p in enumerate(parts))
     tree = _Tree()
@@ -87,12 +125,22 @@ def _line_breaks(text: str) -> str:
     Lettered options (a) b) c) d)) become a list of their own."""
     out: list[str] = []
     code = False
+    counting = False  # inside a numbered item, whose own bullets need four spaces
     for line in text.split("\n"):
         if line.lstrip().startswith("```"):
             code = not code
+        if not code:
+            if re.match(r"\d+[.)]\s", line):
+                counting = True
+            elif counting and re.match(r" {1,3}(?:[-*+]|\d+[.)])\s", line):
+                line = "    " + line.lstrip()
+            elif counting and re.match(r"[-*+]\s", line) and out and out[-1].strip():
+                line = "    " + line
+            elif line.strip() and not line.startswith(" "):
+                counting = False
         item = re.match(r"\s*(?:[-*+]|\d+[.)])\s+", line)
         prev = out[-1] if out else ""
-        if not code and item and prev.strip() and not re.match(r"\s*(?:[-*+]|\d+[.)]|>|\|)", prev) and not prev.startswith((" ", "#")):
+        if not code and item and prev.strip() and not re.match(r"\s*(?:[-*+]\s|\d+[.)]\s|>|\|)", prev) and not prev.startswith((" ", "#")):
             out.append("")
         out.append(line)
     return "\n".join(out)
@@ -143,7 +191,7 @@ def unreadable(text: str) -> float:
     return sum(1 for c in letters if ord(c) not in _HAVE and ord(c) not in _SPARE) / len(letters) if letters else 0.0
 
 
-def inline(node: Node | list, cites: set[str], bold: bool = False) -> str:
+def inline(node: Node | list, cites: set[str], bold: bool = False, size: float = 11) -> str:
     """Inline markup for a ReportLab Paragraph."""
     out: list[str] = []
     for k in node.kids if isinstance(node, Node) else node:
@@ -151,26 +199,26 @@ def inline(node: Node | list, cites: set[str], bold: bool = False) -> str:
             at = 0
             flat = re.sub(r"\s+", " ", k)
             for m in CITE.finditer(flat):
-                out.append(fonts(tidy(flat[at : m.start()]).rstrip() if m.start() > at else "", bold))
+                out.append(words(flat[at : m.start()].rstrip(), bold, size))
                 ref = m.group(1)
                 mark = f'<super rise="3.6" size="6.6"><font name="{BOLD}" color="#b4152d">{ref}</font></super>'
                 out.append(f'<a href="#ref-{ref}">{mark}</a>' if ref in cites else mark)
                 at = m.end()
-            out.append(fonts(tidy(flat[at:]), bold))
+            out.append(words(flat[at:], bold, size))
         elif k.tag in ("strong", "b"):
-            out.append(f'<font name="{BOLD}">{inline(k, cites, True)}</font>')
+            out.append(f'<font name="{BOLD}">{inline(k, cites, True, size)}</font>')
         elif k.tag in ("em", "i"):
-            out.append(f'<font name="{ITALIC}">{inline(k, cites, bold)}</font>')
+            out.append(f'<font name="{ITALIC}">{inline(k, cites, bold, size)}</font>')
         elif k.tag == "code":
             out.append(f'<font name="{MONO}" size="-1.4" backColor="#fbe7e4">&nbsp;{fonts(k.text(), mono=True)}&nbsp;</font>')
         elif k.tag == "a":
             href = k.attrs.get("href", "")
-            label = inline(k, cites, bold)
+            label = inline(k, cites, bold, size)
             out.append(f'<a href="{escape(href, {chr(34): "&quot;"})}" color="#8a0b1f"><u>{label}</u></a>' if re.match(r"https?://", href) else label)
         elif k.tag == "br":
             out.append("<br/>")
         elif k.tag not in _BLOCK:
-            out.append(inline(k, cites, bold))
+            out.append(inline(k, cites, bold, size))
     return "".join(out)
 
 

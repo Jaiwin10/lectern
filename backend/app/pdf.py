@@ -20,16 +20,20 @@ from reportlab.lib.pagesizes import A4, LETTER
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.platypus.doctemplate import LayoutError
 from reportlab.platypus import (
     BaseDocTemplate, CondPageBreak, Flowable, Frame, KeepTogether, NextPageTemplate, PageBreak, PageTemplate, Paragraph, Spacer, Table,
 )
 
 from . import pdf_art as art
+from . import pdf_media as media
 from .checks import cited_ids
-from .pdf_text import CITE, BOLD, ITALIC, MONO, SANS, Node, fonts, inline, loose, parse, tidy, unreadable
+from .pdf_text import BOLD, CITE, MONO, SANS, Node, displayed, fonts, inline, loose, parse, set_aside_math, tidy, unreadable, words, words_only
+from .pdf_words import ANSWERS
+from .pdf_words import words as phrases
 from .pipeline import content_hash
-from .timing import ACTIVE, MINUTES, OPTIONAL, split_sections
+from .timing import ACTIVE, ACTIVE_KINDS, MINUTES, OPTIONAL, bare, kinds_from, split_sections
 
 RED, DEEP, MID = HexColor("#8a0b1f"), HexColor("#4a0410"), HexColor("#b4152d")
 TINT, BLUSH, NIGHT = HexColor("#fbe7e4"), HexColor("#fdf3f1"), HexColor("#1b0206")
@@ -111,7 +115,7 @@ class SectionHead(Flowable):
     def __init__(self, title: str, minutes: float | None, anchor: str) -> None:
         super().__init__()
         self.title, self.minutes, self.anchor = title, minutes, anchor
-        self.p = Paragraph(fonts(tidy(title), True), H2)
+        self.p = Paragraph(words(set_aside_math(title), True, H2.fontSize), H2)
 
     def wrap(self, w: float, h: float) -> tuple[float, float]:
         self.w, self.h = self.p.wrap(w, h)
@@ -123,7 +127,7 @@ class SectionHead(Flowable):
     def draw(self) -> None:
         c = self.canv
         c.bookmarkPage(self.anchor)
-        c.addOutlineEntry(self.title, self.anchor, 0, closed=True)
+        c.addOutlineEntry(words_only(self.title), self.anchor, 0, closed=True)
         self.p.drawOn(c, 0, 9)
         if self.minutes is None:
             return
@@ -190,7 +194,7 @@ class Bar(Flowable):
     def __init__(self, name: str, minutes: float, most: float, active: bool) -> None:
         super().__init__()
         self.name, self.minutes, self.most, self.active = name, minutes, most, active
-        self.p = Paragraph(fonts(tidy(name), True), _style("bar", 11, 13.5, BOLD))
+        self.p = Paragraph(words(set_aside_math(name), True), _style("bar", 11, 13.5, BOLD))
 
     def wrap(self, w: float, h: float) -> tuple[float, float]:
         self.w = w
@@ -255,8 +259,16 @@ def panel(rows: list[Flowable], width: float, fill: Color = TINT, pad: float = 1
 # ---------------------------------------------------------------- lesson text to flowables
 
 _OPTION = re.compile(r"\n\s*(?:[-*+]\s+)?\(?([A-Fa-f])[).]\s+")
-_ANSWER = re.compile(r"^\s*(?:the\s+)?(?:correct\s+)?answers?\b\s*(?:key)?\s*[:.–-]?", re.I)
+_ANSWER = re.compile(r"^\s*(?:the\s+)?(?:correct\s+)?" + ANSWERS.pattern + r"\s*(?:key)?\s*[:.–-]", re.I)
 _TEACHER_NOTE = re.compile(r"^\s*(?:instructor|teacher|teaching)(?:[’']s)?\s+(?:note|tip)s?\b", re.I)
+
+
+def _for_teacher(node: Node) -> bool:
+    """A quote that opens with a bold label is a teacher's note, whatever the language."""
+    if _TEACHER_NOTE.match(node.text()):
+        return True
+    first = next((k for b in node.blocks()[:1] for k in b.kids if not isinstance(k, str) or k.strip()), None)
+    return node.tag == "blockquote" and isinstance(first, Node) and first.tag == "strong" and (first.text().strip().endswith(":") or node.text().strip()[len(first.text()) :].startswith((":", " :")))
 
 
 def _options(words: list) -> tuple[list, list[tuple[str, list]]]:
@@ -289,7 +301,7 @@ class Setter:
         self.w, self.cites, self.student, self.simple = width, cites, student, simple
 
     def para(self, node: Node | list, style: ParagraphStyle = BODY) -> Paragraph | None:
-        text = inline(node, self.cites, style.fontName == BOLD).strip()
+        text = inline(node, self.cites, style.fontName == BOLD, style.fontSize).strip()
         return Paragraph(text, style) if text else None
 
     def blocks(self, nodes: list[Node], quiz: bool = False, width: float | None = None) -> list[Flowable]:
@@ -297,10 +309,16 @@ class Setter:
         w = width or self.w
         for n in nodes:
             text = n.text().strip()
-            if self.student and n.tag in ("p", "blockquote") and (_TEACHER_NOTE.match(text) or (quiz and _ANSWER.match(text))):
+            if self.student and n.tag in ("p", "blockquote") and (_for_teacher(n) or (quiz and _ANSWER.match(text))):
                 continue
             if n.tag == "p":
-                p = self.para(n)
+                if (latex := displayed(text)) is not None:
+                    out.append(media.Equation(latex))
+                    continue
+                shots = [k for k in n.blocks() if k.tag == "img"]
+                for shot in shots:
+                    out += self.picture(shot)
+                p = self.para([k for k in n.kids if k not in shots])
                 if p:
                     out.append(p)
             elif n.tag in ("h3", "h4", "h5", "h6", "h1"):
@@ -314,7 +332,8 @@ class Setter:
                 if inner:
                     out += inner if self.simple else [panel(inner, w)]
             elif n.tag == "pre":
-                out.append(self.code(n.text(), w))
+                kind = next((k.attrs.get("class", "") for k in n.blocks()), "")
+                out += self.diagram(n.text(), w) if "mermaid" in kind else [self.code(n.text(), w)]
             elif n.tag == "table":
                 t = self.table(n, w)
                 if t:
@@ -326,6 +345,23 @@ class Setter:
                 if p:
                     out.append(p)
         return out
+
+    def picture(self, node: Node) -> list[Flowable]:
+        data = media.fetch(node.attrs.get("src", ""))
+        if data:
+            try:
+                return [media.Picture(data)]
+            except (OSError, ValueError):
+                pass
+        said = node.attrs.get("alt", "")
+        return [panel([Paragraph(words(said), NOTE)], self.w)] if said else []
+
+    def diagram(self, source: str, w: float) -> list[Flowable]:
+        drawn = media.diagram(source)
+        if drawn is not None and drawn.wrap(w, 10_000)[1] < 560:
+            return [drawn]
+        rows = [Paragraph(words(line), NOTE) for line in media.diagram_lines(source)]
+        return [panel(rows, w)] if rows else []
 
     def code(self, text: str, w: float) -> Table:
         rows = []
@@ -345,6 +381,13 @@ class Setter:
         # Column widths follow their longest text, within reason.
         weight = [max([min(60, len(r[i].text())) for r in cells if i < len(r)] + [6]) ** 0.7 for i in range(across)]
         widths = [w * x / sum(weight) for x in weight]
+        # No column narrower than its longest word, as far as the page allows.
+        need = [min(w * 0.45, max([stringWidth(x, BOLD, 9.6) for r in cells if i < len(r) for x in words_only(r[i].text()).split()] + [12]) + 20) for i in range(across)]
+        if sum(need) < w:
+            short = [max(0.0, n - x) for n, x in zip(need, widths)]
+            spare = [max(0.0, x - n) for n, x in zip(need, widths)]
+            give = sum(short) / (sum(spare) or 1)
+            widths = [n if s else x - p * give for n, x, s, p in zip(need, widths, short, spare)]
         data = [
             [self.para(c, CELL_HEAD if y == 0 else CELL) or "" for c in r] + [""] * (across - len(r)) for y, r in enumerate(cells)
         ]
@@ -431,23 +474,34 @@ class Part:
     body: str
     active: bool
     optional: bool
+    kind: str = ""
+
+    @property
+    def quiz(self) -> bool:
+        return self.kind in ("check", "practice") if self.kind else bool(re.search(r"knowledge check|quiz|check your|questions", self.title, re.I))
 
 
-def parts_of(content: str, student: bool) -> tuple[str, list[Part]]:
+def parts_of(content: str, student: bool, plan: dict[str, Any] | None = None) -> tuple[str, list[Part]]:
     """(text before the first section, sections)"""
     intro, out = "", []
+    kinds = kinds_from(plan)
     for heading, body in split_sections(content):
         if heading == "Introduction" and not out and not re.search(r"^##\s+Introduction\s*$", content, re.M):
             intro = body
             continue
-        if re.match(r"references\b", heading, re.I) or (student and re.match(r"answer(s| key)\b", heading, re.I)):
+        if re.match(r"references\b", heading, re.I) or (student and ANSWERS.match(heading.strip())):
             continue
         m = MINUTES.search(heading)
         minutes = (float(m.group(1)) + float(m.group(2) or m.group(1))) / 2 if m else None
-        optional = bool(OPTIONAL.search(heading))
+        kind = kinds.get(bare(heading).casefold(), "")
+        optional = kind == "watch" if kind else bool(OPTIONAL.search(heading))
+        active = kind in ACTIVE_KINDS if kind else bool(ACTIVE.search(heading))
         title = re.sub(r"\s*\((?:optional|not counted)[^)]*\)", "", MINUTES.sub("", heading), flags=re.I).strip(" :-–")
-        out.append(Part(title or heading, None if optional else minutes, body, bool(ACTIVE.search(heading)), optional))
+        out.append(Part(title or heading, None if optional else minutes, body, active, optional, kind))
     return intro, out
+
+
+_LABELS = ("learning objective", "time", "before you start", "format", "prerequisites")
 
 
 def _facts(intro: str) -> tuple[dict[str, str], str]:
@@ -457,21 +511,41 @@ def _facts(intro: str) -> tuple[dict[str, str], str]:
     for line in intro.split("\n"):
         pieces = re.findall(r"\*\*([^*:]{2,40}):\*\*\s*([^*]+?)(?=\s*(?:[·|]\s*)?\*\*|$)", line)
         if pieces and line.strip().startswith("**"):
-            found.update({k.strip().lower(): v.strip(" ·|") for k, v in pieces})
+            for k, v in pieces:
+                # The writer always gives these three lines in this order, with translated labels.
+                name = k.strip().lower() if k.strip().lower() in _LABELS else _LABELS[min(len(found), 2)]
+                found[name] = v.strip(" ·|")
         else:
             rest.append(line)
     return found, "\n".join(rest).strip()
 
 
-def _drop_answers(nodes: list[Node]) -> list[Node]:
+def _answers_at(tags: list[tuple[int, str]], kind: str) -> int | None:
+    """Where the answers start, given (heading level or 0, text) for each block.
+
+    The writer closes checks and practice with one answers heading, so in those sections a
+    heading in a language we don't recognise still counts.
+    """
+    heads = [i for i, (level, _) in enumerate(tags) if level >= 3]
+    named = [i for i in heads if ANSWERS.search(tags[i][1])]
+    bold = [i for i, (level, text) in enumerate(tags) if not level and re.fullmatch(r"\s*" + ANSWERS.pattern + r"(?:\s+key)?\s*:?\s*", text, re.I)]
+    if named or bold:
+        return min(named + bold)
+    return heads[-1] if kind in ("check", "practice") and heads else None
+
+
+def _drop_answers(nodes: list[Node], kind: str = "") -> list[Node]:
+    if kind in ("check", "practice"):
+        at = _answers_at([(int(n.tag[1]) if re.fullmatch(r"h[1-6]", n.tag) else 0, n.text()) for n in nodes], kind)
+        return nodes if at is None else nodes[:at]
     out, skip = [], 0
     for n in nodes:
         level = int(n.tag[1]) if re.fullmatch(r"h[1-6]", n.tag) else 0
         if level and skip and level <= skip:
             skip = 0
-        if level and re.search(r"\banswers?\b", n.text(), re.I):
+        if level and ANSWERS.search(n.text()):
             skip = level
-        if not skip and not (n.tag == "p" and re.fullmatch(r"\s*answer key\s*:?\s*", n.text(), re.I)):
+        if not skip and not (n.tag == "p" and re.fullmatch(r"\s*" + ANSWERS.pattern + r"(?:\s+key)?\s*:?\s*", n.text(), re.I)):
             out.append(n)
         elif not level and not skip:
             skip = 6  # "**Answer key**" written as a bold line instead of a heading
@@ -485,26 +559,34 @@ def _date(ts: float | None) -> str:
     return f"{t.tm_mday} {time.strftime('%B %Y', t)}"
 
 
+def _day(ts: float | None, language: str | None) -> str:
+    """A date in words for English, in numbers elsewhere (month names would need every language)."""
+    if not ts or (language or "en") == "en":
+        return _date(ts)
+    return time.strftime("%d.%m.%Y", time.localtime(ts))
+
+
 def checked_lines(lesson: dict[str, Any]) -> list[str]:
     """What has and hasn't been checked, in plain words."""
-    now = content_hash(lesson["content"])
-    out = []
-    facts, teaching = lesson.get("qc_facts"), lesson.get("qc_teaching")
+    lang = lesson.get("language")
+    say, out = phrases(lang), []
+    facts = lesson.get("qc_facts")
+    if (lesson.get("research") or {}).get("thin"):
+        out.append(say["thin"])
     if facts:
+        counts = facts.get("counts") or {}
         claims = facts.get("claims") or []
-        good = sum(1 for c in claims if c["verdict"] in ("supported", "well_established"))
-        rest = len(claims) - good
-        line = f"{len(claims)} claims checked on {_date(facts.get('ran_at'))}: {good} supported or well established"
-        out.append(line + (f", {rest} flagged." if rest else "."))
-        if facts.get("content_hash") != now:
-            out.append("The text has been edited since the fact check.")
+        total = sum(counts.values()) or len(claims)
+        good = counts.get("supported", 0) + counts.get("well_established", 0) if counts else sum(1 for c in claims if c["verdict"] in ("supported", "well_established"))
+        line = say["claims"].format(n=total, date=_day(facts.get("ran_at"), lang), good=good)
+        out.append(line + (", " + say["flagged"].format(n=total - good) if total > good else "") + ".")
+        if facts.get("content_hash") != content_hash(lesson["content"]):
+            out.append(say["edited"])
     else:
-        out.append("The facts have not been checked yet. Check them before you teach this.")
-    out.append(f"Teaching reviewed on {_date(teaching.get('ran_at'))}." if teaching else "The teaching has not been reviewed yet.")
-    still = [i for r in (facts, teaching, lesson.get("qc_class")) if r for i in r["issues"] if i["status"] == "open"]
+        out.append(say["unchecked"])
+    still = [i for r in (facts, lesson.get("qc_teaching"), lesson.get("qc_class")) if r for i in r["issues"] if i["status"] == "open"]
     if still:
-        serious = sum(1 for i in still if i["severity"] == "high")
-        out.append(f"{len(still)} {'suggestion is' if len(still) == 1 else 'suggestions are'} still open in Lectern" + (f", {serious} of them important." if serious else "."))
+        out.append(say["open"].format(n=len(still), k=sum(1 for i in still if i["severity"] == "high")))
     return out
 
 
@@ -513,17 +595,19 @@ def warnings_for(lesson: dict[str, Any], o: Options) -> list[str]:
     out = []
     if unreadable(lesson["content"] + lesson["title"]) > 0.02:
         out.append("This lesson uses an alphabet the PDF fonts can’t print yet, so some letters will be missing.")
+    if (lesson.get("research") or {}).get("thin"):
+        out.append("Few reliable sources were found for this topic, so check the facts with extra care.")
     if not lesson.get("qc_facts"):
         out.append("The facts have not been checked yet.")
-    if o.student and re.search(r"^\s*(?:[-*]\s*)?\**(?:correct )?answer\b", lesson["content"], re.I | re.M):
+    if o.student and ANSWERS.search(re.sub(r"^#+ .*$", "", lesson["content"], flags=re.M)):
         out.append("Answers are left out of the handout. Read it through once in case one is written in an unusual way.")
     return out
 
 
 class Doc(BaseDocTemplate):
-    def __init__(self, out: BytesIO, o: Options, title: str, subject: str, edition: str, first: Any) -> None:
+    def __init__(self, out: BytesIO, o: Options, title: str, subject: str, edition: str, first: Any, language: str = "en") -> None:
         w, h = o.size
-        super().__init__(out, pagesize=o.size, title=title, author="Lectern", subject=subject, creator="Lectern", lang="en")
+        super().__init__(out, pagesize=o.size, title=title, author="Lectern", subject=subject, creator="Lectern", lang=language)
         self.o, self.name, self.label = o, title, edition
         self.addPageTemplates([
             PageTemplate("cover", [Frame(LEFT, FOOT, w - LEFT - RIGHT, h - FOOT - TOP, 0, 0, 0, 0)], onPage=first),
@@ -560,6 +644,7 @@ def _fit(text: str, width: float, height: float, colour: Color, sizes: tuple[int
 def _cover(lesson: dict[str, Any], parts: list[Part], o: Options, c: Any, _: Any) -> None:
     w, h = o.size
     full = o.ink == "full"
+    say = phrases(lesson.get("language"))
     timed = [p for p in parts if p.minutes]
     px = 150 / 72
     top = 0.60  # share of the page the bubbles may use
@@ -579,7 +664,7 @@ def _cover(lesson: dict[str, Any], parts: list[Part], o: Options, c: Any, _: Any
         named = cr > 30
         c.drawCentredString(cx, cy + (size * 0.02 if named else -size * 0.33), _minutes(p.minutes or 0))
         if named:
-            name = Paragraph(fonts(tidy(p.title), True), _style("b", min(10.5, cr * 0.16), min(12, cr * 0.185), BOLD, ink, alignment=1))
+            name = Paragraph(words(set_aside_math(p.title), True, 8), _style("b", min(10.5, cr * 0.16), min(12, cr * 0.185), BOLD, ink, alignment=1))
             _, nh = name.wrap(cr * 1.45, 400)
             if nh < cr * 0.74:
                 name.drawOn(c, cx - cr * 0.725, cy - size * 0.18 - nh)
@@ -591,14 +676,14 @@ def _cover(lesson: dict[str, Any], parts: list[Part], o: Options, c: Any, _: Any
     c.setFont(BOLD, 17)
     c.drawString(26 * mm, h - 21.4 * mm, "Lectern")
     c.setFont(SANS, 11)
-    c.drawRightString(w - 18 * mm, h - 21 * mm, "Student handout" if o.student else "Teacher edition")
+    c.drawRightString(w - 18 * mm, h - 21 * mm, say["student" if o.student else "teacher"])
 
     x, wide = 18 * mm, w - 36 * mm
     floor = 20 * mm
     line = Paragraph(fonts(tidy(lesson["objective"])), _style("o", 14.5, 19.5, colour=tone))
     _, lh = line.wrap(wide * 0.86, 400)
     total = sum(p.minutes or 0 for p in timed)
-    meta = ", ".join(t for t in (f"{_minutes(total)} minutes" if total else "", lesson.get("audience") or "") if t)
+    meta = ", ".join(t for t in (f"{_minutes(total)} min" if total else "", lesson.get("audience") or "") if t)
     base = floor + (22 if meta else 0)
     if meta:
         m = Paragraph(fonts(tidy(meta), True), _style("m", 11.5, 15, BOLD, tone))
@@ -618,7 +703,9 @@ def build(lesson: dict[str, Any], o: Options) -> bytes:
 
 
 def _build(lesson: dict[str, Any], o: Options, simple: bool) -> bytes:
-    intro, parts = parts_of(lesson["content"], o.student)
+    intro, parts = parts_of(lesson["content"], o.student, lesson.get("plan"))
+    lang = lesson.get("language") or "en"
+    say = phrases(lang)
     facts, intro = _facts(intro)
     width = o.size[0] - LEFT - RIGHT
     research = lesson.get("research") or {}
@@ -629,79 +716,80 @@ def _build(lesson: dict[str, Any], o: Options, simple: bool) -> bytes:
     setter = Setter(width, cites, o.student, simple)
 
     out = BytesIO()
-    doc = Doc(out, o, lesson["title"], lesson["objective"], "Student handout" if o.student else "Teacher edition", partial(_cover, lesson, parts, o))
+    doc = Doc(out, o, lesson["title"], lesson["objective"], say["student" if o.student else "teacher"], partial(_cover, lesson, parts, o), lang)
     story: list[Flowable] = [NextPageTemplate("page"), PageBreak()]
 
     timed = [p for p in parts if p.minutes]
-    story += [Paragraph("By the end, you can" if o.student else "By the end, students can", H4), Paragraph(fonts(tidy(_can(facts.get("learning objective") or lesson["objective"]))), LEAD)]
+    story += [Paragraph(fonts(say["you_can" if o.student else "students_can"], True), H4), Paragraph(words(set_aside_math(_can(facts.get("learning objective") or lesson["objective"])), size=LEAD.fontSize), LEAD)]
     if timed:
         total = sum(p.minutes or 0 for p in timed)
-        story += [Spacer(1, 12), Paragraph(f"{_minutes(total)} minutes, section by section", H3)]
+        story += [Spacer(1, 12), Paragraph(fonts(say["plan"].format(n=_minutes(total)), True), H3)]
         story += [Bar(p.title, p.minutes or 0, max(q.minutes or 0 for q in timed), p.active) for p in timed]
         if any(p.active for p in timed) and not all(p.active for p in timed):
-            story.append(Paragraph("Dark bars are for doing. Light bars are for reading and explaining.", SMALL))
+            story.append(Paragraph(fonts(say["bars"]), SMALL))
     before = facts.get("before you start") or facts.get("prerequisites")
     if before:
-        story += [Spacer(1, 8), Paragraph("Before you start", H3), Paragraph(inline(parse(before).blocks()[0], cites), BODY)]
+        story += [Spacer(1, 8), Paragraph(fonts(say["before"], True), H3), Paragraph(inline(parse(before).blocks()[0], cites), BODY)]
     if not o.student:
-        rows: list[Flowable] = [Paragraph("What has been checked", H4)] + [Paragraph(fonts(tidy(t)), NOTE) for t in checked_lines(lesson)]
+        rows: list[Flowable] = [Paragraph(fonts(say["checked"], True), H4)] + [Paragraph(fonts(tidy(t)), NOTE) for t in checked_lines(lesson)]
         story += [Spacer(1, 6), panel(rows, width)]
     if intro:
         story += setter.blocks([n for n in parse(intro).blocks() if n.tag != "h1"])
 
     for i, p in enumerate(parts):
         nodes = parse(p.body).blocks()
-        quiz = bool(re.search(r"knowledge check|quiz|check your|questions", p.title, re.I))
         story += [CondPageBreak(62 * mm), SectionHead(p.title, p.minutes, f"s{i}")]
         if o.student:
-            nodes = _drop_answers(nodes)
-        body = setter.blocks(nodes, quiz)
+            nodes = _drop_answers(nodes, p.kind)
+        body = setter.blocks(nodes, p.quiz)
         if not o.student and not simple:
-            body = _key_panel(body, width)
+            body = _key_panel(body, width, p.kind)
         story += body
-        if o.student and p.active and not quiz:
-            story += [KeepTogether([Paragraph("Work here", H4), Rules(9)])]
+        if o.student and p.active and not p.quiz:
+            story += [KeepTogether([Paragraph(fonts(say["work"], True), H4), Rules(9)])]
 
     if known:
-        story += [CondPageBreak(60 * mm), SectionHead("Sources", None, "sources")]
+        story += [CondPageBreak(60 * mm), SectionHead(say["sources"], None, "sources")]
         if research.get("collected_at"):
-            story.append(Paragraph(f"Read on {_date(research['collected_at'])}. The small codes in the text point here.", SMALL))
+            story.append(Paragraph(fonts(say["read_on"].format(date=_day(research["collected_at"], lang))), SMALL))
             story.append(Spacer(1, 6))
-        story += [_source(s, width) for s in known]
+        story += [_source(s, width, say) for s in known]
     if further:
-        story += [Paragraph("Further reading", H3)] + [_source(s, width) for s in further]
+        story += [Paragraph(fonts(say["further"], True), H3)] + [_source(s, width, say) for s in further]
     doc.build(story)
     return out.getvalue()
 
 
 def _can(objective: str) -> str:
     text = re.sub(r"^(?:by the end[^,]*,\s*)?(?:you|students|learners)\s+(?:will be able to|can|should be able to)\s+", "", objective.strip(), flags=re.I)
-    return text[:1].lower() + text[1:] if not text[:2].isupper() else text
+    return text[:1].lower() + text[1:] if not text[:2].isupper() and len(text) > 1 else text
 
 
-def _key_panel(body: list[Flowable], width: float) -> list[Flowable]:
-    """Set everything after an 'Answer key' heading in a tinted box."""
-    for i, f in enumerate(body):
-        if isinstance(f, Paragraph) and (
-            (f.style.name == "h3" and re.search(r"\banswers?\b", f.getPlainText(), re.I)) or re.fullmatch(r"\s*answers?( key)?\s*:?\s*", f.getPlainText(), re.I)
-        ):
-            rest = [x for x in body[i:] if not isinstance(x, Spacer)]
-            for x in rest:
-                if isinstance(x, Table) and len(x._argW) == 2:
-                    x._argW[1] = width - 32 - x._argW[0]
-            return body[:i] + [CondPageBreak(45 * mm), Spacer(1, 6), panel(rest, width, gap=2)]
-    return body
+def _key_panel(body: list[Flowable], width: float, kind: str) -> list[Flowable]:
+    """Set everything from the answers heading on in a tinted box."""
+    tags = [
+        (3 if isinstance(f, Paragraph) and f.style.name == "h3" else 0, f.getPlainText() if isinstance(f, Paragraph) else "") for f in body
+    ]
+    at = _answers_at(tags, kind)
+    if at is None:
+        return body
+    rest = [x for x in body[at:] if not isinstance(x, Spacer)]
+    for x in rest:
+        if isinstance(x, Table) and len(x._argW) == 2:
+            x._argW[1] = width - 32 - x._argW[0]
+    return body[:at] + [CondPageBreak(45 * mm), Spacer(1, 6), panel(rest, width, gap=2)]
 
 
-def _source(s: dict[str, Any], width: float) -> Table:
+def _source(s: dict[str, Any], width: float, say: dict[str, str]) -> Table:
     who = ", ".join(s.get("authors") or []) or s.get("domain") or s.get("channel") or ""
     if s.get("year"):
         who += f", {s['year']}"
-    kind = {"B": "Book", "V": "Video"}.get(s["id"][0], s.get("tier_label") or "Web page")
+    own = s.get("kind") == "upload"
+    kind = {"B": say["book"], "V": say["video"]}.get(s["id"][0], say["yours"] if own else s.get("tier_label") or "")
     url = s.get("url") or ""
     shown = re.sub(r"^https?://(www\.)?", "", url)
     shown = shown if len(shown) < 78 else shown[:75] + "…"
-    link = f'<a href="{fonts(url)}" color="#8a0b1f"><u>{fonts(shown)}</u></a>' if re.match(r"https?://", url) else ""
+    link = f'<a href="{fonts(url)}" color="#8a0b1f"><u>{fonts(shown)}</u></a>' if re.match(r"https?://", url) and not own else ""
     rows = [Paragraph(f'<a name="ref-{s["id"]}"/>{fonts(tidy(s["title"]), True)}', _style("st", 11, 15, BOLD)), Paragraph(fonts(tidy(". ".join(t for t in (who, kind) if t))), SMALL)]
     if link:
         rows.append(Paragraph(link, SMALL))

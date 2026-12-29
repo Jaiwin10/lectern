@@ -181,3 +181,126 @@ def test_class_report(client, lid):
     client.put(f"/api/quizzes/{qid}/totals", json={"totals": {"Q1": {"A": 8, "B": 12}, "Q2": {"A": 10, "B": 10}}})
     out = flat(client.get(f"/api/quizzes/{qid}/report.pdf").content)
     assert "One idea didn’t land" in out and "“POST is encrypted”" in out and "22 of 40 answers" in out
+
+
+# ---------------------------------------------------------------- any topic, any language
+
+SPANISH = """# La fotosíntesis
+**Objetivo de aprendizaje:** Explicar cómo las plantas fabrican glucosa.
+**Duración:** 20 min
+**Antes de empezar:** Saber qué es una célula.
+
+## La idea (10 min)
+La masa crece según $m = m_0 e^{kt}$ [S1].
+
+> **Nota para el docente:** Escucha si dicen que la planta come tierra.
+
+## Comprueba (10 min)
+1. ¿Qué gas entra?
+   a) Oxígeno
+   b) Dióxido de carbono
+
+### Clave de respuestas
+1. b SECRETO
+"""
+PLAN = {"sections": [{"title": "La idea", "kind": "explain", "minutes": 10}, {"title": "Comprueba", "kind": "check", "minutes": 10}]}
+
+
+def test_a_lesson_in_another_language_is_all_in_that_language():
+    lesson = lessons.lesson(SPANISH, "La fotosíntesis", "Explicar cómo las plantas fabrican glucosa.", language="es", plan=PLAN, minutes=20)
+    out = flat(pdf.build(lesson, pdf.Options()))
+    for words in ("Edición del docente", "Al terminar, los alumnos podrán", "Saber qué es una célula", "Fuentes", "Nota para el docente", "SECRETO"):
+        assert words in out, words
+    for english in ("Teacher edition", "Before you start", "Sources", "claims checked"):
+        assert english not in out, english
+    given = flat(pdf.build(lesson, pdf.Options("student")))
+    assert "SECRETO" not in given and "Nota para el docente" not in given and "Dióxido de carbono" in given
+
+
+@pytest.mark.parametrize("heading", ["Respuestas", "Réponses", "Lösungen", "Risposte", "Gabarito", "Kunci jawaban", "Cevap anahtarı", "Đáp án", "Majibu", "Ответы", "Відповіді", "Unheard-of word"])
+@pytest.mark.parametrize("kind", ["check", "practice"])
+def test_answers_are_found_in_every_language(heading, kind):
+    plan = {"sections": [{"title": "Part", "kind": kind, "minutes": 5}]}
+    content = f"## Part (5 min)\n1. A question?\n\n### {heading}\n1. SECRET"
+    assert "SECRET" not in flat(pdf.build(lessons.lesson(content, plan=plan), pdf.Options("student")))
+    assert "SECRET" in flat(pdf.build(lessons.lesson(content, plan=plan), pdf.Options("teacher")))
+
+
+def test_every_language_has_every_phrase():
+    from app.locale_data import LANGUAGES
+    from app.pdf_words import WORDS
+
+    assert set(WORDS) == set(LANGUAGES)
+    for code, row in WORDS.items():
+        out = flat(pdf.build(lessons.lesson(language=code), pdf.Options(ink="light")))
+        assert row["checked"] in out and pdf.unreadable(" ".join(row.values())) == 0, code
+
+
+@pytest.mark.parametrize("latex", [r"\frac{a}{b}", r"x^2 + y^2 = r^2", r"\sqrt{2} \leq \pi", r"\text{speed} = \frac{d}{t}", r"\begin{aligned} a &= b \\ c &= d \end{aligned}", r"\ce{6CO2 + 6H2O -> C6H12O6}", r"\sum_{i=1}^{n} i"])
+def test_equations_are_set(latex):
+    from app.pdf_media import Equation, inline_equation
+
+    assert all(Equation(latex).made), latex
+    if "aligned" not in latex:
+        assert inline_equation(latex, 11).startswith("<img")
+
+
+def test_unknown_equations_and_prices_are_shown_as_typed():
+    out = flat(pdf.build(lessons.lesson("## Costs (5 min)\nIt costs $5 and then $10. Odd: $\\nosuch{x}$. Code: `$a$`."), pdf.Options()))
+    assert "$5 and then $10" in out and "nosuch" in out and "$a$" in out
+
+
+FLOW = 'flowchart LR\n  A["Light hits the leaf"] --> B{Is there water?}\n  B -->|yes| C("Water splits")\n  B -- no --> D[Stomata close]\n  C --> E & F\n  E["Oxygen --> air"]\n  F[Glucose]\n  D -.-> A\n  style A fill:#fff'
+
+
+def test_flowcharts_are_read_and_drawn():
+    from app.pdf_media import diagram, read_flow
+
+    g = read_flow(FLOW)
+    assert g.names["B"] == "Is there water?" and g.names["E"] == "Oxygen --> air" and len(g.edges) == 6
+    assert ("B", "C", "yes") in g.edges and ("B", "D", "no") in g.edges
+    out = flat(pdf.build(lessons.lesson(f"## D (5 min)\n```mermaid\n{FLOW}\n```"), pdf.Options()))
+    assert "Water splits" in out and "flowchart" not in out and "-->" in out
+    assert diagram("sequenceDiagram\n  participant A as Browser\n  A->>B: GET /page\n  B-->>A: 200 OK") is not None
+    assert diagram("stateDiagram-v2\n  [*] --> Solid\n  Solid --> Liquid: melts\n  Liquid --> Solid: freezes") is not None
+
+
+@pytest.mark.parametrize("source", ["pie title Pets\n \"Dogs\" : 38", "flowchart TD\n A[[[", "", "mindmap\n root((Trees))\n  Roots", "flowchart TD\n" + "\n".join(f"A{i} --> A{i+1}" for i in range(60))])
+def test_diagrams_lectern_cannot_draw_keep_their_words(source):
+    out = flat(pdf.build(lessons.lesson(f"## D (5 min)\nBefore.\n\n```mermaid\n{source}\n```\n\nAfter."), pdf.Options()))
+    assert "Before." in out and "After." in out and ("Dogs" in out or "Dogs" not in source)
+
+
+def test_pictures_come_only_from_wikimedia(monkeypatch):
+    from PIL import Image
+
+    from app import pdf_media
+
+    asked = []
+
+    class Reply:
+        status_code = 200
+        content = (lambda b: (Image.new("RGB", (90, 60), "red").save(b, "PNG"), b.getvalue())[1])(BytesIO())
+
+    monkeypatch.setattr(pdf_media.httpx, "get", lambda url, **_: asked.append(url) or Reply)
+    content = "## P (5 min)\n![A leaf](https://upload.wikimedia.org/a.png)\n\n*A leaf. Picture: X, CC BY.*\n\n![Trap](http://169.254.169.254/x.png)\n\n![Trap2](https://upload.wikimedia.org.evil.com/x.png)"
+    out = flat(pdf.build(lessons.lesson(content), pdf.Options()))
+    assert asked == ["https://upload.wikimedia.org/a.png"] and "CC BY" in out and "Trap" in out
+
+
+def test_own_material_and_thin_evidence_are_named():
+    lesson = lessons.lesson("## A (5 min)\nFrom the book [S9].")
+    lesson["research"]["web"].append({"id": "S9", "kind": "upload", "title": "Our textbook, page 12", "url": "/api/documents/x/pages/12", "domain": "", "tier_label": "Teacher's own"})
+    lesson["research"]["thin"] = True
+    out = flat(pdf.build(lesson, pdf.Options()))
+    assert "Our textbook, page 12" in out and "Your material" in out and "/api/documents" not in out and "Few reliable sources" in out
+
+
+def test_bullets_inside_numbered_steps_stay_a_list():
+    out = text_of(pdf.build(lessons.lesson("## Do (5 min)\n1. Sort these:\n- Alliances\n- The assassination\n2. Compare."), pdf.Options()))
+    assert "- Alliances" not in out and "Alliances" in out
+
+
+def test_table_words_are_not_broken():
+    rows = "| Factor | What it means for everyone involved | Effect |\n|---|---|---|\n| Militarism | " + "a long description " * 12 + "| " + "another long one " * 12 + "|"
+    assert "Militarism" in flat(pdf.build(lessons.lesson("## T (5 min)\n" + rows), pdf.Options()))
