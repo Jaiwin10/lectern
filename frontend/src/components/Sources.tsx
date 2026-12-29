@@ -61,7 +61,7 @@ export function Sources({ lesson, onRerun, busy }: { lesson: Lesson; onRerun: ()
             </div>
             <div className="meta">
               <span>{s.domain}</span>
-              {s.kind === 'upload' ? <span className="tag good">Your own material</span> : <span className={`tag ${TIER[s.tier]?.tone ?? ''}`}>{TIER[s.tier]?.label ?? s.tier}</span>}
+              {s.kind === 'upload' ? <span className="tag good">Your own material</span> : s.kind === 'study' ? <span className="tag good">Study of student misunderstandings</span> : <span className={`tag ${TIER[s.tier]?.tone ?? ''}`}>{TIER[s.tier]?.label ?? s.tier}</span>}
               <span>via {s.provider}</span>
               {cited.has(s.id) ? <span className="tag accent">Cited in lesson</span> : <span>Not cited</span>}
             </div>

@@ -130,16 +130,17 @@ export function Review({ lesson, layer, dirty, busy, onRerun }: Props) {
 // ---------------------------------------------------------------- scores
 
 function FactsScore({ r }: { r: FactsReport }) {
-  const counts = r.claims.reduce<Record<string, number>>((acc, c) => ({ ...acc, [c.verdict]: (acc[c.verdict] ?? 0) + 1 }), {})
+  const counts: Record<string, number> = r.counts ?? r.claims.reduce<Record<string, number>>((acc, c) => ({ ...acc, [c.verdict]: (acc[c.verdict] ?? 0) + 1 }), {})
+  const all = Object.values(counts).reduce((x, y) => x + y, 0)
   return (
     <div className="score">
       <div className="big">
-        {r.score ?? '–'}
-        <small>%</small>
+        {(counts.supported ?? 0) + (counts.well_established ?? 0)}
+        <small> of {all}</small>
       </div>
-      <div className="cap">of {r.claims.length} key claims are supported by a source or well established</div>
+      <div className="cap">claims are supported by a source or well established</div>
       <div className="verdicts">
-        {Object.entries(counts).map(([v, n]) => (
+        {Object.entries(counts).filter(([, n]) => n > 0).map(([v, n]) => (
           <span key={v} className={`tag ${VERDICT[v]?.tone ?? ''}`}>
             {n} {VERDICT[v]?.label.toLowerCase() ?? v}
           </span>
