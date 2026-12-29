@@ -20,11 +20,11 @@ from latex2mathml.converter import convert as to_mathml
 from mathml2omml import convert as to_omml
 from pptx import Presentation
 from pptx.dml.color import RGBColor as SlideColour
-from PIL import Image as Pil
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Emu, Inches
 from pptx.util import Pt as SlidePt
+from PIL import Image
 from reportlab.pdfgen.canvas import Canvas
 
 from .db import clean
@@ -107,7 +107,8 @@ def word_equation(latex: str) -> Any | None:
 
 
 class _Word:
-    def __init__(self, title: str, lang: str, student: bool) -> None:
+    def __init__(self, title: str, lang: str, student: bool, space: dict[int, int] | None = None) -> None:
+        self.space = space or {}  # lines to write on, by task number
         self.doc = Document()
         self.student, self.lang = student, lang
         font = SCRIPT_FONTS.get(lang, FONT)
@@ -239,6 +240,7 @@ class _Word:
         ordered = node.tag == "ol"
         number = self._numbering() if ordered else None
         start = node.attrs.get("start", "1")
+        task = int(start) if start.isdigit() else 1
         for item in (k for k in node.blocks() if k.tag == "li"):
             style = "List Number" if ordered else "List Bullet"
             p = self.doc.add_paragraph(style=style)
@@ -258,6 +260,27 @@ class _Word:
                     self.items(k, depth + 1)
                 elif k.tag in ("pre", "table", "blockquote") or (k.tag == "p" and k is not (paragraphs or [None])[0]):
                     self.block(k)
+            if ordered and depth == 0:
+                p.paragraph_format.keep_with_next = bool(self.space.get(task))
+                self.writing_lines(self.space.get(task, 0))
+                task += 1
+
+    def writing_lines(self, count: int) -> None:
+        """Ruled lines for handwriting, kept on one page with their task."""
+        for i in range(count):
+            p = self.doc.add_paragraph()
+            p.paragraph_format.left_indent = Cm(1.27)
+            p.paragraph_format.space_after = Pt(14 if i == count - 1 else 0)
+            p.paragraph_format.line_spacing = Pt(25)
+            p.paragraph_format.keep_with_next = i < count - 1
+            border = OxmlElement("w:pBdr")
+            # "between" as well as "bottom", or Word merges lines that look alike into one box.
+            for side in ("bottom", "between"):
+                rule = OxmlElement(f"w:{side}")
+                for key, value in (("w:val", "single"), ("w:sz", "4"), ("w:space", "1"), ("w:color", "B9A6A8")):
+                    rule.set(qn(key), value)
+                border.append(rule)
+            p._p.get_or_add_pPr().append(border)
 
     def table(self, node: Node) -> None:
         rows = [[c for c in r.blocks() if c.tag in ("th", "td")] for part in node.blocks() for r in part.blocks() if r.tag == "tr"]
@@ -364,12 +387,15 @@ class _Word:
         return out.getvalue()
 
 
-def docx(lesson: dict[str, Any], text: str | None = None, *, student: bool = False, sources: bool = True) -> bytes:
-    """A Word file of the lesson, or of `text` made from it. `student` leaves out notes meant for the teacher."""
+def docx(lesson: dict[str, Any], text: str | None = None, *, student: bool = False, sources: bool = True, space: dict[int, int] | None = None) -> bytes:
+    """A Word file of the lesson, or of `text` made from it. `student` leaves out notes meant for the teacher.
+
+    `space` gives the number of ruled lines to print under each numbered task.
+    """
     text = clean(text if text is not None else lesson["content"])
     if sources and CITE.search(text):
         text = text.rstrip() + "\n\n" + references_md({**lesson, "content": text})
-    word = _Word(lesson["title"], lesson.get("language") or "en", student)
+    word = _Word(lesson["title"], lesson.get("language") or "en", student, space)
     for node in parse(text).kids:
         if isinstance(node, Node):
             word.block(node)
@@ -378,227 +404,291 @@ def docx(lesson: dict[str, Any], text: str | None = None, *, student: bool = Fal
 
 # ---------------------------------------------------------------- PowerPoint
 
-WIDE, TALL = Inches(13.333), Inches(7.5)
-EDGE = Inches(0.8)
+DRAWING = "http://schemas.openxmlformats.org/drawingml/2006/main"
+WIDE, TALL = int(Inches(13.333)), int(Inches(7.5))
+EDGE = int(Inches(0.8))
+INNER = WIDE - 2 * EDGE
+STRIP = int(Inches(0.3))
+BUBBLE = int(Inches(0.72))
 
 
 def _place(shape: Any, left: int, top: int, width: int, height: int) -> None:
     shape.left, shape.top, shape.width, shape.height = Emu(left), Emu(top), Emu(width), Emu(height)
 
 
-def _fit(slide: Any, png: bytes, w: float, h: float, left: int, top: int, width: int, height: int, alt: str, grow: float = 3.0) -> None:
-    """Put a picture in the middle of an area, as large as fits."""
-    scale = min(width / SlidePt(w), height / SlidePt(h), grow)
-    pw, ph = int(SlidePt(w) * scale), int(SlidePt(h) * scale)
-    pic = slide.shapes.add_picture(BytesIO(png), Emu(left + (width - pw) // 2), Emu(top + (height - ph) // 2), Emu(pw), Emu(ph))
-    pic._element.nvPicPr.cNvPr.set("descr", alt)
-
-
-def _write(paragraph: Any, text: str, size: float, colour: str, lang: str, bold: bool = False) -> None:
-    """Text in a face that has its letters, from the side where the language starts."""
-    run = paragraph.add_run()
-    run.text = tidy(text)
-    font = run.font
-    font.size, font.bold, font.name, font.color.rgb = SlidePt(size), bold, SCRIPT_FONTS.get(lang, FONT), SlideColour.from_string(colour)
-    r_pr = run._r.get_or_add_rPr()
-    for tag in ("a:ea", "a:cs"):
-        face = OxmlElement(tag)
-        face.set("typeface", SCRIPT_FONTS.get(lang, FONT))
-        r_pr.append(face)
-    rtl = lang in RIGHT_TO_LEFT
-    paragraph.alignment = PP_ALIGN.RIGHT if rtl else PP_ALIGN.LEFT
-    if rtl:
-        paragraph._p.get_or_add_pPr().set("rtl", "1")
-
-
-def _title(shape: Any, text: str, size: int, colour: str, lang: str, bold: bool = True, anchor: Any = MSO_ANCHOR.MIDDLE) -> None:
-    frame = shape.text_frame
-    frame.clear()
-    frame.word_wrap, frame.vertical_anchor = True, anchor
-    frame.margin_left = frame.margin_right = 0
-    _write(frame.paragraphs[0], text, size, colour, lang, bold)
-
-
 def _glass(where: list, key: str, rtl: bool) -> bytes:
     """The site's fluted red glass, darker on the side where the words go so white text always reads."""
-    image = Pil.open(BytesIO(art.glass(1280, 720, key, where, rib=26))).convert("RGB")
+    image = Image.open(BytesIO(art.glass(1280, 720, key, where, rib=26))).convert("RGB")
     shade = np.clip(np.linspace(0.52, 1.35, 1280), 0, 1)
     dark = np.asarray(image, dtype=np.float32) * (shade[::-1] if rtl else shade)[None, :, None]
-    image = Pil.fromarray(dark.astype(np.uint8))
     out = BytesIO()
-    image.save(out, "JPEG", quality=88)
+    Image.fromarray(dark.astype(np.uint8)).save(out, "JPEG", quality=88)
     return out.getvalue()
 
 
-def _behind(slide: Any, picture: bytes, left: int, top: int, width: int, height: int) -> None:
-    """A decorative picture under everything else, hidden from screen readers."""
-    pic = slide.shapes.add_picture(BytesIO(picture), Emu(left), Emu(top), Emu(width), Emu(height))
-    pic._element.nvPicPr.cNvPr.set("descr", "")
-    pic.name = "Background"
-    tree = slide.shapes._spTree
-    tree.remove(pic._element)
-    tree.insert(2, pic._element)
+def _ends_with_question(text: str) -> bool:
+    return text.rstrip().endswith(("?", "？", "؟"))
 
 
-def _bubble(slide: Any, number: int, left: int, top: int, size: int) -> None:
-    """The slide's number in a glass bubble."""
-    ball = BytesIO()
-    art.ball(220, True).save(ball, "PNG")
-    ball.seek(0)
-    slide.shapes.add_picture(ball, Emu(left), Emu(top), Emu(size), Emu(size))._element.nvPicPr.cNvPr.set("descr", "")
-    box = slide.shapes.add_textbox(Emu(left), Emu(top), Emu(size), Emu(size))
-    frame = box.text_frame
-    frame.margin_left = frame.margin_right = frame.margin_top = frame.margin_bottom = 0
-    frame.vertical_anchor = MSO_ANCHOR.MIDDLE
-    _write(frame.paragraphs[0], str(number), 17, "FFFFFF", "en", True)
-    frame.paragraphs[0].alignment = PP_ALIGN.CENTER
+class _Deck:
+    """Slides in Lectern's look that teachers can edit: every word is real text, not a picture."""
 
+    def __init__(self, lesson: dict[str, Any]) -> None:
+        self.lesson, self.lang = lesson, lesson.get("language") or "en"
+        self.rtl, self.face = self.lang in RIGHT_TO_LEFT, SCRIPT_FONTS.get(self.lang, FONT)
+        self.deck = Presentation()
+        self.deck.slide_width, self.deck.slide_height = Emu(WIDE), Emu(TALL)
+        self.deck.core_properties.title, self.deck.core_properties.author = lesson["title"], "Lectern"
+        self.wall = _glass([], lesson["title"] + "q", self.rtl)
+        self.number = 0
 
-def _marker(paragraph: Any, rtl: bool) -> None:
-    """A red dot before the line, with the text hanging beside it."""
-    p_pr = paragraph._p.get_or_add_pPr()
-    indent = int(Inches(0.42))
-    p_pr.set("marR" if rtl else "marL", str(indent))
-    p_pr.set("indent", str(-indent))
-    for old in p_pr.findall(qn_a("buNone")) + p_pr.findall(qn_a("buChar")):
-        p_pr.remove(old)
-    colour = parse_xml(f'<a:buClr xmlns:a="{DRAWING}"><a:srgbClr val="{RED}"/></a:buClr>')
-    dot = parse_xml(f'<a:buChar xmlns:a="{DRAWING}" char="●"/>')
-    size = parse_xml(f'<a:buSzPct xmlns:a="{DRAWING}" val="70000"/>')
-    p_pr.extend([colour, size, dot])
+    # ---- pieces
 
+    def x(self, left: int, width: int) -> int:
+        """Where something `left` from the reading edge goes. Arabic slides are mirrored."""
+        return WIDE - left - width if self.rtl else left
 
-DRAWING = "http://schemas.openxmlformats.org/drawingml/2006/main"
+    def run(self, p: Any, text: str, size: float, colour: str = INK, bold: bool = False, align: Any = None) -> None:
+        run = p.add_run()
+        run.text = tidy(text)
+        font = run.font
+        font.size, font.bold, font.name, font.color.rgb = SlidePt(size), bold, self.face, SlideColour.from_string(colour)
+        r_pr = run._r.get_or_add_rPr()
+        for tag in ("ea", "cs"):
+            r_pr.append(parse_xml(f'<a:{tag} xmlns:a="{DRAWING}" typeface="{self.face}"/>'))
+        p.alignment = align or (PP_ALIGN.RIGHT if self.rtl else PP_ALIGN.LEFT)
+        if self.rtl:
+            p._p.get_or_add_pPr().set("rtl", "1")
 
-
-def qn_a(tag: str) -> str:
-    return f"{{{DRAWING}}}{tag}"
-
-
-def pptx(lesson: dict[str, Any], slides: list[dict[str, Any]]) -> bytes:
-    """Slides with real title and text boxes, so they can be edited, and the teacher's words in the notes."""
-    slides = clean(slides)
-    lang = lesson.get("language") or "en"
-    rtl = lang in RIGHT_TO_LEFT
-    deck = Presentation()
-    deck.slide_width, deck.slide_height = WIDE, TALL
-    deck.core_properties.title, deck.core_properties.author = lesson["title"], "Lectern"
-    inner = int(WIDE - 2 * EDGE)
-
-    # The cover: the lesson's sections as bubbles, sized by their minutes, as on the PDF.
-    timed = [s["planned"] for s in estimate(lesson["content"], lesson.get("minutes") or 45, lesson.get("plan"))["sections"] if s["planned"]]
-    side = (40, 40, 620, 680) if rtl else (660, 40, 1240, 680)
-    where = art.pack(timed or [1], *side, lesson["title"])
-    cover = deck.slides.add_slide(deck.slide_layouts[0])
-    _behind(cover, _glass(where, lesson["title"], rtl), 0, 0, int(WIDE), int(TALL))
-    half, left = int(Inches(5.6)), int(WIDE - EDGE - Inches(5.6)) if rtl else int(EDGE)
-    _place(cover.shapes.title, left, int(Inches(1.5)), half, int(Inches(3.0)))
-    _title(cover.shapes.title, lesson["title"], 54 if len(lesson["title"]) < 26 else 44 if len(lesson["title"]) < 46 else 34, "FFFFFF", lang, anchor=MSO_ANCHOR.BOTTOM)
-    _place(cover.placeholders[1], left, int(Inches(4.75)), half, int(Inches(1.9)))
-    _title(cover.placeholders[1], lesson["objective"], 20, "FBE7E4", lang, False, MSO_ANCHOR.TOP)
-
-    calm = _glass([], lesson["title"] + "q", rtl)
-    strip = int(Inches(0.3))
-    for number, s in enumerate(slides, 1):
-        slide = deck.slides.add_slide(deck.slide_layouts[1])
-        bullets, body = s["bullets"], slide.placeholders[1]
-        visual = None
-        if s.get("diagram"):
-            drawn = diagram_png(s["diagram"])
-            visual = drawn and (*drawn, "; ".join(diagram_lines(s["diagram"])))
-        elif s.get("equation"):
-            made = equation(s["equation"], 30)
-            visual = made and (made[0], made[1], made[2], s["equation"])
-        question = s["title"].rstrip().endswith(("?", "？", "؟"))
-        bubble = int(Inches(0.72))
-        if question and not visual and len(bullets) < 2:
-            # A question gets the whole wall, so the class looks at it and not at a list.
-            _behind(slide, calm, 0, 0, int(WIDE), int(TALL))
-            _bubble(slide, number, int(EDGE) if rtl else int(WIDE - EDGE - bubble), int(Inches(0.5)), bubble)
-            across = int(inner * 0.86)
-            _place(slide.shapes.title, int(WIDE - EDGE) - across if rtl else int(EDGE), int(Inches(1.7)), across, int(Inches(3.3)))
-            _title(slide.shapes.title, s["title"], 60 if len(s["title"]) < 48 else 48, "FFFFFF", lang, anchor=MSO_ANCHOR.BOTTOM)
-            if bullets:
-                _place(body, int(WIDE - EDGE) - across if rtl else int(EDGE), int(Inches(5.25)), across, int(Inches(1.3)))
-                _title(body, bullets[0], 28, "FBE7E4", lang, False, MSO_ANCHOR.TOP)
-                p_pr = body.text_frame.paragraphs[0]._p.get_or_add_pPr()
-                p_pr.set("marL", "0")
-                p_pr.set("indent", "0")
-                p_pr.append(parse_xml(f'<a:buNone xmlns:a="{DRAWING}"/>'))
-            else:
-                body._element.getparent().remove(body._element)
-        else:
-            _behind(slide, calm, int(WIDE) - strip if rtl else 0, 0, strip, int(TALL))
-            slide.shapes._spTree[2].blipFill.insert(1, parse_xml(f'<a:srcRect xmlns:a="{DRAWING}" l="30000" r="66000"/>'))
-            _bubble(slide, number, int(EDGE) if rtl else int(WIDE - EDGE - bubble), int(Inches(0.62)), bubble)
-            room_for_title = inner - bubble - int(Inches(0.4))
-            _place(slide.shapes.title, int(WIDE) - int(EDGE) - room_for_title if rtl else int(EDGE), int(Inches(0.5)), room_for_title, int(Inches(1.35)))
-            _title(slide.shapes.title, s["title"], 46 if len(s["title"]) < 40 else 38 if len(s["title"]) < 66 else 32, RED, lang)
-            _content(slide, body, bullets, visual, inner, lang, not s.get("diagram"))
-        if s.get("notes"):
-            slide.notes_slide.notes_text_frame.text = s["notes"]
-    _sources(deck, lesson, inner)
-    out = BytesIO()
-    deck.save(out)
-    return out.getvalue()
-
-
-def _content(slide: Any, body: Any, bullets: list[str], visual: Any, inner: int, lang: str, on_tint: bool) -> None:
-    rtl = lang in RIGHT_TO_LEFT
-    top, room = int(Inches(2.2)), int(Inches(4.6))
-    # A wide picture goes under the text; a tall or square one goes beside it.
-    wide = bool(visual) and visual[1] > 2.2 * visual[2]
-    beside = bool(visual) and bool(bullets) and not wide
-    text_width = int(inner * 0.47) if beside else inner
-    text_height = int(Inches(0.7) * len(bullets) + Inches(0.2)) if wide else room
-    if bullets:
-        _place(body, int(EDGE) + (inner - text_width if rtl else 0), top, text_width, text_height)
-        frame = body.text_frame
+    def write(self, frame: Any, lines: list[str], size: float, colour: str = INK, bold: bool = False, gap: float = 0, anchor: Any = None, dots: bool = False) -> None:
         frame.clear()
         frame.word_wrap = True
         frame.margin_left = frame.margin_right = 0
-        # Few short lines are set large, so they can be read from the back row.
-        size = 38 if not beside and not wide and max(map(len, bullets)) < 52 and len(bullets) < 5 else 30 if not beside else 28
-        for i, bullet in enumerate(bullets):
+        if anchor is not None:
+            frame.vertical_anchor = anchor
+        for i, line in enumerate(lines):
             p = frame.paragraphs[0] if i == 0 else frame.add_paragraph()
-            _write(p, bullet, size, INK, lang)
-            _marker(p, rtl)
-            p.space_after = SlidePt(6 if wide else 22)
-    else:
+            self.run(p, line, size, colour, bold)
+            p.space_after = SlidePt(gap)
+            self._dot(p, dots)
+
+    def _dot(self, p: Any, shown: bool) -> None:
+        """A red dot with the text hanging beside it, or none, whatever the slide's layout says."""
+        p_pr, hang = p._p.get_or_add_pPr(), int(Inches(0.42)) if shown else 0
+        p_pr.set("marR" if self.rtl else "marL", str(hang))
+        p_pr.set("indent", str(-hang))
+        marks = [f'<a:buClr xmlns:a="{DRAWING}"><a:srgbClr val="{RED}"/></a:buClr>', f'<a:buSzPct xmlns:a="{DRAWING}" val="70000"/>', f'<a:buChar xmlns:a="{DRAWING}" char="●"/>']
+        for mark in marks if shown else [f'<a:buNone xmlns:a="{DRAWING}"/>']:
+            p_pr.append(parse_xml(mark))
+
+    def behind(self, slide: Any, picture: bytes, left: int, width: int) -> Any:
+        """A decorative picture under everything else, hidden from screen readers."""
+        pic = slide.shapes.add_picture(BytesIO(picture), Emu(left), Emu(0), Emu(width), Emu(TALL))
+        pic.name = "Background"
+        pic._element.nvPicPr.cNvPr.set("descr", "")
+        tree = slide.shapes._spTree
+        tree.remove(pic._element)
+        tree.insert(2, pic._element)
+        return pic
+
+    def bubble(self, slide: Any, text: str, left: int, top: int, size: int, letters: float, name: str = "Number") -> None:
+        ball = BytesIO()
+        art.ball(220, True).save(ball, "PNG")
+        ball.seek(0)
+        pic = slide.shapes.add_picture(ball, Emu(left), Emu(top), Emu(size), Emu(size))
+        pic.name = "Bubble"
+        pic._element.nvPicPr.cNvPr.set("descr", "")
+        box = slide.shapes.add_textbox(Emu(left), Emu(top), Emu(size), Emu(size))
+        box.name, frame = name, box.text_frame
+        self.write(frame, [text], letters, "FFFFFF", True, anchor=MSO_ANCHOR.MIDDLE)
+        frame.margin_top = frame.margin_bottom = 0
+        frame.paragraphs[0].alignment = PP_ALIGN.CENTER
+
+    def card(self, slide: Any, left: int, top: int, width: int, height: int, fill: str) -> Any:
+        shape = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Emu(left), Emu(top), Emu(width), Emu(height))
+        shape.adjustments[0] = min(0.5, int(Inches(0.26)) / min(width, height))
+        shape.shadow.inherit = False
+        shape.fill.solid()
+        shape.fill.fore_color.rgb = SlideColour.from_string(fill)
+        shape.line.fill.background()
+        return shape
+
+    def page(self, title: str, size: int, room: int = 0, height: float = 1.4, body: bool = False) -> Any:
+        """A white slide: a strip of glass on the reading edge, the title, and the slide's number in a bubble."""
+        self.number += 1
+        slide = self.deck.slides.add_slide(self.deck.slide_layouts[1])
+        strip = self.behind(slide, self.wall, self.x(0, STRIP), STRIP)
+        strip.crop_left, strip.crop_right = 0.62, 1 - 0.62 - 0.04
+        across = INNER - BUBBLE - int(Inches(0.4)) - room
+        _place(slide.shapes.title, self.x(EDGE, across), int(Inches(0.5)), across, int(Inches(height)))
+        self.write(slide.shapes.title.text_frame, [title], size, RED, True, anchor=MSO_ANCHOR.MIDDLE)
+        self.bubble(slide, str(self.number), self.x(WIDE - EDGE - BUBBLE, BUBBLE), int(Inches(0.62)), BUBBLE, 17)
+        if not body:
+            self.no_body(slide)
+        return slide
+
+    @staticmethod
+    def no_body(slide: Any) -> None:
+        body = slide.placeholders[1]
         body._element.getparent().remove(body._element)
-    if visual:
-        down = text_height + int(Inches(0.15)) if wide and bullets else 0
-        left = int(EDGE) + (int(inner * 0.53) if beside and not rtl else 0)
-        across = int(inner * 0.47) if beside else inner
-        if on_tint:
-            card = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Emu(left), Emu(top + down), Emu(across), Emu(room - down))
-            card.adjustments[0] = 0.07
-            card.fill.solid()
-            card.fill.fore_color.rgb = SlideColour.from_string("FDF3F1")
-            card.line.fill.background()
-            card.shadow.inherit = False
-            card._element.nvSpPr.cNvPr.set("descr", "")
-        pad = int(Inches(0.3)) if on_tint else 0
-        _fit(slide, visual[0], visual[1], visual[2], left + pad, top + down + pad, across - 2 * pad, room - down - 2 * pad, visual[3])
+
+    def fit(self, slide: Any, png: bytes, w: float, h: float, left: int, top: int, width: int, height: int, alt: str, grow: float = 3.0) -> None:
+        """Put a picture in the middle of an area, as large as fits."""
+        scale = min(width / SlidePt(w), height / SlidePt(h), grow)
+        pw, ph = int(SlidePt(w) * scale), int(SlidePt(h) * scale)
+        pic = slide.shapes.add_picture(BytesIO(png), Emu(left + (width - pw) // 2), Emu(top + (height - ph) // 2), Emu(pw), Emu(ph))
+        pic._element.nvPicPr.cNvPr.set("descr", alt)
+
+    # ---- the kinds of slide
+
+    def cover(self) -> None:
+        """The lesson's sections as bubbles sized by their minutes, as on the PDF."""
+        lesson = self.lesson
+        timed = [s["planned"] for s in estimate(lesson["content"], lesson.get("minutes") or 45, lesson.get("plan"))["sections"] if s["planned"]]
+        where = art.pack(timed or [1], *((40, 40, 620, 680) if self.rtl else (660, 40, 1240, 680)), lesson["title"])
+        slide = self.deck.slides.add_slide(self.deck.slide_layouts[0])
+        self.behind(slide, _glass(where, lesson["title"], self.rtl), 0, WIDE)
+        half, name = int(Inches(5.6)), lesson["title"]
+        _place(slide.shapes.title, self.x(EDGE, half), int(Inches(1.2)), half, int(Inches(3.3)))
+        self.write(slide.shapes.title.text_frame, [name], 54 if len(name) < 26 else 44 if len(name) < 46 else 34, "FFFFFF", True, anchor=MSO_ANCHOR.BOTTOM)
+        _place(slide.placeholders[1], self.x(EDGE, half), int(Inches(4.75)), half, int(Inches(2.0)))
+        self.write(slide.placeholders[1].text_frame, [lesson["objective"]], 20, TINT, anchor=MSO_ANCHOR.TOP)
+
+    def wall_question(self, s: dict[str, Any]) -> Any:
+        """An open question gets the whole wall, so the class looks at it and not at a list."""
+        self.number += 1
+        slide = self.deck.slides.add_slide(self.deck.slide_layouts[1])
+        self.behind(slide, self.wall, 0, WIDE)
+        self.bubble(slide, str(self.number), self.x(WIDE - EDGE - BUBBLE, BUBBLE), int(Inches(0.62)), BUBBLE, 17)
+        across = int(INNER * 0.86)
+        _place(slide.shapes.title, self.x(EDGE, across), int(Inches(1.7)), across, int(Inches(3.3)))
+        self.write(slide.shapes.title.text_frame, [s["title"]], 60 if len(s["title"]) < 48 else 46, "FFFFFF", True, anchor=MSO_ANCHOR.BOTTOM)
+        if s["bullets"]:
+            _place(slide.placeholders[1], self.x(EDGE, across), int(Inches(5.25)), across, int(Inches(1.4)))
+            self.write(slide.placeholders[1].text_frame, s["bullets"], 28, TINT, anchor=MSO_ANCHOR.TOP)
+        else:
+            self.no_body(slide)
+        return slide
+
+    def question(self, s: dict[str, Any], reveal: bool) -> Any:
+        """Options as cards with letter bubbles. The second copy marks the right one, so the teacher can pause between them."""
+        slide = self.page(s["title"], 36 if len(s["title"]) < 60 else 29, height=1.6)
+        options, gap = s["bullets"], int(Inches(0.2))
+        top, room, most = int(Inches(2.45)), int(Inches(4.4)), max(map(len, options))
+        across = 2 if len(options) == 4 and most < 60 else 1
+        down = -(-len(options) // across)
+        wide, tall = (INNER - gap * (across - 1)) // across, min((room - gap * (down - 1)) // down, int(Inches(1.35)) if across == 1 else room)
+        for i, option in enumerate(options):
+            right = reveal and i + 1 == s["answer"]
+            left, y = EDGE + (i % across) * (wide + gap), top + (i // across) * (tall + gap)
+            card = self.card(slide, self.x(left, wide), y, wide, tall, RED if right else TINT)
+            card.name = f"Option {'ABCD'[i]}"
+            ink = "FFFFFF" if right else SOFT if reveal else INK
+            size = 26 if most < 60 else 22 if most < 110 else 18
+            self.write(card.text_frame, [f"{'✓ ' if right else ''}{'ABCD'[i]}.  {option}"], size, ink, right, anchor=MSO_ANCHOR.MIDDLE)
+            card.text_frame.margin_left = card.text_frame.margin_right = Inches(0.4)
+        return slide
+
+    def activity(self, s: dict[str, Any]) -> Any:
+        """Numbered steps, with the time in a bubble that can be read from the back row."""
+        clock = int(Inches(1.55)) if s["minutes"] else 0
+        slide = self.page(s["title"], 40 if len(s["title"]) < 40 else 31, room=clock + int(Inches(0.2)) if clock else 0)
+        if clock:
+            self.bubble(slide, f"{s['minutes']} min", self.x(WIDE - EDGE - BUBBLE - int(Inches(0.2)) - clock, clock), int(Inches(0.35)), clock, 24, "Time")
+        steps, dot = s["bullets"], int(Inches(0.62))
+        tall = min(int(Inches(4.6)) // len(steps), int(Inches(1.15)))
+        for i, step in enumerate(steps):
+            y = int(Inches(2.3)) + i * tall
+            self.bubble(slide, str(i + 1), self.x(EDGE, dot), y + (tall - dot) // 2, dot, 20)
+            across = INNER - int(Inches(0.9))
+            line = slide.shapes.add_textbox(Emu(self.x(EDGE + int(Inches(0.9)), across)), Emu(y), Emu(across), Emu(tall))
+            self.write(line.text_frame, [step], 28 if max(map(len, steps)) < 70 else 23, anchor=MSO_ANCHOR.MIDDLE)
+        return slide
+
+    def idea(self, s: dict[str, Any]) -> Any:
+        slide = self.page(s["title"], 46 if len(s["title"]) < 40 else 38 if len(s["title"]) < 66 else 32, body=True)
+        visual, bullets = _visual(s), s["bullets"]
+        top, room = int(Inches(2.2)), int(Inches(4.55))
+        # A wide picture goes under the text; a tall or square one goes beside it.
+        wide = bool(visual) and visual[1] > 2.2 * visual[2]
+        beside = bool(visual) and bool(bullets) and not wide
+        text_width = int(INNER * 0.47) if beside else INNER
+        text_height = int(Inches(0.7) * len(bullets) + Inches(0.2)) if wide else room
+        if bullets:
+            body = slide.placeholders[1]
+            _place(body, self.x(EDGE, text_width), top, text_width, text_height)
+            # A few short lines are set large, so they can be read from the back row.
+            size = 38 if not visual and max(map(len, bullets)) < 52 and len(bullets) < 5 else 28 if beside else 30
+            self.write(body.text_frame, bullets, size, gap=6 if wide else 20, anchor=MSO_ANCHOR.TOP, dots=True)
+        else:
+            self.no_body(slide)
+        if visual:
+            png, w, h, alt, credit = visual
+            down = text_height + int(Inches(0.15)) if wide and bullets else 0
+            across = int(INNER * 0.47) if beside else INNER
+            left = self.x(EDGE + int(INNER * 0.53) if beside else EDGE, across)
+            under, pad = int(Inches(0.35)) if credit else 0, 0
+            if s.get("equation") and alt == s["equation"]:
+                self.card(slide, left, top + down, across, room - down, "FDF3F1")._element.nvSpPr.cNvPr.set("descr", "")
+                pad = int(Inches(0.3))
+            self.fit(slide, png, w, h, left + pad, top + down + pad, across - 2 * pad, room - down - under - 2 * pad, alt)
+            if under:
+                self.write(slide.shapes.add_textbox(Emu(left), Emu(top + room - under), Emu(across), Emu(under)).text_frame, [credit], 11, SOFT)
+        return slide
+
+    def sources(self) -> None:
+        used = set(CITE.findall(self.lesson["content"]))
+        rows = [s for s in (self.lesson.get("research") or {}).get("web", []) if s["id"] in used][:12]
+        if not rows:
+            return
+        slide = self.page(words(self.lang)["sources"], 32, height=1.0, body=True)
+        frame = slide.placeholders[1].text_frame
+        _place(slide.placeholders[1], EDGE, int(Inches(1.75)), INNER, int(Inches(5.0)))
+        self.write(frame, [f"{s['title']}. {s['domain']}" for s in rows], 17, SOFT, gap=5)
+        for p, s in zip(frame.paragraphs, rows):
+            if s.get("kind") != "upload" and s["url"].startswith("http"):
+                p.runs[0].hyperlink.address = s["url"]
 
 
-def _sources(deck: Any, lesson: dict[str, Any], inner: int) -> None:
-    used = set(CITE.findall(lesson["content"]))
-    rows = [s for s in (lesson.get("research") or {}).get("web", []) if s["id"] in used][:12]
-    if not rows:
-        return
-    slide = deck.slides.add_slide(deck.slide_layouts[1])
-    _place(slide.shapes.title, int(EDGE), int(Inches(0.5)), inner, int(Inches(0.9)))
-    _title(slide.shapes.title, words(lesson.get("language"))["sources"], 28, RED, lesson.get("language") or "en")
-    _place(slide.placeholders[1], int(EDGE), int(Inches(1.5)), inner, int(Inches(5.4)))
-    frame = slide.placeholders[1].text_frame
-    frame.word_wrap = True
-    for i, s in enumerate(rows):
-        p = frame.paragraphs[0] if i == 0 else frame.add_paragraph()
-        run = p.add_run()
-        run.text = f"{s['title']}. {s['domain']}"
-        run.font.size, run.font.name, run.font.color.rgb = SlidePt(16), FONT, SlideColour.from_string(SOFT)
-        if s.get("kind") != "upload" and s["url"].startswith("http"):
-            run.hyperlink.address = s["url"]
+def _visual(s: dict[str, Any]) -> tuple[bytes, float, float, str, str] | None:
+    """(PNG or photo, width, height, alt text, credit) for the one visual a slide may have."""
+    if s.get("picture"):
+        data = fetch(s["picture"]["url"])
+        try:
+            with Image.open(BytesIO(data or b"")) as photo:
+                photo.load()
+                plain = BytesIO()
+                photo.convert("RGB").save(plain, "JPEG", quality=88)  # whatever it was, PowerPoint can show this
+                return plain.getvalue(), photo.width * 0.75, photo.height * 0.75, s["picture"]["caption"], s["picture"]["credit"]
+        except Exception:  # unreachable or unreadable: the slide still works without it
+            pass
+    if s.get("diagram") and (drawn := diagram_png(s["diagram"])):
+        return (*drawn, "; ".join(diagram_lines(s["diagram"])), "")
+    if s.get("equation") and (made := equation(s["equation"], 30)):
+        return made[0], made[1], made[2], s["equation"], ""
+    return None
 
 
+def pptx(lesson: dict[str, Any], slides: list[dict[str, Any]]) -> bytes:
+    """Slides teachers can edit, with their words in the notes. A question gets a second slide with the answer."""
+    made = _Deck(lesson)
+    made.cover()
+    for old in clean(slides):
+        # Slides made before questions and activities existed have only a title, lines and notes.
+        s = {"kind": "idea", "answer": 0, "minutes": 0, "picture": None, "equation": "", "diagram": "", "notes": "", **old}
+        plain = not (s["equation"] or s["diagram"] or s["picture"])
+        if s["kind"] == "question" and s["bullets"]:
+            pages = [made.question(s, reveal) for reveal in (False, True)]
+        elif s["kind"] == "activity" and s["bullets"]:
+            pages = [made.activity(s)]
+        elif plain and _ends_with_question(s["title"]) and len(s["bullets"]) < 2:
+            pages = [made.wall_question(s)]
+        else:
+            pages = [made.idea(s)]
+        for slide in pages:
+            if s["notes"]:
+                slide.notes_slide.notes_text_frame.text = s["notes"]
+    made.sources()
+    out = BytesIO()
+    made.deck.save(out)
+    return out.getvalue()

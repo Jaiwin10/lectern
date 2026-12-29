@@ -174,7 +174,8 @@ export const derived = {
 export const courses = {
   list: () => request<CourseSummary[]>('/courses'),
   /** Maps the syllabus. Wait for `job` with `finished`, then read the course. */
-  create: (course: { title: string; syllabus: string; lessons?: number; class_id?: string | null } & NewLessonOptions) =>
+  /** Give `syllabus`, or `syllabus_document` (an uploaded file's id), or both. */
+  create: (course: { title: string; syllabus?: string; syllabus_document?: string; lessons?: number; class_id?: string | null } & NewLessonOptions) =>
     request<{ id: string; job: Job<{ lessons: number }> }>('/courses', json(course)),
   read: (id: string) => request<Course>(`/courses/${id}`),
   /** Links may only point to earlier lessons. Leave out an entry's id to add a new one. */
@@ -184,6 +185,10 @@ export const courses = {
   ) => request<Course>(`/courses/${id}`, put(changes)),
   /** Only before any lesson is written. */
   remap: (id: string) => request<Job<{ lessons: number }>>(`/courses/${id}/map`, { method: 'POST' }),
+  /** Compare the map with the syllabus again. Result: settings.coverage. */
+  checkCoverage: (id: string) => request<Job<{ checked: boolean; missing: string[]; extra: string[] }>>(`/courses/${id}/coverage`, { method: 'POST' }),
+  /** The course plan as a Word file. */
+  planUrl: (id: string) => `/api/courses/${id}/docx`,
   /** Its lessons stay in the library. */
   remove: (id: string) => request<void>(`/courses/${id}`, { method: 'DELETE' }),
   /** Stops after the plan unless reviewPlan is false. */

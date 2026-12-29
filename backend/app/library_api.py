@@ -147,8 +147,10 @@ def derived_docx(lesson_id: str, kind: str, student: bool = False) -> Response:
     found = _derived(lesson, kind)
     if kind == "slides":
         raise HTTPException(422, "Slides are downloaded as PowerPoint.")
-    text = derived.without_answers(found["content"], lesson) if student and kind == "worksheet" else found["content"]
-    data = office.docx(lesson, text, student=student, sources=kind != "worksheet")
+    text, space = found["content"], None
+    if student and kind == "worksheet":
+        text, space = derived.without_answers(text, lesson), derived.answer_space(text, lesson)
+    data = office.docx(lesson, text, student=student, sources=kind != "worksheet", space=space)
     return _download(data, WORD, f"{export.slug(lesson['title'])}-{kind}.docx")
 
 

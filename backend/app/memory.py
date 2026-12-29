@@ -77,3 +77,13 @@ def timeline(class_id: str | None, now: float | None = None) -> list[dict[str, A
 def weak(class_id: str | None, lesson_ids: list[str]) -> list[dict[str, Any]]:
     """Ideas from these lessons that were still common the last time they were checked."""
     return [e for e in timeline(class_id) if e["lesson_id"] in lesson_ids and e["status"] != "holding"]
+
+
+def last_seen(class_id: str | None, quiz_id: str, before: float) -> dict[str, dict[str, Any]]:
+    """How common each idea was in the check before this quiz, so a review can show then and now."""
+    out = {}
+    for e in timeline(class_id):
+        earlier = [h for h in e["history"] if h["quiz_id"] != quiz_id and h["at"] <= before]
+        if earlier:
+            out[e["misconception_id"]] = {k: earlier[-1][k] for k in ("at", "choices", "answers", "rate")}
+    return out

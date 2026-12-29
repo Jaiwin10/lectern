@@ -8,14 +8,17 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from . import courses, db, documents, jobs, llm, locale_data, pipeline
+from . import courses, db, documents, export, jobs, llm, locale_data, office, pipeline
+from .library_api import WORD
 
 router = APIRouter(prefix="/api/courses")
 
 
 class NewCourse(BaseModel):
     title: str = Field(min_length=3, max_length=150)
-    syllabus: str = Field(min_length=20, max_length=20_000)
+    # Either the text, or an uploaded file to read it from.
+    syllabus: str = Field("", max_length=courses.MOST_TEXT)
+    syllabus_document: str | None = None
     lessons: int | None = Field(None, ge=2, le=courses.MAX_ENTRIES)
     level: str = ""
     minutes: int = Field(45, ge=20, le=120)
@@ -76,8 +79,17 @@ def create_course(body: NewCourse) -> dict[str, Any]:
         raise HTTPException(422, "One of the uploaded files is no longer available.")
     if not courses.class_exists(body.class_id):
         raise HTTPException(404, "Class not found.")
+    syllabus = body.syllabus.strip()
+    if body.syllabus_document:
+        if not documents.existing([body.syllabus_document]):
+            raise HTTPException(422, "The syllabus file is no longer available.")
+        syllabus = f"{syllabus}\n\n{documents.full_text(body.syllabus_document, courses.MOST_TEXT + 100)}".strip()
+        if len(syllabus) > courses.MOST_TEXT:
+            raise HTTPException(422, "That file is longer than a syllabus. Upload only the pages that list the topics, or paste them.")
+    if len(syllabus) < 20:
+        raise HTTPException(422, "Paste the syllabus, or choose a file that contains it.")
     options = {**body.model_dump(include=set(courses.SETTINGS)), "document_ids": ids}
-    course = courses.create(body.title, body.syllabus, options, body.class_id)
+    course = courses.create(body.title, syllabus, options, body.class_id)
     return {"id": course["id"], "job": _map(course["id"], body.lessons)}
 
 
@@ -93,6 +105,28 @@ def remap(course_id: str) -> dict[str, Any]:
     if any(e.get("lesson_id") for e in _course(course_id)["entries"]):
         raise HTTPException(409, "Lessons have already been written for this course. Change the map by hand, so they keep their place.")
     return _map(course_id, None)
+
+
+@router.post("/{course_id}/coverage", status_code=202)
+def check_coverage(course_id: str) -> dict[str, Any]:
+    """Compare the map with the syllabus again, for example after editing it."""
+    _need_ai()
+    _course(course_id)
+    job = jobs.submit("course_coverage", None, {"course_id": course_id})
+    return {k: job[k] for k in ("id", "lesson_id", "kind", "status", "error", "result")}
+
+
+@router.get("/{course_id}/docx")
+def course_docx(course_id: str) -> Response:
+    """The course plan as a Word file."""
+    course = _course(course_id)
+    if not course["entries"]:
+        raise HTTPException(409, "This course has no lessons yet.")
+    paper = {"title": course["title"], "language": course["settings"].get("language") or "en", "content": "", "research": None}
+    return Response(
+        office.docx(paper, courses.as_markdown(course), sources=False), media_type=WORD,
+        headers={"Content-Disposition": f'attachment; filename="{export.slug(course["title"])}-plan.docx"'},
+    )
 
 
 @router.put("/{course_id}")

@@ -31,6 +31,8 @@ export interface SwapOutcome {
   ideas: Record<string, { asked: number; still: number }>
 }
 /** What results also carry. `guess` is the teacher's prediction in percent, by wrong idea. */
+/** On a review quiz: how common each idea was the last time it was checked. */
+export interface LastSeen { last?: { at: number; choices: number; answers: number; rate: number } | null }
 export interface ResultExtras { guess?: Record<string, number> | null; swap?: SwapOutcome | null }
 
 async function call(quizId: string, path = 'phones', init?: RequestInit): Promise<PhoneStatus> {

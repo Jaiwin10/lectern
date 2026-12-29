@@ -431,11 +431,27 @@ export interface Memory {
 
 export type DerivedKind = 'support' | 'stretch' | 'notes' | 'worksheet' | 'slides'
 
+export interface Slide {
+  /** Missing on slides made before questions existed; treat those as 'idea'. */
+  kind?: 'idea' | 'question' | 'activity' | 'recap'
+  title: string
+  /** On a question these are the options, without letters. */
+  bullets: string[]
+  /** The right option, counting from 1. 0 when it isn't a question. */
+  answer?: number
+  /** How long an activity takes. */
+  minutes?: number
+  notes: string
+  equation: string
+  diagram: string
+  picture?: { caption: string; url: string; credit: string } | null
+}
+
 export interface Derived {
   kind: DerivedKind
   /** Markdown; empty for slides. A worksheet ends with a heading and its answers. */
   content: string
-  slides: { title: string; bullets: string[]; notes: string; equation: string; diagram: string }[] | null
+  slides: Slide[] | null
   /** Differences from the lesson to look at. Show these before the material is used. */
   notes: { excerpt: string; note: string }[]
   /** The lesson has changed since this was made. */
@@ -473,8 +489,19 @@ export interface Course {
   id: string
   title: string
   syllabus: string
-  settings: { level: string; minutes: number; language: string; country: string; audience: string; document_ids: string[] }
+  settings: {
+    level: string
+    minutes: number
+    language: string
+    country: string
+    audience: string
+    document_ids: string[]
+    /** What the syllabus asks for that no lesson covers, and lessons it doesn't ask for. `checked` false: not compared since the last edit. */
+    coverage?: { checked: boolean; missing: string[]; extra: string[] }
+  }
   class_id: string | null
   updated_at: number
   entries: CourseEntry[]
+  /** The entry to start next: the first whose prerequisites have been started. */
+  next?: string | null
 }

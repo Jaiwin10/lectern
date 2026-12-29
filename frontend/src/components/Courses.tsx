@@ -116,6 +116,7 @@ function CoursePage({ id }: { id: string }) {
         <div className="course-tools">
           <ClassMenu classes={{ ...klass, id: c.class_id, name, choose: () => undefined }} all="No class" onChoose={async (x) => { const r = await run(null, () => api.save(id, { class_id: x })); if (r) setC(r) }} />
           {c.entries.length > 0 && !draft && <button className="btn" onClick={() => setDraft(c.entries.map(({ id: x, title, objective, needs }) => ({ id: x, title, objective, needs })))}>Change the map</button>}
+          {c.entries.length > 0 && !draft && <a className="btn" href={api.planUrl(id)} download>Course plan in Word</a>}
           <button className="btn plain far" onClick={remove}>Delete course</button>
         </div>
       </header>
@@ -125,6 +126,7 @@ function CoursePage({ id }: { id: string }) {
       ) : draft ? <Edit draft={draft} fixed={new Set(c.entries.filter((e) => e.lesson_id).map((e) => e.id))} setDraft={setDraft} onSave={save} onCancel={() => { setDraft(null); setError(null) }} /> : (
         <>
           <div className="grid"><p className="lead">{written} of {c.entries.length} written.{name && ` What ${name} still gets wrong shapes the next lesson.`}</p></div>
+          {(c.settings.coverage?.missing.length ?? 0) > 0 && <div className="grid"><div className="notice warn"><p><b>The syllabus also asks for:</b> {c.settings.coverage!.missing.join(', ')}. No lesson covers {c.settings.coverage!.missing.length === 1 ? 'it' : 'these'} yet. Use “Change the map” to add one.</p></div></div>}
           <ol className="path">
             {c.entries.map((e, i) => (
               <li key={e.id} className={e.state}>
@@ -136,7 +138,7 @@ function CoursePage({ id }: { id: string }) {
                   {e.weak.length > 0 && <p className="path-weak">{name ?? 'Students'} still {e.weak.length === 1 ? 'shows' : 'show'}: {e.weak.map((w) => `“${w.text}”`).join(', ')}</p>}
                   {e.refresh.length > 0 && <p className="path-weak">Opens with a reminder about {e.refresh.map((r) => `“${r}”`).join(', ')}</p>}
                 </div>
-                <div className="path-go">{e.lesson_id ? <GoLink to={`/lessons/${e.lesson_id}`} className="btn">{e.state === 'ready' ? 'Open lesson' : STATE[e.state]}</GoLink> : <button className="btn primary" onClick={() => start(e)}>Plan this lesson</button>}</div>
+                <div className="path-go">{e.lesson_id ? <GoLink to={`/lessons/${e.lesson_id}`} className="btn">{e.state === 'ready' ? 'Open lesson' : STATE[e.state]}</GoLink> : <button className={`btn ${!c.next || c.next === e.id ? 'primary' : ''}`} onClick={() => start(e)}>Plan this lesson</button>}</div>
               </li>
             ))}
           </ol>

@@ -182,3 +182,26 @@ def test_a_review_is_filled_up_when_fewer_than_three_are_due(monkeypatch):
         {"text": q["text"], "options": [{"text": o["text"], "correct": o["correct"], "misconception": tags.get(o["misconception_id"], "")} for o in q["options"]]} for q in QUESTIONS]})
     made = loop_db.get_quiz(quiz.generate_review(lesson["id"])["quiz_id"])
     assert len(made["misconceptions"]) == 3
+
+
+def test_a_review_reads_only_the_sections_it_needs():
+    lesson = "# T\n\n## Water (5 min)\nRoots drink. LINKED passage here.\n\n## Light (5 min)\nLeaves catch light.\n\n## Air (5 min)\nOxygen leaves the leaf at night and by day.\n"
+    got = quiz._around(lesson, [{"text": "x", "heading": "", "excerpt": "LINKED passage"}, {"text": "Oxygen only leaves at night", "heading": "", "excerpt": ""}])
+    assert "Roots drink" in got and "Oxygen leaves" in got and "Leaves catch light" not in got
+    assert "Leaves catch light" in quiz._around(lesson, [{"text": "", "heading": "Light (5 min)", "excerpt": "gone"}])
+    assert quiz._around("no headings", [{"text": "a", "heading": "", "excerpt": ""}])
+
+
+def test_review_results_show_then_and_now(client, two):
+    from app.schema import quizzes
+    lesson = db.create_lesson("One", "Explain something to people.", "")
+    history(client, lesson, two[0], (30, 6), (20, 1))
+    seen = memory.timeline(two[0])[:3]
+    targets = [{"id": e["misconception_id"], "text": e["text"], "heading": "", "excerpt": ""} for e in seen]
+    review = loop_db.create_quiz(lesson["id"], QUESTIONS, targets, kind="review", class_id=two[0])
+    with db.write() as conn:
+        conn.execute(quizzes.update().where(quizzes.c.id == review).values(frozen_at=time.time()))
+    found = client.get(f"/api/quizzes/{review}/results?class_id={two[0]}").json()["findings"]
+    last = [f["last"] for f in found if f["last"]]
+    assert last and all(set(x) == {"at", "choices", "answers", "rate"} and x["at"] < time.time() - 15 * 86_400 for x in last)
+    assert client.get(f"/api/quizzes/{review}/results?class_id={two[1]}").json()["findings"][0]["last"] is None
