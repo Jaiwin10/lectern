@@ -10,8 +10,11 @@ AI-written lesson, so they are counted but not called wrong.
 from __future__ import annotations
 
 import json
+import logging
 import sys
+import threading
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from app import checks, llm, verify
@@ -44,17 +47,26 @@ def main(name: str, checker: str, model: str) -> None:
     llm.PURE = True  # exactly this model, with nothing remembered
     out = HERE / "runs" / f"{name}.json"
     done = json.loads(out.read_text()) if out.exists() else {"checker": checker, "model": model, "lessons": {}}
-    for path in sorted((HERE / "planted").glob("*.json")):
-        if path.stem in done["lessons"]:
-            continue
+    lock = threading.Lock()
+
+    def one(path: Path) -> None:
         lesson, planted = json.loads((HERE / "lessons" / path.name).read_text()), json.loads(path.read_text())
         try:
             flagged = CHECKERS[checker](lesson, planted["content"], model)
         except llm.LLMError as exc:  # keep what is finished; run again to continue
-            print(path.stem, "stopped:", exc)
-            break
-        done["lessons"][path.stem] = score(planted["content"], planted["edits"], flagged)
-        out.write_text(json.dumps(done, indent=1, ensure_ascii=False))
+            print(path.stem, "stopped:", exc, flush=True)
+            return
+        result = score(planted["content"], planted["edits"], flagged)
+        with lock:
+            done["lessons"][path.stem] = result
+            out.write_text(json.dumps(done, indent=1, ensure_ascii=False))
+            print(path.stem, sum(e["caught"] for e in result["edits"]), "of", len(result["edits"]), flush=True)
+
+    todo = [p for p in sorted((HERE / "planted").glob("*.json")) if p.stem not in done["lessons"]]
+    with ThreadPoolExecutor(3) as pool:
+        list(pool.map(one, todo))
+    done["lessons"] = dict(sorted(done["lessons"].items()))
+    out.write_text(json.dumps(done, indent=1, ensure_ascii=False))
     report(done, name)
 
 
@@ -71,4 +83,6 @@ def report(done: dict, name: str) -> None:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     main(*sys.argv[1:4])

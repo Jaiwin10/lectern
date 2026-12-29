@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { courses as api, errorText, finished } from '../api'
+import { api as lessons, courses as api, errorText, finished } from '../api'
 import { GoLink, useGo } from '../fx/go'
 import type { Course, CourseEntry, CourseSummary, ServerStatus } from '../types'
 import { ago } from '../util'
@@ -43,14 +43,21 @@ function NewCourse({ status }: { status: ServerStatus | null }) {
   const [title, setTitle] = useState('')
   const [syllabus, setSyllabus] = useState('')
   const [count, setCount] = useState('')
+  const [file, setFile] = useState<{ id: string; name: string } | null>(null)
+  const [reading, setReading] = useState(false)
+  const attach = async (f?: File) => {
+    if (!f) return
+    setError(null); setReading(true)
+    try { const d = await lessons.upload(f); setFile({ id: d.id, name: d.title }) } catch (e) { setError(errorText(e)) } finally { setReading(false) }
+  }
   const { work, error, setError, run } = useWork()
   const submit = async () => {
     if (title.trim().length < 3) return setError('Give the course a name.')
-    if (syllabus.trim().length < 20) return setError('Paste the syllabus, or list the topics.')
+    if (!file && syllabus.trim().length < 20) return setError('Paste or upload the syllabus, or list the topics.')
     const n = Number(count)
     if (count && (n < 2 || n > 40)) return setError('Choose from 2 to 40 lessons, or leave it empty.')
     const id = await run('Splitting the syllabus into lessons', async () => {
-      const made = await api.create({ title: title.trim(), syllabus: syllabus.trim(), ...(n ? { lessons: n } : {}), ...setup, class_id: klass.id })
+      const made = await api.create({ title: title.trim(), ...(syllabus.trim() ? { syllabus: syllabus.trim() } : {}), ...(file ? { syllabus_document: file.id } : {}), ...(n ? { lessons: n } : {}), ...setup, class_id: klass.id })
       // The course is kept even if the map fails; its page can try again.
       await finished(made.job).catch(() => undefined)
       return made.id
@@ -65,6 +72,7 @@ function NewCourse({ status }: { status: ServerStatus | null }) {
         <h1 className="mega">Plan a course</h1>
         <label><b>Course name</b><input value={title} maxLength={150} placeholder="Biology, first term" onChange={(e) => setTitle(e.target.value)} /></label>
         <label><b>Syllabus or list of topics</b><textarea value={syllabus} maxLength={20000} rows={7} placeholder={'Cells and organelles\nPhotosynthesis\nRespiration\nFood webs'} onChange={(e) => setSyllabus(e.target.value)} /></label>
+        <div className="syllabus-file">{file ? <p><b>{file.name}</b> is the syllabus. <button type="button" className="linky" onClick={() => setFile(null)}>Remove</button></p> : <label className="btn"><input type="file" className="sr" accept=".pdf,.docx,.txt,.md" disabled={reading} onChange={(e) => { attach(e.target.files?.[0]); e.target.value = '' }} />{reading ? 'Reading the file…' : 'Upload a syllabus file'}</label>}</div>
         <SetupRow status={status} setup={setup} onChange={setSetup} drop={box} />
         <div className="course-line">
           <label className="count"><b>Lessons</b><input inputMode="numeric" value={count} placeholder="Any" onChange={(e) => setCount(e.target.value.replace(/\D/g, '').slice(0, 2))} /></label>
@@ -73,6 +81,23 @@ function NewCourse({ status }: { status: ServerStatus | null }) {
         <div className="press-go"><button className="btn huge" type="submit">Map the lessons</button>{error ? <p className="error" role="alert">{error}</p> : <p>Nothing is written yet. You see the map first and can change it.</p>}</div>
       </form>
     </section>
+  )
+}
+
+/** Syllabus topics the map leaves out. After an edit the old answer no longer holds, so it isn't shown as if it did. */
+function Coverage({ c, onCheck }: { c: Course; onCheck: () => void }) {
+  const found = c.settings.coverage
+  if (!found) return null
+  const list = (xs: string[]) => xs.join(', ')
+  return (
+    <div className="grid"><div className="cover">
+      {!found.checked ? <p>The map changed since it was compared with the syllabus. <button className="linky" onClick={onCheck}>Compare again</button></p>
+        : !found.missing.length && !found.extra.length ? <p>Every topic in the syllabus has a lesson.</p>
+          : <>
+            {found.missing.length > 0 && <p><b>In the syllabus, but in no lesson:</b> {list(found.missing)}</p>}
+            {found.extra.length > 0 && <p><b>Not asked for by the syllabus:</b> {list(found.extra)}</p>}
+          </>}
+    </div></div>
   )
 }
 
@@ -126,7 +151,7 @@ function CoursePage({ id }: { id: string }) {
       ) : draft ? <Edit draft={draft} fixed={new Set(c.entries.filter((e) => e.lesson_id).map((e) => e.id))} setDraft={setDraft} onSave={save} onCancel={() => { setDraft(null); setError(null) }} /> : (
         <>
           <div className="grid"><p className="lead">{written} of {c.entries.length} written.{name && ` What ${name} still gets wrong shapes the next lesson.`}</p></div>
-          {(c.settings.coverage?.missing.length ?? 0) > 0 && <div className="grid"><div className="notice warn"><p><b>The syllabus also asks for:</b> {c.settings.coverage!.missing.join(', ')}. No lesson covers {c.settings.coverage!.missing.length === 1 ? 'it' : 'these'} yet. Use “Change the map” to add one.</p></div></div>}
+          <Coverage c={c} onCheck={async () => { await job('Comparing the map with the syllabus', () => api.checkCoverage(id)); load() }} />
           <ol className="path">
             {c.entries.map((e, i) => (
               <li key={e.id} className={e.state}>

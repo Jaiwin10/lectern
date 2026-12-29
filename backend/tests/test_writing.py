@@ -173,7 +173,7 @@ def test_thin_sections_are_expanded_with_code_and_equations_intact(monkeypatch):
     lesson = {**LESSON, "content": text, "minutes": 15, "plan": None, "level": ""}
     out = pipeline.expand_sections(lesson, text, pipeline.timing.of(lesson))
     assert "\\frac{1}{2}" in out and 'print("a\\n")' in out and "Keep me." in out and "Here you go" not in out
-    assert len(asked) == 2 and "about 1235 words" in " ".join(asked)
+    assert len(asked) == 2 and "about 813 words" in " ".join(asked)
     longer = "## A (10 min)\n" + "far too long " * 1500
     assert pipeline.expand_sections(lesson, text, pipeline.timing.of(lesson)) == text
 

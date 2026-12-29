@@ -5,7 +5,10 @@ the section really takes:
   - prose at the reading pace of the lesson's level (130 words a minute for
     undergraduates, slower for younger students),
   - code at 8 seconds per line,
-  - plus half a minute to work through each code block, table, equation or picture.
+  - plus half a minute to work through each code block, table, equation or picture,
+  - plus time for questions and pauses while a teacher explains: up to 36 seconds for each minute
+    of reading, if the section has the room. Without it, every minute would have to be filled with
+    words, and lessons came out as walls of text.
 Activities, discussions and checks take their planned time, because students are
 working rather than reading. The estimate is compared with the budget both ways.
 
@@ -24,6 +27,7 @@ from .scripts import count_words
 WPM = 130
 SECONDS_PER_CODE_LINE = 8
 MINUTES_PER_BLOCK = 0.5
+TALK = 0.6  # questions and pauses, as a share of the reading time
 TARGET = 45
 SLACK = 0.11  # 45 minutes may measure 40 to 50
 ACTIVE_KINDS = {"refresher", "practice", "activity", "discussion", "check"}
@@ -95,7 +99,9 @@ def estimate(markdown: str, minutes: int = TARGET, plan: dict[str, Any] | None =
         reading = words / wpm + code * SECONDS_PER_CODE_LINE / 60 + blocks(body) * MINUTES_PER_BLOCK
         kind = kinds.get(bare(heading).casefold())
         active = kind in ACTIVE_KINDS if kind else bool(ACTIVE.search(heading))
-        estimated = max(reading, planned or 0) if active else reading
+        # Talk fills a section up to its planned time and never pushes it over.
+        talk = max(0.0, min(reading * TALK, (planned or 0) - reading))
+        estimated = max(reading, planned or 0) if active else reading + talk
         sections.append({
             "heading": bare(heading),
             "planned": planned,
@@ -120,9 +126,9 @@ def estimate(markdown: str, minutes: int = TARGET, plan: dict[str, Any] | None =
             warnings.append(
                 f"“{s['heading']}” needs about {s['reading']:.0f} min to read but is planned for {s['planned']:g} min."
             )
-        elif s["planned"] and s["kind"] == "reading" and s["planned"] >= 5 and s["reading"] < s["planned"] * 0.5:
+        elif s["planned"] and s["kind"] == "reading" and s["planned"] >= 5 and s["estimated"] < s["planned"] * 0.5:
             warnings.append(
-                f"“{s['heading']}” is planned for {s['planned']:g} min but has only about {s['reading']:.0f} min of material."
+                f"“{s['heading']}” is planned for {s['planned']:g} min but has only about {s['estimated']:.0f} min of material."
             )
     if estimated_total > high:
         warnings.append(f"Estimated total is {estimated_total:.0f} min, over the {minutes}-minute budget.")

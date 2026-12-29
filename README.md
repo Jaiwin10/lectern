@@ -64,7 +64,10 @@ Lectern works without accounts on your own computer. With Google sign-in, each t
 
 - **Classes.** Choose a class beside the quiz steps and its answers stay together. **Classes** shows which wrong ideas came back over time, says when to check again, and writes a review quiz on the most overdue ones. A class is only a name: no students are listed.
 - **Material.** From a checked lesson, make an easier version, a harder version, study notes, a worksheet or slides. They use only what the lesson says, and anything that differs from it is listed before you use it. Download as Word or PowerPoint.
-- **Courses.** Paste a syllabus to get a map of lessons and what each one builds on. If a class still shows a wrong idea, the next lesson that depends on it opens with a reminder.
+  - *Slides* mix ideas with multiple-choice questions for the class and timed activities. Each question comes as two slides, so you can pause before showing the answer. What to say is in the notes.
+  - *Harder versions* give each section a real challenge: find the flaw, find the limit, combine two ideas, use one somewhere new, or defend a position. Students get a hint; the answer stays in your copy.
+  - *Worksheets* print with ruled lines sized to each answer. Your copy has the answers.
+- **Courses.** Paste or upload a syllabus to get a map of lessons and what each one builds on. Lectern then compares the map with the syllabus and lists anything left out. Download the plan as Word. If a class still shows a wrong idea, the next lesson that depends on it opens with a reminder.
 
 ### Quizzes on phones
 
@@ -177,6 +180,7 @@ Each issue quotes the exact passage and proposes replacement text, so **Apply ch
 | **Memory** | Bookkeeping, not AI. After a clear check, the next one is due in 7, then 21, then 56 days; after a poor one, in 3. An idea that returns is shown as "came back" |
 | **Courses** | Every link points to an earlier lesson, so a course can't contain a loop. Weak ideas are followed through the whole chain of prerequisites |
 | **From one lesson** | An easier and a harder version, study notes, a worksheet with answers, and slides. Each is compared with the checked lesson, and marked out of date when the lesson changes |
+| **Rules in plain code** | An easier version keeps the lesson's sections, order, diagrams and at least 70% of its length, with clearly shorter sentences. In a harder one, every section has a challenge that is long enough to do alone, isn't copied from the lesson, and has an answer in the teacher's notes only. Every worksheet task needs an answer with the same number. Slides need questions with one right option. Lost accents are restored from the lesson. A draft that breaks a rule is written once more, and anything still wrong is shown to the teacher |
 | **Word and PowerPoint** | Editable files with teacher notes, credits and alt text. Simple equations stay editable. Those LibreOffice would misread, such as P(A\|B), become pictures |
 
 ## Design decisions
@@ -184,7 +188,7 @@ Each issue quotes the exact passage and proposes replacement text, so **Apply ch
 - **Real research, not model memory.** The writer only sees text that was actually fetched, and must cite it by ID. This lets QC 1 check claims against evidence instead of asking the model whether its own text sounds right.
 - **Source reliability uses a fixed list, not the LLM.** Publisher tiers (standards and official docs → established references → tutorials → unrated → blogs) live in `backend/app/sources.py`. Anyone can read why a source got its rating, and the result is the same on every run. QC 1 then adds its own judgement on top.
 - **Videos are verified.** A video is only offered to the writer if YouTube's oEmbed endpoint confirms it exists. Videos labelled as another language are filtered out. QC 1 fails any YouTube link in the lesson that research did not verify.
-- **Time is measured, not just claimed.** `timing.py` reads each `## Section (N min)` heading and estimates real time at the level's reading pace, plus time for code, tables, equations and pictures. Student work counts at its planned time.
+- **Time is measured, not just claimed.** `timing.py` reads each `## Section (N min)` heading and estimates real time at the level's reading pace, plus time for code, tables, equations and pictures, and for the questions and pauses while a teacher explains. Student work counts at its planned time.
 - **Two independent reviewers.** Different roles, different inputs, no access to each other's output, and optionally a different model (`QC_MODEL`). This keeps the reviews from being the writer marking its own work.
 - **Fixes that apply without AI.** Reviewers must quote the exact passage. The tool finds it even if whitespace or quote styles differ, and replaces it. This is fast, uses no extra AI calls, and is reproducible.
 - **Each model has a job.** The strongest model writes. A fast one plans, judges sources and checks claims, about 15 to 20 short calls per lesson. Workers share one queue so they stay inside provider limits.

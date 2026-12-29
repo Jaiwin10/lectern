@@ -179,7 +179,7 @@ def test_word_and_slides_in_new_scripts(language, title):
 
 # ---------------------------------------------------------------- the rules each kind must meet
 
-CLASS = {"content": "# T\n\n## One (5 min)\n" + "This sentence has exactly ten words in it for testing purposes. " * 6 + "\n\n```mermaid\nflowchart TD\nA --> B\n```\n\n## Two (10 min)\nMore.\n\n## Watch next\nx",
+CLASS = {"content": "# T\n\n## One (5 min)\n" + "This sentence has exactly ten words in it for testing purposes. " * 4 + "\n\n```mermaid\nflowchart TD\nA --> B\n```\n\n## Two (10 min)\nMore.\n\n## Watch next\nx",
          "language": "en", "level": "upper_secondary", "title": "T", "objective": "o", "audience": ""}
 DIAGRAM = "\n```mermaid\nflowchart TD\nA --> B\n```\n"
 
@@ -190,8 +190,9 @@ def test_versions_must_keep_every_section_and_be_easier():
     assert derived.rules(CLASS, "support", good) == []
     assert "sections of the lesson are missing: Two (10 min)" in derived.rules(CLASS, "support", good.replace("## Two (10 min)", "Two"))[0]
     assert "diagram" in derived.rules(CLASS, "support", good.replace(DIAGRAM, ""))[0]
-    swapped = f"## Two (10 min)\n{short}\n## One (5 min)\n{short}{DIAGRAM}"
+    swapped = f"## Two (10 min)\n{short * 3}\n## One (5 min)\n{short * 3}{DIAGRAM}"
     assert derived.rules(CLASS, "support", swapped) == ["The sections aren't in the lesson's order."]
+    assert "Keep all of the lesson's content" in derived.rules(CLASS, "support", f"## One (5 min)\n{short}{DIAGRAM}\n## Two (10 min)\nx")[0]
     long = {**CLASS, "content": CLASS["content"].replace("purposes.", "purposes and for a good many other reasons that we could go on to list.")}
     assert "isn't much easier" in derived.rules(long, "support", long["content"])[0]
 
@@ -313,3 +314,22 @@ def test_easy_copied_or_unanswered_challenges_are_sent_back():
     assert "too short" in wrong(task="Explain why.")[0]
     assert "repeat the lesson" in wrong(task="Roots take in water and minerals from the soil and pass them up to the leaves through narrow tubes in the stem of the plant.")[0]
     assert "no answer" in wrong(answer="")[0]
+
+
+def test_lost_accents_are_put_back():
+    lesson = {"content": "La evaporación ocurre. ¿Cómo sube? Sube como vapor. El niño y las montañas. Año."}
+    fixed, n = derived.restore_accents("Evaporacion, EVAPORACION y como sube. montanas `x` [a](https://x.org/montanas) $ano$ Ano", lesson)
+    assert fixed == "Evaporación, EVAPORACIÓN y como sube. montañas `x` [a](https://x.org/montanas) $ano$ Año" and n == 4
+    hindi = {"content": "जल चक्र पानी की गति है। café"}
+    assert derived.restore_accents("जल चक्र पानी cafe", hindi) == ("जल चक्र पानी café", 1)
+
+
+def test_a_long_request_waits_for_a_small_allowance(monkeypatch):
+    gaps = []
+    monkeypatch.setattr(llm.pace, "wait_turn", lambda name, gap: gaps.append(round(gap)))
+    monkeypatch.setattr(llm, "settings", type("S", (), {**llm.settings.__dict__, "llm_rpm": 10})())
+    llm._throttle("gemini-x", "a" * 28_000)
+    llm._throttle("gemma-4-x", "a" * 28_000)
+    llm._throttle("gemma-4-x", "a")
+    assert gaps == [6, 33, 6]
+    assert llm._fits("gemma-4-x", "a" * 50_000) and not llm._fits("gemma-4-x", "a" * 60_000) and not llm._fits("gemma-4-x", "水" * 16_000)

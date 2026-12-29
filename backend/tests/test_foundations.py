@@ -55,3 +55,8 @@ def test_every_language_can_be_printed():
     assert set(samples) <= set(locale_data.LANGUAGES)
     for code, words in locale_data.LANGUAGES.items():
         assert pdf_text.unreadable("".join(words.values()) + samples.get(code, "")) == 0, code
+
+def test_talk_fills_a_section_but_never_overfills_it():
+    def section(words):
+        return timing.estimate("## A (10 min)\n" + "word " * words, 10, wpm=100)["sections"][0]["estimated"]
+    assert section(1000) == 10 and section(700) == 10 and section(500) == 8 and section(1500) == 15 and section(100) == 1.6

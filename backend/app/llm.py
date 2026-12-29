@@ -52,10 +52,33 @@ JSON_ATTEMPTS = 3
 LONG_WAIT = 600  # seconds; asked to wait longer than this, we treat the allowance as finished for now
 ATTEMPTS = 7  # about 3 minutes of patience: overloaded models usually recover, and jobs run in the background
 _RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
-def _throttle(model: str) -> None:
+# Input tokens a minute that free accounts may send, for models where that is the limit that bites.
+_TOKENS_A_MINUTE = {"gemma-": 16_000}
+
+
+def _allowance(model: str) -> int | None:
+    return next((n for start, n in _TOKENS_A_MINUTE.items() if model.startswith(start)), None)
+
+
+def _size(text: str) -> int:
+    """Roughly how many tokens a text takes. Scripts such as Hindi or Chinese need about one per character."""
+    plain = sum(c < "\u0250" for c in text)
+    return plain * 2 // 7 + (len(text) - plain)
+
+
+def _fits(model: str, text: str) -> bool:
+    most = _allowance(model)
+    return most is None or _size(text) < 0.95 * most
+
+
+def _throttle(model: str, text: str = "") -> None:
     """Space out requests to a model. Provider limits are per model."""
-    if settings.llm_rpm > 0:
-        pace.wait_turn(f"model:{model}", 60.0 / settings.llm_rpm)
+    gap = 60.0 / settings.llm_rpm if settings.llm_rpm > 0 else 0.0
+    most = _allowance(model)
+    if most:  # a long request uses up more of the minute than a short one
+        gap = max(gap, 60.0 * _size(text) / (0.9 * most))
+    if gap:
+        pace.wait_turn(f"model:{model}", gap)
 
 
 def _key() -> str:
@@ -127,7 +150,7 @@ def _error_text(resp: httpx.Response) -> str:
 
 def _gemini(system: str, prompt: str, model: str, json_mode: bool, max_tokens: int, temperature: float, reason: bool = False) -> str:
     config: dict[str, Any] = {"maxOutputTokens": max_tokens}
-    if reason and re.match(r"gemini-[3-9]", model):
+    if reason and re.match(r"gemini-[3-9]|gemma-[4-9]", model):
         config["thinkingConfig"] = {"thinkingLevel": "high"}
     # Google advises leaving Gemini 3 at its default temperature.
     if not model.startswith("gemini-3"):
@@ -215,8 +238,12 @@ def complete(
         raise LLMError(f"No API key is set for {provider}. Add it to .env and restart the server.")
     chain = _chain(model or settings.llm_model)
     overloaded: _Retryable | None = None
+    too_long = False
     for place, name in enumerate(chain):
         if _resting.get(name, 0) > time.time():
+            continue
+        if not _fits(name, system + prompt):
+            too_long = True
             continue
         try:
             # With another model to turn to, don't wait long for a busy one.
@@ -229,7 +256,10 @@ def complete(
             overloaded = exc
     if overloaded is not None:
         raise LLMError(f"The AI models are overloaded right now ({overloaded}). Retry in a few minutes.")
-    raise AllowanceUsed(min(_resting[n] for n in chain))
+    waits = [_resting[n] for n in chain if _resting.get(n, 0) > time.time()]
+    if waits:
+        raise AllowanceUsed(min(waits))
+    raise LLMError("This is too long for the free AI model." if too_long else "No AI model is available right now. Retry in a few minutes.")
 
 
 # When each model's daily allowance comes back, as the provider reported it.
@@ -254,7 +284,7 @@ def name_for(model: str) -> str:
 
 def _ask(caller, model, tries, system, prompt, json_mode, max_tokens, temperature, reason) -> str:
     for attempt in range(tries):
-        _throttle(model)
+        _throttle(model, system + prompt)
         try:
             started = time.monotonic()
             text = caller(system, prompt, model, json_mode, max_tokens, temperature, reason)
