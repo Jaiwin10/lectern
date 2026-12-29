@@ -137,7 +137,7 @@ def update_lesson(lesson_id: str, **fields: Any) -> None:
         conn.execute(lessons.update().where(lessons.c.id == lesson_id).values(**clean(fields), updated_at=time.time()))
 
 
-def set_step(lesson_id: str, step: str, status: str, error: str | None = None) -> None:
+def set_step(lesson_id: str, step: str, status: str, error: str | None = None, retry_at: float | None = None) -> None:
     """Read-modify-write of one step inside a single transaction."""
     now = time.time()
     with write() as conn:
@@ -147,6 +147,7 @@ def set_step(lesson_id: str, step: str, status: str, error: str | None = None) -
         entry = steps.setdefault(step, {})
         entry["status"] = status
         entry["error"] = clean(error)
+        entry["retry_at"] = retry_at  # set when Lectern will try again by itself
         values: dict[str, Any] = {"steps": steps, "updated_at": now}
         if status == "running":
             entry["started_at"] = now

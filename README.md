@@ -16,6 +16,16 @@ Lectern researches a topic, writes a cited lesson and has it checked by independ
 
 ---
 
+## Free to run
+
+Lectern needs no paid service. Each teacher uses their own free Gemini key, or a local model with Ollama.
+
+- **What a free key allowed** when we measured it in December 2026: 500 requests a day on each lightweight model, and 20 on each stronger one. A lesson takes roughly 15 to 20 short requests and up to about 4 for writing. That is enough for several lessons a day for one teacher, but not for a school sharing one key.
+- **When a model's allowance runs out**, or it's overloaded, the next one takes over. Reviews show which model did the work.
+- **When all are used up**, Lectern says when they come back and continues the lesson by itself.
+- **Nothing is asked twice.** Checks on unchanged passages are remembered for a week.
+- **Privacy:** Google may use what is sent through a free key to improve its products, and people may read it ([terms](https://ai.google.dev/gemini-api/terms)). Don't upload anything confidential, or material you aren't allowed to share. With Ollama, uploads aren't sent to an AI company, though research still searches the web. Answer sheets and student answers never go to an AI service; only class totals do, when you ask for a repair.
+
 ## Quick start
 
 Requirements: Python 3.11+, Node 18+, and one LLM API key. Google Gemini's free key is enough.
@@ -208,7 +218,7 @@ See [docs/FACT_VERIFICATION.md](docs/FACT_VERIFICATION.md) for the key facts in 
 ## Known limitations
 
 - Without a Tavily key, research uses encyclopedias and paper abstracts, not the open web. Uploading your own material gives the best results.
-- Free Gemini keys may allow only about 20 requests a day to the stronger models.
+- The stronger free models are often overloaded. A lightweight model then writes the lesson, and the checks matter more.
 - Reviewers are LLMs and can be wrong. Their findings are recommendations for the instructor, not automatic edits.
 - Timing is an estimate based on reading speed. Instructor-led delivery will vary.
 

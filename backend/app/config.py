@@ -11,14 +11,15 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
 
+# Best first. Each model has its own free allowance, so when one is used up the next takes over.
 DEFAULT_MODELS = {
-    "gemini": "gemini-3.8-flash",
-    "openai": "gpt-4.1",
-    "ollama": "qwen3:8b",
+    "gemini": ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"),
+    "openai": ("gpt-4.1",),
+    "ollama": ("qwen3:8b",),
 }
 # Planning, judging sources and checking claims take many short calls, so they use a faster model.
 # It also means the checker isn't the writer marking its own work.
-DEFAULT_QC_MODELS = {"gemini": "gemini-3.1-flash-lite"}  # measured in docs/EVALUATION.md
+DEFAULT_QC_MODELS = {"gemini": ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite")}  # the first is measured in docs/EVALUATION.md
 
 
 def _env(name: str, default: str = "") -> str:
@@ -30,6 +31,8 @@ class Settings:
     llm_provider: str
     llm_model: str
     qc_model: str
+    llm_chain: tuple[str, ...]  # tried in order when a model's free allowance is used up or it is overloaded
+    qc_chain: tuple[str, ...]
     gemini_api_key: str
     openai_api_key: str
     ollama_url: str
@@ -46,6 +49,11 @@ class Settings:
     student_url: str
 
 
+def _names(key: str) -> tuple[str, ...]:
+    """One or more model names, separated by commas, best first."""
+    return tuple(dict.fromkeys(n.strip() for n in _env(key).split(",") if n.strip()))
+
+
 def database_url(url: str, db_path: Path) -> str:
     if not url:
         return f"sqlite:///{db_path}"
@@ -58,7 +66,8 @@ def database_url(url: str, db_path: Path) -> str:
 
 def load_settings() -> Settings:
     provider = _env("LLM_PROVIDER", "gemini").lower()
-    model = _env("LLM_MODEL") or DEFAULT_MODELS.get(provider, "")
+    writers = _names("LLM_MODEL") or DEFAULT_MODELS.get(provider, ("",))
+    checkers = _names("QC_MODEL") or DEFAULT_QC_MODELS.get(provider) or writers
     db_path = Path(_env("DB_PATH") or "data/lessons.db")
     if not db_path.is_absolute():
         db_path = ROOT / db_path
@@ -73,8 +82,10 @@ def load_settings() -> Settings:
         student_port = 8421
     return Settings(
         llm_provider=provider,
-        llm_model=model,
-        qc_model=_env("QC_MODEL") or DEFAULT_QC_MODELS.get(provider) or model,
+        llm_model=writers[0],
+        qc_model=checkers[0],
+        llm_chain=writers,
+        qc_chain=checkers,
         gemini_api_key=_env("GEMINI_API_KEY"),
         openai_api_key=_env("OPENAI_API_KEY"),
         ollama_url=_env("OLLAMA_URL", "http://localhost:11434").rstrip("/"),

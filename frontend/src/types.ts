@@ -6,6 +6,8 @@ export interface Step {
   error: string | null
   started_at: number | null
   finished_at: number | null
+  /** The free allowance ran out; Lectern continues by itself at this time (seconds since 1970). */
+  retry_at?: number | null
 }
 
 export interface WebSource {
@@ -189,7 +191,16 @@ export interface Version {
 }
 
 export interface ServerStatus {
-  llm: { provider: string; model: string; qc_model: string; configured: boolean }
+  llm: {
+    provider: string
+    model: string
+    qc_model: string
+    configured: boolean
+    /** False when text goes to an AI company. Say so before a file is chosen: with a free key it may be used and read. */
+    stays_here?: boolean
+    /** Seconds since 1970, when every writing model has used up today's free allowance. */
+    waiting_until?: number | null
+  }
   research: { web: string; videos: string; books_provider: string }
   levels: { id: string; label: string }[]
   languages: { id: string; name: string }[]

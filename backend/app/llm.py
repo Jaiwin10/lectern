@@ -15,7 +15,7 @@ from typing import Any, Callable
 
 import httpx
 
-from . import pace
+from . import answers, pace
 from .config import settings
 
 
@@ -26,6 +26,21 @@ class LLMError(RuntimeError):
     """A failure the instructor can read and act on (usually: retry)."""
 
 
+class AllowanceUsed(LLMError):
+    """Every free model we may use is finished for today. `resets_at` is when the first comes back."""
+
+    def __init__(self, resets_at: float):
+        self.resets_at = resets_at
+        hours = max(1, round((resets_at - time.time()) / 3600))
+        super().__init__(f"Today's free AI allowance is used up. It resets in about {hours} hour{'s' if hours > 1 else ''}.")
+
+
+class _DailyLimit(Exception):
+    def __init__(self, seconds: float):
+        super().__init__("daily free allowance used up")
+        self.seconds = seconds
+
+
 class _Retryable(Exception):
     def __init__(self, message: str, retry_after: float | None = None, stalled: bool = False):
         super().__init__(message)
@@ -34,6 +49,7 @@ class _Retryable(Exception):
 
 
 JSON_ATTEMPTS = 3
+LONG_WAIT = 600  # seconds; asked to wait longer than this, we treat the allowance as finished for now
 ATTEMPTS = 7  # about 3 minutes of patience: overloaded models usually recover, and jobs run in the background
 _RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
 def _throttle(model: str) -> None:
@@ -54,12 +70,20 @@ def is_configured() -> bool:
     return bool(_key())
 
 
+def _first_back(times: list[float], models: int) -> float | None:
+    """When the first writer comes back, if every one of them is used up."""
+    return min(times) if times and len(times) == models else None
+
+
 def describe() -> dict[str, Any]:
     return {
         "provider": settings.llm_provider,
         "model": settings.llm_model,
         "qc_model": settings.qc_model,
         "configured": is_configured(),
+        # Only a local model keeps text on this computer. A free Gemini key lets Google use what is sent.
+        "stays_here": settings.llm_provider == "ollama",
+        "waiting_until": _first_back([t for t in (_resting.get(n, 0) for n in settings.llm_chain) if t > time.time()], len(settings.llm_chain)),
     }
 
 
@@ -70,11 +94,14 @@ def _post(url: str, headers: dict[str, str], payload: dict[str, Any], timeout: f
         raise _Retryable("the request timed out", stalled=True) from exc
     except httpx.TransportError as exc:
         raise _Retryable(f"network error: {exc}") from exc
-    if resp.status_code == 429 and "PerDay" in resp.text:
-        raise LLMError(
-            "Today's free allowance for this AI model is used up. It resets within 24 hours. "
-            "To continue now, choose another model in .env or turn on billing for your key."
-        )
+    if resp.status_code == 429:
+        # The reply names every limit, daily ones included, even when only a short pause is needed.
+        # The wait it asks for is what tells them apart.
+        asked = re.search(r'"retryDelay":\s*"(\d+)', resp.text)
+        seconds = float(asked.group(1)) if asked else 0.0
+        if seconds > LONG_WAIT or (not asked and "PerDay" in resp.text):
+            raise _DailyLimit(seconds or 3600.0)
+        raise _Retryable(f"HTTP 429: {_error_text(resp)}", seconds + 1 if asked else None)
     if resp.status_code in _RETRYABLE_STATUS:
         retry_after = resp.headers.get("retry-after")
         raise _Retryable(
@@ -186,9 +213,47 @@ def complete(
         raise LLMError(f"Unknown LLM_PROVIDER '{provider}'. Use gemini, openai or ollama.")
     if not is_configured():
         raise LLMError(f"No API key is set for {provider}. Add it to .env and restart the server.")
-    model = model or settings.llm_model
-    last: Exception | None = None
-    for attempt in range(ATTEMPTS):
+    chain = _chain(model or settings.llm_model)
+    overloaded: _Retryable | None = None
+    for place, name in enumerate(chain):
+        if _resting.get(name, 0) > time.time():
+            continue
+        try:
+            # With another model to turn to, don't wait long for a busy one.
+            tries = ATTEMPTS if place == len(chain) - 1 else min(ATTEMPTS, 3)
+            return _ask(caller, name, tries, system, prompt, json_mode, max_tokens, temperature, reason)
+        except _DailyLimit as exc:
+            log.warning("%s: %s, back in %.1f hours", name, exc, exc.seconds / 3600)
+            _resting[name] = time.time() + exc.seconds
+        except _Retryable as exc:
+            overloaded = exc
+    if overloaded is not None:
+        raise LLMError(f"The AI models are overloaded right now ({overloaded}). Retry in a few minutes.")
+    raise AllowanceUsed(min(_resting[n] for n in chain))
+
+
+# When each model's daily allowance comes back, as the provider reported it.
+_resting: dict[str, float] = {}
+# The benchmark turns this on: one named model, no stand-ins and no remembered answers.
+PURE = False
+
+
+def _chain(model: str) -> tuple[str, ...]:
+    if not PURE:
+        for chain in (settings.llm_chain, settings.qc_chain):
+            if chain and model == chain[0]:
+                return chain
+    return (model,)
+
+
+def name_for(model: str) -> str:
+    """The model that is answering for `model` at the moment, for the record on a review."""
+    names = [n for n in _chain(model) if _resting.get(n, 0) <= time.time()]
+    return f"{settings.llm_provider}/{names[0] if names else model}"
+
+
+def _ask(caller, model, tries, system, prompt, json_mode, max_tokens, temperature, reason) -> str:
+    for attempt in range(tries):
         _throttle(model)
         try:
             started = time.monotonic()
@@ -199,13 +264,13 @@ def complete(
                 raise LLMError("The model returned an empty answer. Retry this step.")
             return text
         except _Retryable as exc:
-            last = exc
             log.warning("%s failed, attempt %d: %s", model, attempt + 1, exc)
+            if attempt == tries - 1:
+                raise
             if exc.stalled:
                 reason = False  # reasoning sometimes never ends; a plain answer beats none
-            if attempt < ATTEMPTS - 1:
-                time.sleep(min(exc.retry_after or 4 * (attempt + 1) ** 2, 45))
-    raise LLMError(f"{provider} kept failing after {ATTEMPTS} attempts ({last}). The model may be overloaded. Retry in a few minutes.")
+            time.sleep(min(exc.retry_after or 4 * (attempt + 1) ** 2, 45))
+    raise AssertionError("unreachable")
 
 
 # LaTeX commands whose first letter also makes a JSON escape: \\frac would otherwise become a form feed + "rac".
@@ -233,12 +298,19 @@ def parse_json(text: str, list_key: str | None = None) -> dict[str, Any]:
     raise LLMError("The model's answer was not valid JSON. Retry this step.")
 
 
-def complete_json(system: str, prompt: str, *, list_key: str | None = None, **kwargs: Any) -> dict[str, Any]:
+def complete_json(system: str, prompt: str, *, list_key: str | None = None, remember: bool = False, **kwargs: Any) -> dict[str, Any]:
+    """`remember` reuses the answer when exactly the same question is asked again within a week."""
+    known = answers.key(system, prompt, kwargs.get("model"), kwargs.get("reason")) if remember and not PURE else None
+    if known and (kept := answers.get(known)) is not None:
+        return kept
     ask = prompt
     for attempt in range(JSON_ATTEMPTS):
         text = complete(system, ask, json_mode=True, **kwargs)
         try:
-            return parse_json(text, list_key)
+            data = parse_json(text, list_key)
+            if known:
+                answers.put(known, data)
+            return data
         except LLMError:
             log.warning("answer was not valid JSON (attempt %d, %d characters, ends %r)", attempt + 1, len(text), text[-60:])
             if attempt == JSON_ATTEMPTS - 1:
@@ -288,6 +360,8 @@ def _embed_batch(model: str, texts: list[str], query: bool) -> list[list[float]]
             if settings.llm_provider == "ollama":
                 return _post(f"{settings.ollama_url}/api/embed", {}, {"model": model, "input": texts}, timeout=120)["embeddings"]
             raise LLMError("This provider has no embedding model.")
+        except _DailyLimit as exc:
+            raise LLMError("Today's free allowance for meaning-based search is used up.") from exc
         except _Retryable as exc:
             last = exc
             if attempt < 2:

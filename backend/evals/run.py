@@ -41,6 +41,7 @@ def score(content: str, edits: list[dict], flagged: list[str]) -> dict:
 
 
 def main(name: str, checker: str, model: str) -> None:
+    llm.PURE = True  # exactly this model, with nothing remembered
     out = HERE / "runs" / f"{name}.json"
     done = json.loads(out.read_text()) if out.exists() else {"checker": checker, "model": model, "lessons": {}}
     for path in sorted((HERE / "planted").glob("*.json")):
