@@ -1,6 +1,7 @@
 # The production shape on one machine: API, worker, Postgres and Redis.
 #   docker compose up --build     then open http://localhost:8420
-# Lectern has no sign-in yet, so the port is only open to this computer.
+# Lectern has no sign-in yet, so port 8420 is only open to this computer.
+# To use quizzes on phones, set STUDENT_URL in .env to this computer's address, such as http://192.168.1.20:8421
 x-app: &app
   build: .
   env_file: [{ path: .env, required: false }]
@@ -8,6 +9,8 @@ x-app: &app
     DATABASE_URL: postgresql://lectern:lectern@db:5432/lectern
     REDIS_URL: redis://queue:6379/0
     JOB_BACKEND: celery
+    STUDENT_PORT: 0   # the students service below does this
+    STUDENT_URL: ${STUDENT_URL:-}
 
 services:
   api:
@@ -21,6 +24,12 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+  students:   # the quiz page for phones: the only part other devices can reach
+    <<: *app
+    command: uvicorn app.student:app --host 0.0.0.0 --port 8421
+    ports: ["8421:8421"]
+    depends_on:
+      api: { condition: service_healthy }
   worker: &worker
     <<: *app
     command: celery -A app.worker worker --loglevel=info -Q lessons -n lessons@%h --concurrency=3

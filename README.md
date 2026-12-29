@@ -4,7 +4,7 @@ Lectern researches a topic, writes a cited lesson and has it checked by independ
 
 1. **Write.** A lesson on any subject, level and length, from real sources or your own textbook, with every claim checked and two separate reviews.
 2. **Ask.** A 5-question exit quiz where wrong options reveal specific misunderstandings. A second AI call answers the quiz without seeing the key and flags any disagreement.
-3. **Snap.** Students answer on paper. Photograph the sheets and Lectern reads them with image processing. Photos are never stored or sent to an AI service.
+3. **Collect.** Students answer on their phones with no app, sign-in or name, or on paper. Photograph the sheets and Lectern reads them with image processing. Photos are never stored or sent to an AI service.
 4. **Repair.** For each common misunderstanding: a fact-checked fix for the linked passage and a 5-minute starter for the next class.
 5. **Compare.** A second quiz with new questions shows what changed.
 6. **Remember.** Results stay apart by class. Lectern suggests when to check an idea again, and a mixed quiz re-tests the most overdue ones.
@@ -12,7 +12,7 @@ Lectern researches a topic, writes a cited lesson and has it checked by independ
 
 > **How well does it check facts?** On the five lessons measured with both, the first version caught 20 of 50 planted errors and the current one 49. More lessons are being measured. See [how it was measured and its limits](docs/EVALUATION.md).
 >
-> **Status:** any-topic lessons and the learning loop work through the API and its tests. Their screens are being built. The [design](docs/superpowers/specs/2026-12-29-lectern-learning-loop-design.md) covers what comes next.
+> **Status:** lessons on any topic, themed PDFs and the learning loop all work, with screens for each. The [design](docs/superpowers/specs/2026-12-29-lectern-learning-loop-design.md) covers what comes next.
 
 ---
 
@@ -34,6 +34,15 @@ Open **http://localhost:8420**. Click **Try an example: HTTP requests**, then **
 | `GOOGLE_API_KEY` | Optional | YouTube Data API (durations, views) and Google Books. Without it, YouTube search with oEmbed checks and Open Library are used. |
 | `QC_MODEL` | Optional | A different model for the two reviewers than for the writer. |
 | `LLM_REQUESTS_PER_MINUTE` | Optional | Pace requests to stay inside free-tier limits (about 10 for free Gemini). |
+
+### Quizzes on phones
+
+Open a lesson's **Class** tab, make a quiz and press **Open the quiz on phones**. Students on the same Wi-Fi scan the code or type the short address.
+
+- Phones connect to a separate server on port 8421 that can only show a quiz and accept answers. The main app stays on this computer, because it has no sign-in.
+- Right answers are hidden until you close the quiz, unless you choose otherwise. A quiz left open closes itself after 24 hours.
+- No names are taken. One phone can answer once; someone determined could get around that by clearing their browser.
+- If phones can't connect, your firewall may be blocking port 8421, or the Wi-Fi may stop devices from reaching each other, which is common on school and guest networks. A phone hotspot works. Otherwise use the paper sheets.
 
 To run the tests: `cd backend && .venv/bin/python -m pytest`. Set `TEST_DATABASE_URL` to run them on Postgres.
 

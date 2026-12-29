@@ -83,7 +83,7 @@ def add_response(quiz_id: str, sheet_no: str, answers: dict, review: dict, class
         seen = conn.execute(sa.select(c.id).where(c.quiz_id == quiz_id, c.sheet_no == sheet_no).limit(1)).first()
         row = {
             "id": db.new_id(), "quiz_id": quiz_id, "sheet_no": sheet_no, "status": "duplicate" if seen else "counted",
-            "answers": answers, "review": review, "created_at": time.time(), "class_id": class_id,
+            "answers": answers, "review": review, "created_at": time.time(), "source": "sheet", "class_id": class_id,
         }
         conn.execute(responses.insert().values(**row))
     return row

@@ -42,6 +42,8 @@ class Settings:
     database_url: str
     job_backend: str
     redis_url: str
+    student_port: int
+    student_url: str
 
 
 def database_url(url: str, db_path: Path) -> str:
@@ -65,6 +67,10 @@ def load_settings() -> Settings:
         rpm = int(_env("LLM_REQUESTS_PER_MINUTE", "0") or 0)
     except ValueError:
         rpm = 0
+    try:
+        student_port = int(_env("STUDENT_PORT", "8421"))
+    except ValueError:
+        student_port = 8421
     return Settings(
         llm_provider=provider,
         llm_model=model,
@@ -81,6 +87,8 @@ def load_settings() -> Settings:
         database_url=database_url(_env("DATABASE_URL"), db_path),
         job_backend=_env("JOB_BACKEND", "thread").lower(),
         redis_url=_env("REDIS_URL", "redis://localhost:6379/0"),
+        student_port=student_port,
+        student_url=_env("STUDENT_URL").rstrip("/"),
     )
 
 

@@ -363,7 +363,8 @@ def read_results(quiz_id: str, class_id: ClassId = None) -> dict[str, Any]:
         "class_id": class_id,
         "classes": by_class,
         **analysis,
-        "sheets": len(counted),
+        "sheets": sum(1 for r in counted if r["source"] == "sheet"),
+        "phones": sum(1 for r in counted if r["source"] == "phone"),
         "totals": totals,
         "excluded": found["excluded"],
         "to_settle": [

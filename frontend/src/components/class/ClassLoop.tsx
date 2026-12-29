@@ -6,6 +6,7 @@ import { Icon } from '../Icon'
 import { Pill } from '../Pill'
 import { Collect } from './Collect'
 import { Ideas } from './Ideas'
+import { Phones } from './Phones'
 import { QuizStage } from './QuizStage'
 import { Repairs } from './Repairs'
 import { Results } from './Results'
@@ -170,6 +171,16 @@ export function ClassLoop({ lesson, dirty, onLesson, onIssue }: {
               results={results}
               locked={scanning > 0}
               scanning={scanning}
+              phones={
+                <Phones
+                  key={quiz.id}
+                  quizId={quiz.id}
+                  title={lesson.title}
+                  locked={scanning > 0}
+                  onUsed={() => run(null, async () => { const q = await loop.quiz(quiz.id); swapQuiz(q); await readResults(q) })}
+                  onAnswers={() => { loop.results(quiz.id).then(setResults, () => undefined) }}
+                />
+              }
               outcomes={outcomes}
               onPrint={(n) => run(null, async () => {
                 const url = URL.createObjectURL(await loop.sheets(quiz.id, n))

@@ -7,6 +7,8 @@ os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "test.db")
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "")
 os.environ["LLM_PROVIDER"] = "ollama"
 os.environ["JOB_BACKEND"] = "thread"
+os.environ["STUDENT_PORT"] = "0"  # tests that need the students' server start their own
+os.environ["STUDENT_URL"] = "http://192.168.1.20:8421"
 
 import pytest  # noqa: E402
 

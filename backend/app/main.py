@@ -13,7 +13,9 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import checks, course_api, db, documents, export, library_api, llm, locale_data, loop_api, loop_db, pdf_api, pipeline, timing
+from . import (
+    checks, course_api, db, documents, export, library_api, llm, locale_data, loop_api, loop_db, pdf_api, phones, pipeline, student, timing,
+)
 from .config import ROOT, settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -25,8 +27,10 @@ async def lifespan(_: FastAPI):
     stop = threading.Event()
     _tidy(startup=True)
     threading.Thread(target=_tidy_hourly, args=(stop,), daemon=True).start()
+    student.resume()
     yield
     stop.set()
+    student.stop()
 
 
 def _tidy(startup: bool = False) -> None:
@@ -47,6 +51,7 @@ def _tidy_hourly(stop: threading.Event) -> None:
 app = FastAPI(title="Lectern", lifespan=lifespan)
 app.include_router(loop_api.router)
 app.include_router(pdf_api.router)
+app.include_router(phones.teacher)
 app.include_router(library_api.router)
 app.include_router(course_api.router)
 

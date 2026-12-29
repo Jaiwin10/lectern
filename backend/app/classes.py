@@ -9,7 +9,7 @@ from typing import Any
 import sqlalchemy as sa
 
 from . import db, jobs, loop_db
-from .schema import classes, courses, quizzes, responses
+from .schema import classes, courses, links, quizzes, responses
 
 NO_CLASS = "none"  # asks for answers that belong to no class; None asks for everyone
 
@@ -67,6 +67,7 @@ def delete(class_id: str) -> bool:
         conn.execute(responses.update().where(responses.c.class_id == class_id).values(class_id=None))
         conn.execute(quizzes.update().where(quizzes.c.class_id == class_id).values(class_id=None))
         conn.execute(courses.update().where(courses.c.class_id == class_id).values(class_id=None))
+        conn.execute(links.update().where(links.c.class_id == class_id).values(class_id=None))
         for q in db.many(conn, sa.select(quizzes.c.id, quizzes.c.totals, quizzes.c.class_totals).with_for_update()):
             if class_id in q["class_totals"]:
                 rest = {k: v for k, v in q["class_totals"].items() if k != class_id}

@@ -4,8 +4,8 @@ from alembic import op
 
 from app.schema import json_type
 
-revision = "0004"
-down_revision = "0003"
+revision = "0005"
+down_revision = "0004"
 branch_labels = None
 depends_on = None
 
@@ -42,6 +42,7 @@ def upgrade() -> None:
     )
     with op.batch_alter_table("responses") as batch:
         batch.add_column(sa.Column("class_id", sa.Text))
+    op.add_column("links", sa.Column("class_id", sa.Text))
     with op.batch_alter_table("quizzes") as batch:
         batch.add_column(sa.Column("class_totals", json_type(), nullable=False, server_default="{}"))
         batch.add_column(sa.Column("kind", sa.Text, nullable=False, server_default="lesson"))
@@ -59,6 +60,8 @@ def downgrade() -> None:
         batch.drop_column("class_id")
         batch.drop_column("kind")
         batch.drop_column("class_totals")
+    with op.batch_alter_table("links") as batch:
+        batch.drop_column("class_id")
     with op.batch_alter_table("responses") as batch:
         batch.drop_column("class_id")
     for table in ("derived", "courses", "classes"):
