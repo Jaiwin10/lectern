@@ -1,4 +1,4 @@
-import type { LessonSummary, StepName } from './types'
+import type { LessonSummary, Step, StepName } from './types'
 
 export function ago(ts: number | null | undefined): string {
   if (!ts) return ''
@@ -27,9 +27,16 @@ export function duration(sec?: number | null): string {
 
 export const STEP_ORDER: StepName[] = ['research', 'draft', 'qc_facts', 'qc_teaching']
 
+/** The planning step, which older lessons don't have. */
+export const planStep = (l: Pick<LessonSummary, 'steps'>) => (l.steps as Record<string, Step | undefined>).plan
+
 /** One short phrase for the sidebar. */
 export function lessonState(l: Pick<LessonSummary, 'steps'>): { label: string; tone: 'busy' | 'bad' | 'ok' | 'idle' } {
   const steps = STEP_ORDER.map((s) => l.steps[s])
+  const plan = planStep(l)
+  if (plan && ['running', 'pending'].includes(plan.status)) return { label: 'Planning…', tone: 'busy' }
+  if (plan?.status === 'failed') return { label: 'Needs attention', tone: 'bad' }
+  if (plan?.status === 'done' && steps.every((s) => s.status === 'idle')) return { label: 'Plan ready', tone: 'idle' }
   if (steps.some((s) => s.status === 'running' || s.status === 'pending')) {
     const running = STEP_ORDER.find((s) => l.steps[s].status === 'running')
     const label = { research: 'Researching', draft: 'Writing', qc_facts: 'Fact-checking', qc_teaching: 'Reviewing' }

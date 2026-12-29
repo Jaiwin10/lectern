@@ -5,7 +5,7 @@ import { GoLink, useGo } from '../fx/go'
 import { findPassage, paintMarks } from '../fx/mark'
 import { isCalm } from '../fx/motion'
 import type { Layer, Lesson, LessonSummary, StepName } from '../types'
-import { STEP_ORDER, readStorage, writeStorage } from '../util'
+import { STEP_ORDER, planStep, readStorage, writeStorage } from '../util'
 import { Editor } from './Editor'
 import { ClassLoop } from './class/ClassLoop'
 import { Glass } from './Glass'
@@ -13,6 +13,7 @@ import { History } from './History'
 import { Issues, keyOf, type Rec } from './Issues'
 import { Menu } from './Menu'
 import { Pill } from './Pill'
+import { Plan } from './Plan'
 import { PdfStudio } from './PdfStudio'
 import { Preview } from './Preview'
 import { Ruler } from './Ruler'
@@ -21,6 +22,7 @@ import { Sources } from './Sources'
 import { Steps } from './Steps'
 
 const DETAILS = [
+  { key: 'plan', label: 'Plan' },
   { key: 'sources', label: 'Sources' },
   { key: 'facts', label: 'Fact check' },
   { key: 'teaching', label: 'Teaching review' },
@@ -54,7 +56,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
       const l = await api.lesson(id)
       setLesson(l)
       setLoadError(null)
-      const status = STEP_ORDER.map((s) => l.steps[s].status).join()
+      const status = [planStep(l)?.status, ...STEP_ORDER.map((s) => l.steps[s].status)].join()
       if (status !== lastStatus.current) {
         lastStatus.current = status
         onChanged()
@@ -86,7 +88,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
   }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const polling =
-    !!lesson && (lesson.busy || STEP_ORDER.some((s) => ['running', 'pending'].includes(lesson.steps[s].status)))
+    !!lesson && (lesson.busy || ['running', 'pending'].includes(planStep(lesson)?.status ?? '') || STEP_ORDER.some((s) => ['running', 'pending'].includes(lesson.steps[s].status)))
   useEffect(() => {
     if (!polling) return
     const timer = window.setInterval(load, 1500)
@@ -184,7 +186,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
     }
   }
 
-  const run = async (step: StepName) => {
+  const run = async (step: StepName | 'plan', acceptThin = false) => {
     if (!lesson) return
     if (step === 'draft' && lesson.content) {
       const ok = window.confirm('Write a new draft from the same research? The current text stays in History.')
@@ -192,7 +194,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
     }
     setActionError(null)
     try {
-      setLesson(await api.run(lesson.id, step))
+      setLesson(await api.run(lesson.id, step, acceptThin))
       onChanged()
     } catch (e) {
       setActionError(errorText(e))
@@ -273,6 +275,11 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
   const unreviewed = !lesson.qc_facts && !lesson.qc_teaching && !waiting ? 'The reviews have not run yet.' : null
   const stale = !waiting && (['facts', 'teaching'] as const).filter((l) => lesson[l === 'facts' ? 'qc_facts' : 'qc_teaching']?.stale)
 
+  // The teacher asked to see the plan first, and nothing has been researched yet.
+  const shaping = !!lesson.plan && !lesson.content && !polling && lesson.steps.research.status === 'idle'
+  const planFailed = !lesson.content && planStep(lesson)?.status === 'failed'
+  const tooFew = !lesson.content && lesson.steps.research.status === 'failed' && !!lesson.research?.thin
+
   return (
     <>
       {head(
@@ -317,7 +324,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
       <ClassLoop key={lesson.id} lesson={lesson} dirty={dirty} onLesson={load} onIssue={(i, a) => issueAction('class', i, a)} />
     )}
     <div className="page lesson-body">
-      {!allDone && (tab !== 'class' || !allDrafted) && <Steps lesson={lesson} onRun={run} busy={lesson.busy} />}
+      {!allDone && !shaping && !planFailed && !tooFew && (tab !== 'class' || !allDrafted) && <Steps lesson={lesson} onRun={run} busy={lesson.busy} />}
 
       {loadError && (
         <div className="notice warn">
@@ -333,7 +340,28 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
         </div>
       )}
 
-      {tab === 'lesson' && (
+      {lesson.content && lesson.research?.thin && tab === 'lesson' && (
+        <div className="notice warn"><p><b>Few reliable sources were found for this topic.</b> Check the facts with extra care before you teach it.</p></div>
+      )}
+      {lesson.content && lesson.plan?.ask_country && tab === 'lesson' && (
+        <div className="notice"><p>{lesson.plan.country_note}</p><GoLink kind="tab" className="btn" to={`/lessons/${lesson.id}/plan`}>Choose the country</GoLink></div>
+      )}
+      {planFailed && (
+        <div className="notice bad"><p>The lesson couldn’t be planned. {planStep(lesson)?.error}</p><button className="btn" onClick={() => run('plan')}>Plan it again</button></div>
+      )}
+      {tooFew && tab === 'lesson' && (
+        <div className="too-few">
+          <h2 className="big">Not enough good sources to write this safely</h2>
+          <p>{lesson.steps.research.error?.replace(/ Add your own material.*/, '')}</p>
+          <div className="actions">
+            <GoLink className="btn primary large" to="/new">Start again with your own files</GoLink>
+            <button className="btn large" onClick={() => run('research', true)}>Write it with a warning</button>
+          </div>
+          <Sources lesson={lesson} busy={lesson.busy} onRerun={() => run('research')} />
+        </div>
+      )}
+      {(shaping ? tab === 'lesson' || tab === 'plan' : tab === 'plan') && <Plan key={`${lesson.id}-${lesson.steps.draft.finished_at}`} lesson={lesson} onLesson={(l) => { setLesson(l); onChanged(); go(`/lessons/${l.id}`) }} />}
+      {tab === 'lesson' && !shaping && !planFailed && !tooFew && (
         <Editor
           lesson={lesson}
           value={draft ?? lesson.content}

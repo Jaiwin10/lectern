@@ -9,6 +9,7 @@ import { Check } from './Check'
 import { Features } from './Features'
 import { Glass, type GlassHandle } from './Glass'
 import { LessonIndex } from './Library'
+import { SetupRow, useSetup } from './Setup'
 import { TopicBubbles } from './TopicBubbles'
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1).replace(/\.$/, '')
@@ -24,6 +25,9 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
   const [title, setTitle] = useState(TOPICS[0].title)
   const [objective, setObjective] = useState(lower(TOPICS[0].objective))
   const [audience, setAudience] = useState('')
+  const [setup, setSetup] = useSetup()
+  const [first, setFirst] = useState(false)
+  const press = useRef<HTMLElement>(null)
   const [fields, setFields] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
@@ -53,7 +57,7 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
     if (Object.keys(local).length) return
     setSending(true)
     try {
-      const lesson = await api.create(title.trim(), upper(objective.trim()).replace(/[^.!?]$/, '$&.'), audience.trim())
+      const lesson = await api.create(title.trim(), upper(objective.trim()).replace(/[^.!?]$/, '$&.'), { ...setup, audience: audience.trim(), review_plan: first })
       onCreated()
       go(`/lessons/${lesson.id}`)
     } catch (err) {
@@ -66,7 +70,7 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
 
   return (
     <>
-      <section className="press" data-ground="red">
+      <section className="press" data-ground="red" ref={press}>
         <Glass ref={glass} text={title} foot={foot} top={84} span={0.62} />
         <TopicBubbles glass={glass} form={foot} picked={pick} onPick={roll} />
         <form ref={foot} className="grid press-form" onSubmit={(e) => { e.preventDefault(); submit() }}>
@@ -79,9 +83,10 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
             <Blank label="What students will be able to do" value={objective} onChange={setObjective} placeholder="explain, compare or build something" invalid={fields.objective} onEnter={submit} />
             .
           </h1>
+          <SetupRow status={status} setup={setup} onChange={setSetup} drop={press} />
           <div className="press-go">
             <button className="btn huge" type="submit" disabled={sending || noKey}>
-              {sending ? 'Starting…' : 'Write this lesson'}
+              {sending ? 'Starting…' : first ? 'Plan this lesson' : 'Write this lesson'}
             </button>
             {problem ? (
               <p className="error" id="say-error" role="alert">{problem}</p>
@@ -90,8 +95,9 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
                 Add an API key for {status.llm.provider} to the <code>.env</code> file, then restart Lectern.
               </p>
             ) : (
-              <p>Type over any underlined words, or press a bubble. You get 45 minutes of lesson in about two.</p>
+              <p>Type over any underlined words, or press a bubble. It reads its sources first, so a lesson takes a few minutes.</p>
             )}
+            <label className="switch plan-first"><input type="checkbox" checked={first} onChange={(e) => setFirst(e.target.checked)} /><span aria-hidden="true" />Show me the plan first</label>
           </div>
         </form>
       </section>

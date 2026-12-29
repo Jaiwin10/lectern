@@ -24,6 +24,10 @@ function doneText(lesson: Lesson, step: StepName): string {
     case 'draft':
       return lesson.timing ? `${lesson.timing.words.toLocaleString()} words, about ${Math.round(lesson.timing.estimated_total)} min` : 'Done'
     case 'qc_facts':
+      if (lesson.qc_facts?.counts) {
+        const c = lesson.qc_facts.counts, all = Object.values(c).reduce((a, b) => a + b, 0)
+        return `${(c.supported ?? 0) + (c.well_established ?? 0)} of ${all} claims sound`
+      }
       return lesson.qc_facts?.score != null ? `${lesson.qc_facts.score}% of claims sound` : 'Done'
     case 'qc_teaching':
       return lesson.qc_teaching?.score != null ? `Rubric ${lesson.qc_teaching.score} / 5` : 'Done'

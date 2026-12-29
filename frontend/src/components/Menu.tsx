@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
 
 /** A button that opens a short list of links. Closes on Escape, outside click or choice. */
-export function Menu({ label, children, active }: { label: string; children: React.ReactNode; active?: boolean }) {
+export function Menu({ label, children, active, up, wide }: { label: string; children: React.ReactNode; active?: boolean; up?: boolean; wide?: boolean }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const btn = useRef<HTMLButtonElement>(null)
@@ -27,7 +27,7 @@ export function Menu({ label, children, active }: { label: string; children: Rea
         {label} <Icon name="down" size={14} />
       </button>
       {open && (
-        <div className="menu-list" onClick={(e) => (e.target as Element).closest('a,button') && setOpen(false)}>
+        <div className={`menu-list ${up ? 'up' : ''} ${wide ? 'wide' : ''}`} onClick={(e) => (e.target as Element).closest('a,button') && setOpen(false)}>
           {children}
         </div>
       )}
