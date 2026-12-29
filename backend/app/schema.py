@@ -49,6 +49,8 @@ lessons = sa.Table(
     sa.Column("country", sa.Text, nullable=False, server_default=""),
     sa.Column("plan", json_type()),
     sa.Column("document_ids", json_type()),  # the teacher's own material used for this lesson
+    sa.Column("course_id", sa.Text),
+    sa.Column("taught_before", json_type()),  # what the course covered earlier, and what is still weak
 )
 
 versions = sa.Table(
@@ -106,6 +108,9 @@ quizzes = sa.Table(
     sa.Column("version_id", sa.Integer),                 # lesson version that was taught
     sa.Column("created_at", sa.Double, nullable=False),
     sa.Column("frozen_at", sa.Double),
+    sa.Column("class_totals", json_type(), nullable=False, server_default="{}"),  # typed counts by class id
+    sa.Column("kind", sa.Text, nullable=False, server_default="lesson"),          # lesson, or review across lessons
+    sa.Column("class_id", sa.Text),                                               # the class a review quiz was made for
     sa.Index("quizzes_lesson", "lesson_id", "created_at"),
 )
 
@@ -118,6 +123,7 @@ responses = sa.Table(
     sa.Column("answers", json_type(), nullable=False),   # {"Q1": "A" or null}; unsettled ones are absent
     sa.Column("review", json_type(), nullable=False),    # {"Q2": {"marks": [...], "crop": "data:..."}}
     sa.Column("created_at", sa.Double, nullable=False),
+    sa.Column("class_id", sa.Text),
     sa.Index("responses_quiz", "quiz_id", "sheet_no"),
 )
 
@@ -148,4 +154,36 @@ chunks = sa.Table(
     sa.Column("text", sa.Text, nullable=False),
     sa.Column("embedding", vector_type()),
     sa.Index("chunks_document", "document_id", "id"),
+)
+
+classes = sa.Table(
+    "classes", metadata,
+    sa.Column("id", sa.Text, primary_key=True),
+    sa.Column("name", sa.Text, nullable=False),
+    sa.Column("created_at", sa.Double, nullable=False),
+)
+
+courses = sa.Table(
+    "courses", metadata,
+    sa.Column("id", sa.Text, primary_key=True),
+    sa.Column("title", sa.Text, nullable=False),
+    sa.Column("syllabus", sa.Text, nullable=False),
+    sa.Column("settings", json_type(), nullable=False),  # level, minutes, language, country, document_ids
+    sa.Column("entries", json_type(), nullable=False),   # [{id, title, objective, needs: [ids], lesson_id}]
+    sa.Column("class_id", sa.Text),
+    sa.Column("created_at", sa.Double, nullable=False),
+    sa.Column("updated_at", sa.Double, nullable=False),
+)
+
+derived = sa.Table(
+    "derived", metadata,
+    sa.Column("id", sa.Text, primary_key=True),
+    lesson_fk(),
+    sa.Column("kind", sa.Text, nullable=False),          # support, stretch, notes, worksheet, slides
+    sa.Column("content", sa.Text, nullable=False, server_default=""),
+    sa.Column("slides", json_type()),
+    sa.Column("notes", json_type(), nullable=False),     # differences from the lesson the teacher should look at
+    sa.Column("content_hash", sa.Text, nullable=False),  # the lesson text it was made from
+    sa.Column("created_at", sa.Double, nullable=False),
+    sa.UniqueConstraint("lesson_id", "kind", name="derived_once"),
 )

@@ -35,7 +35,10 @@ def tested_in(questions: list[dict[str, Any]]) -> Counter:
     )
 
 
-def problems(questions: list[dict[str, Any]], misconceptions: list[dict[str, Any]], parent: list[dict[str, Any]] | None = None) -> list[str]:
+def problems(
+    questions: list[dict[str, Any]], misconceptions: list[dict[str, Any]], parent: list[dict[str, Any]] | None = None,
+    seen: list[dict[str, Any]] | None = None,
+) -> list[str]:
     found = []
     known = {m["id"]: m["text"] for m in misconceptions}
     if len(known) != TARGETS:
@@ -73,9 +76,9 @@ def problems(questions: list[dict[str, Any]], misconceptions: list[dict[str, Any
         for mid, text in known.items():
             if counts[mid] != before[mid]:
                 found.append(f"“{text}” is tested by {counts[mid]} question(s); the first quiz used {before[mid]}.")
-        old = {_norm(q["text"]) for q in parent}
-        if any(_norm(q["text"]) in old for q in questions):
-            found.append("A question repeats one from the first quiz.")
+    old = {_norm(q["text"]) for q in [*(parent or []), *(seen or [])]}
+    if any(_norm(q["text"]) in old for q in questions):
+        found.append("A question repeats one from an earlier quiz.")
     return found
 
 
@@ -214,7 +217,7 @@ def review(lesson: dict[str, Any], questions: list[dict[str, Any]], labels: dict
     try:
         data = llm.complete_json(
             loop_prompts.CHECK_SYSTEM, loop_prompts.review_prompt(lesson, questions, labels),
-            model=settings.qc_model, temperature=0.1,
+            model=settings.qc_model, temperature=0.1, reason=True, list_key="questions",
         )
     except llm.LLMError:
         data = {}
@@ -244,24 +247,69 @@ def generate(lesson_id: str, parent_id: str | None = None) -> dict[str, Any]:
     parent = None
     if parent_id:
         parent = loop_db.get_quiz(parent_id)
-        if parent is None or parent["lesson_id"] != lesson_id or parent["parent_id"] or not parent["frozen_at"]:
+        if parent is None or parent["lesson_id"] != lesson_id or parent["parent_id"] or parent["kind"] != "lesson" or not parent["frozen_at"]:
             raise QuizError("Use the first quiz with your class before making a second one.")
         targets = parent["misconceptions"]
     else:
         targets = [{k: m[k] for k in ("id", "text", "heading", "excerpt")} for m in loop_db.list_misconceptions(lesson_id)]
     if len(targets) != TARGETS:
         raise QuizError(f"Choose {TARGETS} misunderstandings first.")
-    labels = {f"M{i}": m for i, m in enumerate(targets, 1)}
     before = parent["questions"] if parent else None
-    counts = {label: tested_in(before)[m["id"]] for label, m in labels.items()} if before else None
-    prompt = loop_prompts.quiz_prompt(lesson, labels, counts, before or [])
+    counts = tested_in(before) if before else None
+    # A third quiz mustn't repeat the second one either.
+    siblings = [q for z in loop_db.list_quizzes(lesson_id) if parent and z["parent_id"] == parent["id"] for q in z["questions"]]
+    questions, warnings = _write(lesson, targets, counts, before, siblings)
+    return {"quiz_id": loop_db.create_quiz(lesson_id, questions, targets, parent_id, warnings), "warnings": len(warnings)}
+
+
+@jobs.handler("review_quiz")
+def generate_review(lesson_id: str, class_id: str | None = None) -> dict[str, Any]:
+    """One quiz that checks the three most overdue misunderstandings again, across lessons."""
+    from . import memory
+
+    picked = [e for e in memory.timeline(class_id) if e["due"]] or memory.timeline(class_id)
+    if len(picked) < TARGETS:
+        raise QuizError(f"A review needs {TARGETS} misunderstandings that this class has been tested on. There are {len(picked)} so far.")
+    picked = picked[:TARGETS]
+    targets = [
+        {"id": e["misconception_id"], **{k: e[k] for k in ("text", "heading", "excerpt", "lesson_id", "lesson_title")}} for e in picked
+    ]
+    wanted = {t["id"] for t in targets}
+    parts, web, seen = [], [], []
+    for source in dict.fromkeys(t["lesson_id"] for t in targets):
+        other = db.get_lesson(source)
+        if other is None:
+            continue
+        parts.append(f"# {other['title']}\n{other['content']}")
+        web += (other["research"] or {}).get("web", [])[:4]
+        seen += [q for z in loop_db.list_quizzes(source) for q in z["questions"] if wanted & {o["misconception_id"] for o in q["options"]}]
+    home = _lesson_with_text(lesson_id)
+    # Source IDs repeat between lessons, so the citations are dropped and the sources renumbered.
+    mixed = {
+        **home, "title": "Review: " + ", ".join(dict.fromkeys(t["lesson_title"] for t in targets)),
+        "objective": "Check whether earlier misunderstandings have stayed away.",
+        "content": re.sub(r"\s*\[[SBV]\d+\]", "", "\n\n".join(parts)),
+        "research": {"web": [{**s, "id": f"S{i}"} for i, s in enumerate(web, 1)]},
+    }
+    questions, warnings = _write(mixed, targets, None, None, seen)
+    quiz_id = loop_db.create_quiz(lesson_id, questions, targets, None, warnings, kind="review", class_id=class_id)
+    return {"quiz_id": quiz_id, "warnings": len(warnings)}
+
+
+def _write(lesson, targets, counts, before, seen) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """Write a quiz, check it against the rules and an independent answer, and keep the best attempt."""
+    labels = {f"M{i}": m for i, m in enumerate(targets, 1)}
+    wanted = {label: counts[m["id"]] for label, m in labels.items()} if counts else None
+    prompt = loop_prompts.quiz_prompt(lesson, labels, wanted, [*(before or []), *seen])
     wrong: list[str] = []
     best: tuple[list, list] | None = None  # (questions, warnings) with the fewest warnings so far
     for _ in range(ATTEMPTS):
         extra = "\n\nYour last attempt had these problems. Fix them:\n- " + "\n- ".join(wrong) if wrong else ""
-        data = llm.complete_json(loop_prompts.DESIGNER_SYSTEM, prompt + extra, model=settings.llm_model, temperature=0.4)
+        data = llm.complete_json(
+            loop_prompts.DESIGNER_SYSTEM, prompt + extra, model=settings.llm_model, temperature=0.4, list_key="questions",
+        )
         questions = _parse(data, labels)
-        wrong = problems(questions, targets, before)
+        wrong = problems(questions, targets, before, seen)
         if wrong:
             continue
         # Shuffle before the check, so the right answer's usual position gives nothing away.
@@ -274,8 +322,7 @@ def generate(lesson_id: str, parent_id: str | None = None) -> dict[str, Any]:
         texts = {q["id"]: q["text"] for q in questions}
         wrong = [f"“{texts[w['question_id']]}”: {w['note']}" for w in warnings]
     if best:
-        quiz_id = loop_db.create_quiz(lesson_id, best[0], targets, parent_id, best[1])
-        return {"quiz_id": quiz_id, "warnings": len(best[1])}
+        return best
     raise QuizError("The AI couldn't write a quiz that follows the rules. " + wrong[0] + " Try again.")
 
 
