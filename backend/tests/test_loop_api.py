@@ -118,6 +118,7 @@ def test_whole_loop(client, lid):
     photos += [("files", ("cat.jpg", b"not a photo", "image/jpeg")), ("files", ("again.jpg", photos[0][1][1], "image/jpeg"))]
     body = client.post(f"{base}/scans", files=photos).json()
     assert [f["status"] for f in body["files"]] == ["read", "read", "read", "check", "failed", "duplicate"]
+    assert body["files"][3]["message"] == "1 unclear answer to check."
     r = body["results"]
     assert (r["sheets"], len(r["to_settle"]), len(r["duplicates"])) == (4, 1, 1)
     top = r["findings"][0]

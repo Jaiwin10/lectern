@@ -41,7 +41,8 @@ def fit_minutes(sections: list[dict[str, Any]], minutes: int, reading_share: flo
     """Make the plan add up, and keep reading from crowding out the time students spend working."""
     active = [i for i, s in enumerate(sections) if s["kind"] in ACTIVE_KINDS]
     reading = [i for i in range(len(sections)) if i not in active]
-    wanted = [max(float(s["minutes"]), 1.0) for s in sections]
+    # An opening or a recap that runs long is reading for its own sake. Give that time to the ideas.
+    wanted = [min(max(float(s["minutes"]), 1.0), 3.0 if s["kind"] in ("hook", "recap") else 120.0) for s in sections]
     total = sum(wanted)
     read = round(minutes * sum(wanted[i] for i in reading) / total) if active else minutes
     if active and reading:
