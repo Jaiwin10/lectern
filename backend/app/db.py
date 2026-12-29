@@ -23,6 +23,7 @@ from .scope import mine, owner
 from .schema import jobs, lessons, versions
 
 STEPS = ("plan", "research", "draft", "qc_facts", "qc_teaching")
+MATERIAL = "material"  # a sixth step, only on lessons that also make slides, a worksheet and so on
 STALE_AFTER = 45 * 60  # a claim older than this belongs to a worker that died
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 _BACKEND = Path(__file__).resolve().parents[1]
@@ -104,18 +105,19 @@ def ping() -> None:
 
 # ---------------------------------------------------------------- lessons
 
-def _empty_steps() -> dict[str, dict[str, Any]]:
-    return {s: {"status": "idle", "error": None, "started_at": None, "finished_at": None} for s in STEPS}
+def _empty_steps(material: bool = False) -> dict[str, dict[str, Any]]:
+    names = (*STEPS, MATERIAL) if material else STEPS
+    return {s: {"status": "idle", "error": None, "started_at": None, "finished_at": None} for s in names}
 
 
 def create_lesson(title: str, objective: str, audience: str, **settings_: Any) -> dict[str, Any]:
-    """`settings_` may hold level, minutes, language, country and document_ids."""
+    """`settings_` may hold level, minutes, language, country, document_ids and also."""
     now = time.time()
     lesson_id = new_id()
     with write() as conn:
         conn.execute(lessons.insert().values(
             id=lesson_id, title=clean(title), objective=clean(objective), audience=clean(audience),
-            content="", steps=_empty_steps(), owner_id=owner(), created_at=now, updated_at=now, **clean(settings_),
+            content="", steps=_empty_steps(bool(settings_.get("also"))), owner_id=owner(), created_at=now, updated_at=now, **clean(settings_),
         ))
     return get_lesson(lesson_id)  # type: ignore[return-value]
 

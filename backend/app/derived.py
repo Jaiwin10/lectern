@@ -25,6 +25,7 @@ from .timing import MINUTES, bare, split_sections
 
 ANSWERS_MARK = "=====ANSWERS====="
 MAX_SLIDES = 24
+NAMES = {"support": "easier version", "stretch": "harder version", "notes": "study notes", "worksheet": "worksheet", "slides": "slides"}
 
 
 class DerivedError(jobs.JobError):

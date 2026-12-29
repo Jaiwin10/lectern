@@ -101,7 +101,7 @@ To develop the frontend with hot reload: run `./start.sh`, then `cd frontend && 
 ## How it works
 
 ```
- title + objective + level + length + language      your textbook or notes (optional)
+ any topic (level, length, language and objective are optional)      your textbook or notes
         │                                                     │
         ▼                                                     │
  1. Plan        sections and minutes, content forms, questions that need evidence,
@@ -118,6 +118,8 @@ To develop the frontend with hot reload: run `./start.sh`, then `cd frontend && 
     every claim, section           never sees the sources
     by section
         └──────────────┬───────────────┘
+                       ▼
+ 6. Material    slides, worksheet, study notes, easier or harder version: the ones you ticked
                        ▼
      Review · edit · export · exit quiz · results · repair
 ```
@@ -198,7 +200,9 @@ Each issue quotes the exact passage and proposes replacement text, so **Apply ch
 
 | Situation | What happens |
 |---|---|
-| Empty or too-short title or objective | Checked in the form and again on the server, with a message next to the field |
+| Empty topic, or an objective of under four words | Checked in the form or on the server, with a message under the search bar |
+| A bare or misspelt topic, such as "teach me about pythagorus for class 8" | The plan corrects the title and chooses an objective that fits one lesson |
+| Slides, worksheet or notes can't be made | The lesson is kept. **Retry this step** makes only what is missing |
 | No API key | The form explains which key is missing. Nothing is queued |
 | The model reasons for over two minutes | That passage is asked again without reasoning |
 | Rate limit, 5xx error or timeout from the LLM | Up to 7 attempts with growing waits (respects `Retry-After`), then a readable error and **Retry** |

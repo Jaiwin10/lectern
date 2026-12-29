@@ -85,7 +85,7 @@ function fit(ctx: CanvasRenderingContext2D, text: string, w: number, h: number) 
   return best
 }
 
-export interface PaneOptions { still: boolean; margin: number; top: number; seed?: number; dim?: number; span?: number }
+export interface PaneOptions { still: boolean; margin: number; top: number; seed?: number; dim?: number }
 
 export class GlassPane {
   private gl: WebGLRenderingContext
@@ -146,7 +146,7 @@ export class GlassPane {
     const room = this.h - this.foot - this.o.top
     if (this.text.trim() && room > 40) {
       ctx.scale(s, s)
-      const { size, lines } = fit(ctx, this.text, this.w * (this.w < 900 ? 1 : this.o.span ?? 1) - this.o.margin * 2, room)
+      const { size, lines } = fit(ctx, this.text, this.w - this.o.margin * 2, room)
       ctx.font = `${WEIGHT} ${size}px ${FAMILY}`
       ctx.letterSpacing = `${-size * 0.03}px`
       // Sit on the sentence below, so the two read as one thing.
@@ -186,14 +186,6 @@ export class GlassPane {
     if (!this.o.still) this.rough = Math.max(this.rough, 0.55)
     this.wake()
   }
-  /** Up to 12 bubbles as x, y, radius, fill (0 clear, 1 solid white). */
-  setBubbles(b: { x: number; y: number; r: number; fill: number }[]) {
-    b.slice(0, 12).forEach((v, i) => this.bub.set([v.x, v.y, v.r, v.fill], (i + 1) * 4))
-    this.bub.fill(0, (Math.min(b.length, 12) + 1) * 4)
-    if (!this.raf && this.w) this.draw()
-  }
-  /** Size of the bubble under the pointer. */
-  lens = 1
   /** 0 is all glass, 1 is all clear, sweeping from the left. */
   setClear(v: number) { this.clearTo = v <= 0 ? -0.1 : v * 1.1; if (this.o.still) this.clear = this.clearTo; this.wake() }
   move(x: number, y: number) {
@@ -254,7 +246,7 @@ export class GlassPane {
     gl.uniform1f(u.dim, this.o.dim ?? 1)
     gl.uniform1f(u.topY, this.o.top * 2.4)
     gl.uniform3fv(u.rip, [0, 1, 2].flatMap((i) => (this.rip[i] ? [this.rip[i].x, 0, this.rip[i].t] : [0, 0, -1])))
-    const reach = Math.max(58, Math.min(this.w * 0.075, 112)) * this.lens
+    const reach = Math.max(58, Math.min(this.w * 0.075, 112))
     this.bub.set([p.x, p.y, this.hover > 0.02 ? reach * this.hover : 0, 0], 0)
     gl.uniform4fv(u.bub, this.bub)
     gl.drawArrays(gl.TRIANGLES, 0, 3)

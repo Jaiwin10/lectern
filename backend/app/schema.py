@@ -56,6 +56,7 @@ lessons = sa.Table(
     sa.Column("plan", json_type()),
     sa.Column("document_ids", json_type()),  # the teacher's own material used for this lesson
     sa.Column("course_id", sa.Text),
+    sa.Column("also", json_type()),          # material to make by itself once the lesson is checked, as kinds in `derived`
     sa.Column("taught_before", json_type()),  # what the course covered earlier, and what is still weak
 )
 

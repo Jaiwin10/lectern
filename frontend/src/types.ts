@@ -158,6 +158,7 @@ export interface Lesson {
   document_ids: string[] | null
   /** Set when the lesson belongs to a course. */
   course_id?: string | null
+  also?: DerivedKind[] | null
   taught_before?: { course: string; lessons: { title: string; objective: string }[]; weak: { text: string; lesson: string }[] } | null
   content: string
   research: Research | null
@@ -381,6 +382,8 @@ export interface NewLessonOptions {
   document_ids?: string[]
   /** Stop after the plan so the teacher can change it. Continue with `run(id, 'research')`. */
   review_plan?: boolean
+  /** Material Lectern makes by itself once the lesson is checked. */
+  also?: DerivedKind[]
 }
 
 // ---------------------------------------------------------------- classes and memory

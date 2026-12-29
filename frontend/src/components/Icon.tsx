@@ -4,6 +4,7 @@ const PATHS = {
   sides: 'M7 5L2.5 10L7 15M13 5l4.5 5L13 15',
   cross: 'M5 5l10 10M15 5L5 15',
   down: 'M5 8l5 5 5-5',
+  search: 'M9 3a6 6 0 1 1 0 12A6 6 0 0 1 9 3ZM13.4 13.4L17.5 17.5',
 }
 export function Icon({ name, size = 16 }: { name: keyof typeof PATHS; size?: number }) {
   return (

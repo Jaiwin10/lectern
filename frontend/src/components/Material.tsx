@@ -9,7 +9,7 @@ import { Pill } from './Pill'
 import { Waiting } from './class/Waiting'
 import { useWork } from './class/useWork'
 
-const KINDS: { key: DerivedKind; name: string; text: string; doing: string }[] = [
+export const KINDS: { key: DerivedKind; name: string; text: string; doing: string }[] = [
   { key: 'support', name: 'Easier version', text: 'Shorter sentences, key words and hints. Same objective and timings.', doing: 'Writing the easier version' },
   { key: 'stretch', name: 'Harder version', text: 'A real challenge for each section, with a hint. Answers stay in your notes.', doing: 'Writing the harder version' },
   { key: 'notes', name: 'Study notes', text: 'What a student rereads the week before a test.', doing: 'Writing the study notes' },
@@ -23,7 +23,7 @@ const asks = (s: Slide) => s.kind !== 'question' && /[?？؟]\s*$/.test(s.title)
 /** Five things made only from the checked lesson. */
 export function Material({ lesson, dirty, onLesson }: { lesson: Lesson; dirty: boolean; onLesson: () => Promise<unknown> }) {
   const [list, setList] = useState<Derived[] | null>(null)
-  const [open, setOpen] = useState<DerivedKind | null>(null)
+  const [open, setOpen] = useState<DerivedKind | null>(() => KINDS.find((k) => `#${k.key}` === window.location.hash)?.key ?? null)
   const { work, error, setError, run, job } = useWork()
   const load = useCallback(() => api.list(lesson.id).then(setList, (e) => setError(errorText(e))), [lesson.id, setError])
   useEffect(() => { if (!lesson.busy) load() }, [load, lesson.busy])

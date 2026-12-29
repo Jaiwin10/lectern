@@ -57,6 +57,7 @@ const put = (body: unknown): RequestInit => ({ method: 'PUT', body: JSON.stringi
 export const api = {
   status: () => request<ServerStatus>('/status'),
   lessons: () => request<LessonSummary[]>('/lessons'),
+  /** Leave the objective empty and Lectern chooses one for the topic. */
   create: (title: string, objective: string, options: string | NewLessonOptions = {}) =>
     request<Lesson>('/lessons', json({ title, objective, ...(typeof options === 'string' ? { audience: options } : options) })),
   lesson: (id: string) => request<Lesson>(`/lessons/${id}`),
@@ -64,7 +65,7 @@ export const api = {
   save: (id: string, content: string, note = '') =>
     request<Lesson>(`/lessons/${id}/content`, { method: 'PUT', body: JSON.stringify({ content, note }) }),
   /** acceptThin: go on although few reliable sources were found. The lesson keeps a warning. */
-  run: (id: string, step: StepName | 'plan', acceptThin = false) =>
+  run: (id: string, step: StepName | 'plan' | 'material', acceptThin = false) =>
     request<Lesson>(`/lessons/${id}/run`, json({ step, accept_thin: acceptThin })),
   plan: (id: string) => request<{ plan: LessonPlan | null; misconceptions: Misconception[] }>(`/lessons/${id}/plan`),
   /** Section minutes must add up to the lesson's length. */

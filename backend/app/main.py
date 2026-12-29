@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import (
-    accounts, answers, checks, course_api, db, documents, export, library_api, llm, locale_data, loop_api, loop_db, pdf_api, phones, pipeline, student, timing,
+    accounts, answers, checks, course_api, db, derived, documents, export, library_api, llm, locale_data, loop_api, loop_db, pdf_api, phones, pipeline, student, timing,
 )
 from .config import ROOT, settings
 from .scripts import count_words, has_han
@@ -108,6 +108,7 @@ class NewLesson(BaseModel):
     language: str = "en"
     country: str = ""
     document_ids: list[str] = []
+    also: list[str] = []  # material to make once the lesson is checked: slides, worksheet, notes, support, stretch
     # True stops after the plan, so the teacher can change it before anything is written.
     review_plan: bool = False
 
@@ -163,12 +164,11 @@ def create(body: NewLesson) -> dict[str, Any]:
     title, objective = body.title.strip(), body.objective.strip()
     problems = {}
     if not title:
-        problems["title"] = "Enter a lesson title."
-    elif len(title) < (2 if has_han(title) else 3) or len(title) > 150:
-        problems["title"] = "Keep the title between 3 and 150 characters."
-    if not objective:
-        problems["objective"] = "Enter a learning objective."
-    elif count_words(objective) < 4:
+        problems["title"] = "Type a topic."
+    elif len(title) < (1 if has_han(title) else 2) or len(title) > 150:  # "pi", "AI" and "Go" are real topics
+        problems["title"] = "Keep the topic between 2 and 150 characters."
+    # Without an objective, the plan chooses one that suits the topic.
+    if objective and count_words(objective) < 4:
         problems["objective"] = "Write the objective as a full sentence, e.g. 'Explain … and distinguish …'."
     elif len(objective) > 600:
         problems["objective"] = "Keep the objective under 600 characters."
@@ -178,6 +178,9 @@ def create(body: NewLesson) -> dict[str, Any]:
         problems["minutes"] = "Choose a length from 20 to 120 minutes."
     if body.language not in locale_data.LANGUAGES:
         problems["language"] = "Choose a language from the list."
+    also = [k for k in derived.PROMPTS if k in body.also]
+    if len(also) != len(set(body.also)):
+        problems["also"] = "Choose the material from the list."
     ids = list(dict.fromkeys(body.document_ids))
     if len(ids) > 20 or len(documents.existing(ids)) != len(ids):
         problems["document_ids"] = "One of the uploaded files is no longer available."
@@ -187,9 +190,9 @@ def create(body: NewLesson) -> dict[str, Any]:
         raise HTTPException(503, f"No API key is set for {settings.llm_provider}. Add it to .env and restart.")
     lesson = db.create_lesson(
         title, objective, body.audience.strip()[:200], level=body.level, minutes=body.minutes, language=body.language,
-        country=" ".join(body.country.split())[:80], document_ids=ids,
+        country=" ".join(body.country.split())[:80], document_ids=ids, also=also,
     )
-    pipeline.start(lesson["id"], ["plan"] if body.review_plan else list(db.STEPS))
+    pipeline.start(lesson["id"], ["plan"] if body.review_plan else pipeline.all_steps(lesson))
     return _serialise(db.get_lesson(lesson["id"]))  # type: ignore[arg-type]
 
 
@@ -220,7 +223,7 @@ def save(lesson_id: str, body: SaveContent) -> dict[str, Any]:
 @app.post("/api/lessons/{lesson_id}/run")
 def run(lesson_id: str, body: RunStep) -> dict[str, Any]:
     lesson = _load(lesson_id)
-    if body.step not in db.STEPS:
+    if body.step not in lesson["steps"] and body.step not in db.STEPS:
         raise HTTPException(422, "Unknown step.")
     if not llm.is_configured():
         raise HTTPException(503, f"No API key is set for {settings.llm_provider}. Add it to .env and restart.")

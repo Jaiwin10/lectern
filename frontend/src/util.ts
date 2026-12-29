@@ -25,6 +25,9 @@ export function duration(sec?: number | null): string {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
+/** The step that makes slides, a worksheet and so on. Only lessons that asked for them have it. */
+export const materialStep = (l: Pick<LessonSummary, 'steps'>) => (l.steps as Record<string, Step | undefined>).material
+
 export const STEP_ORDER: StepName[] = ['research', 'draft', 'qc_facts', 'qc_teaching']
 
 /** The planning step, which older lessons don't have. */
@@ -32,7 +35,7 @@ export const planStep = (l: Pick<LessonSummary, 'steps'>) => (l.steps as Record<
 
 /** When Lectern will go on by itself because today's free AI allowance ran out, or null. */
 export function resumesAt(l: Pick<LessonSummary, 'steps'>): number | null {
-  const times = [planStep(l), ...STEP_ORDER.map((s) => l.steps[s])].filter((s) => s?.status === 'failed' && s.retry_at).map((s) => s!.retry_at!)
+  const times = [planStep(l), ...STEP_ORDER.map((s) => l.steps[s]), materialStep(l)].filter((s) => s?.status === 'failed' && s.retry_at).map((s) => s!.retry_at!)
   return times.length ? Math.min(...times) : null
 }
 /** "about 08:00", with the day when it isn't today. */
@@ -57,6 +60,7 @@ export function lessonState(l: Pick<LessonSummary, 'steps'>): { label: string; t
     return { label: running ? `${label[running]}…` : 'Queued…', tone: 'busy' }
   }
   if (steps.some((s) => s.status === 'failed')) return { label: 'Needs attention', tone: 'bad' }
+  if (['running', 'pending'].includes(materialStep(l)?.status ?? '')) return { label: 'Making material…', tone: 'busy' }
   if (steps.every((s) => s.status === 'done')) return { label: 'Reviewed', tone: 'ok' }
   return { label: 'Draft', tone: 'idle' }
 }

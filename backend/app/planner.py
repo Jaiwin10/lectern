@@ -12,6 +12,7 @@ from . import checks, documents, jobs, llm, locale_data, loop_db, plan_prompts, 
 from .config import settings
 from .plan_prompts import FORMS, KINDS
 from .quiz import SPARE, TARGETS, _norm, really_false
+from .scripts import count_words
 from .timing import ACTIVE_KINDS, bare
 
 log = logging.getLogger("lectern.planner")
@@ -114,9 +115,32 @@ def make(lesson: dict[str, Any]) -> dict[str, Any]:
             wrong.append("Add a refresher section for the ideas that are still weak.")
         if len(plan["needs"]) < 4:
             wrong.append(f"Give 4 to 7 evidence questions; you gave {len(plan['needs'])}.")
+        if not lesson["objective"]:
+            plan["aim"] = _aim(data, lesson)
+            if not plan["aim"]:
+                wrong.append("The plan needs an \"objective\": one full sentence that says what students will be able to do.")
         if not wrong:
             return plan
-    raise PlanError("The AI couldn't make a workable plan. " + wrong[0] + " Try again, or make the objective more specific.")
+    raise PlanError("The AI couldn't make a workable plan. " + wrong[0] + " Try again, or make the " + ("objective" if lesson["objective"] else "topic") + " more specific.")
+
+
+def _aim(data: dict[str, Any], lesson: dict[str, Any]) -> dict[str, str] | None:
+    """The title and objective the AI chose for a topic the teacher only named. None if the objective is unusable."""
+    def line(key: str, most: int) -> str:
+        text = " ".join(bare(str(data.get(key) or "")).split())
+        return text if len(text) <= most else ""
+
+    objective = re.sub(r"^(?:the )?(?:students|learners) (?:will be able to|can) (\w)", lambda m: m.group(1).upper(), line("objective", 600), flags=re.I)
+    # Only an audience the teacher typed counts, not one the AI assumed.
+    who = line("audience", 200)
+    if who.casefold() not in lesson["title"].casefold():
+        who = ""
+    if count_words(objective) < 4:
+        return None
+    return {
+        "objective": objective, "title": line("title", 150) or lesson["title"],
+        "audience": lesson["audience"] or who,
+    }
 
 
 def _read(data: dict[str, Any], lesson: dict[str, Any]) -> dict[str, Any]:

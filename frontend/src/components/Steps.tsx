@@ -1,22 +1,25 @@
-import type { Lesson, StepName } from '../types'
-import { STEP_ORDER, clockTime } from '../util'
+import type { Lesson, Step, StepName } from '../types'
+import { STEP_ORDER, clockTime, materialStep } from '../util'
 import { Icon } from './Icon'
 
-const NAMES: Record<StepName, string> = {
+type Shown = StepName | 'material'
+const NAMES: Record<Shown, string> = {
   research: 'Research',
   draft: 'Draft',
   qc_facts: 'Fact check',
   qc_teaching: 'Teaching review',
+  material: 'Material',
 }
 
-const RUNNING: Record<StepName, string> = {
+const RUNNING: Record<Shown, string> = {
   research: 'Searching web, books and YouTube…',
   draft: 'Writing the lesson…',
   qc_facts: 'Checking claims against sources…',
   qc_teaching: 'Reviewing against the objective…',
+  material: 'Making slides, worksheets and notes…',
 }
 
-function doneText(lesson: Lesson, step: StepName): string {
+function doneText(lesson: Lesson, step: Shown): string {
   const r = lesson.research
   switch (step) {
     case 'research':
@@ -31,14 +34,17 @@ function doneText(lesson: Lesson, step: StepName): string {
       return lesson.qc_facts?.score != null ? `${lesson.qc_facts.score}% of claims sound` : 'Done'
     case 'qc_teaching':
       return lesson.qc_teaching?.score != null ? `Rubric ${lesson.qc_teaching.score} / 5` : 'Done'
+    case 'material':
+      return 'Ready'
   }
 }
 
-export function Steps({ lesson, onRun, busy }: { lesson: Lesson; onRun: (s: StepName) => void; busy: boolean }) {
+export function Steps({ lesson, onRun, busy }: { lesson: Lesson; onRun: (s: Shown) => void; busy: boolean }) {
+  const names: Shown[] = materialStep(lesson) ? [...STEP_ORDER, 'material'] : STEP_ORDER
   return (
-    <div className="steps" aria-label="Progress">
-      {STEP_ORDER.map((name) => {
-        const step = lesson.steps[name]
+    <div className={`steps ${names.length > 4 ? 'five' : ''}`} aria-label="Progress">
+      {names.map((name) => {
+        const step = name === 'material' ? (materialStep(lesson) as Step) : lesson.steps[name]
         const later = step.status === 'failed' ? step.retry_at : null
         const tone =
           step.status === 'done' ? 'ok' : later ? '' : step.status === 'failed' ? 'bad' : step.status === 'running' ? 'busy' : ''

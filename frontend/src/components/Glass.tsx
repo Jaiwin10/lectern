@@ -1,11 +1,10 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { GlassPane } from '../fx/glass'
 import { useCalm } from '../fx/motion'
 
 /** Fills its parent with live fluted glass and listens to the pointer over the whole parent.
  *  Decorative: any `text` is also on the page as real text. */
-export type GlassHandle = Pick<GlassPane, 'setBubbles'> & { lens: (size: number) => void }
-export const Glass = forwardRef<GlassHandle, {
+export function Glass({ text = '', clear = 0, foot, top = 0, seed, dim }: {
   text?: string
   clear?: number
   /** Content laid over the bottom. The gradient stays dark there and `text` sits above it. */
@@ -14,9 +13,7 @@ export const Glass = forwardRef<GlassHandle, {
   seed?: number
   /** Below 1 for a darker pane, where text sits anywhere on it. */
   dim?: number
-  /** Share of the width the word may use on wide screens. */
-  span?: number
-}>(function Glass({ text = '', clear = 0, foot, top = 0, seed, dim, span }, ref) {
+}) {
   const calm = useCalm()
   const canvas = useRef<HTMLCanvasElement>(null)
   const pane = useRef<GlassPane | null>(null)
@@ -30,7 +27,7 @@ export const Glass = forwardRef<GlassHandle, {
     if (!c || !host) return
     let g: GlassPane
     try {
-      g = new GlassPane(c, { still: calm, margin: window.innerWidth < 760 ? 20 : 40, top, seed, dim, span })
+      g = new GlassPane(c, { still: calm, margin: window.innerWidth < 760 ? 20 : 40, top, seed, dim })
     } catch {
       setPlain(true)
       return
@@ -69,15 +66,10 @@ export const Glass = forwardRef<GlassHandle, {
       host.removeEventListener('pointercancel', leave)
       host.removeEventListener('pointerup', up)
     }
-  }, [calm, foot, top, seed, dim, span])
+  }, [calm, foot, top, seed, dim])
   useEffect(() => pane.current?.setText(text), [text])
   useEffect(() => pane.current?.setClear(clear), [clear])
 
-  useImperativeHandle(ref, () => ({
-    setBubbles: (b) => pane.current?.setBubbles(b),
-    lens: (size) => { if (pane.current) pane.current.lens = size },
-  }), [])
-
   if (plain) return <div className="glass plain" aria-hidden="true">{text}</div>
   return <canvas ref={canvas} className="glass" aria-hidden="true" />
-})
+}

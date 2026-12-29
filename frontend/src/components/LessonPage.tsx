@@ -5,13 +5,13 @@ import { GoLink, useGo } from '../fx/go'
 import { findPassage, paintMarks } from '../fx/mark'
 import { isCalm } from '../fx/motion'
 import type { Layer, Lesson, LessonSummary, StepName } from '../types'
-import { STEP_ORDER, clockTime, planStep, readStorage, resumesAt, writeStorage } from '../util'
+import { STEP_ORDER, clockTime, materialStep, planStep, readStorage, resumesAt, writeStorage } from '../util'
 import { Editor } from './Editor'
 import { ClassLoop } from './class/ClassLoop'
 import { Glass } from './Glass'
 import { History } from './History'
 import { Issues, keyOf, type Rec } from './Issues'
-import { Material } from './Material'
+import { KINDS, Material } from './Material'
 import { Menu } from './Menu'
 import { Pill } from './Pill'
 import { Plan } from './Plan'
@@ -57,7 +57,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
       const l = await api.lesson(id)
       setLesson(l)
       setLoadError(null)
-      const status = [planStep(l)?.status, ...STEP_ORDER.map((s) => l.steps[s].status)].join()
+      const status = [planStep(l)?.status, ...STEP_ORDER.map((s) => l.steps[s].status), materialStep(l)?.status].join()
       if (status !== lastStatus.current) {
         lastStatus.current = status
         onChanged()
@@ -195,7 +195,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
     }
   }
 
-  const run = async (step: StepName | 'plan', acceptThin = false) => {
+  const run = async (step: StepName | 'plan' | 'material', acceptThin = false) => {
     if (!lesson) return
     if (step === 'draft' && lesson.content) {
       const ok = window.confirm('Write a new draft from the same research? The current text stays in History.')
@@ -275,7 +275,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
     teaching: openIn('qc_teaching'),
     history: lesson.version_count || undefined,
   }
-  const allDone = STEP_ORDER.every((s) => lesson.steps[s].status === 'done')
+  const allDone = STEP_ORDER.every((s) => lesson.steps[s].status === 'done') && (materialStep(lesson)?.status ?? 'done') === 'done'
   const allDrafted = !!lesson.content
   const reviewing = (['qc_facts', 'qc_teaching'] as const).filter((s) =>
     ['running', 'pending'].includes(lesson.steps[s].status),
@@ -375,6 +375,12 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
         </div>
       )}
       {(shaping ? tab === 'lesson' || tab === 'plan' : tab === 'plan') && <Plan key={`${lesson.id}-${lesson.steps.draft.finished_at}`} lesson={lesson} onLesson={(l) => { setLesson(l); onChanged(); go(`/lessons/${l.id}`) }} />}
+      {tab === 'lesson' && !!lesson.also?.length && materialStep(lesson)?.status === 'done' && !editing && (
+        <nav className="also-made" aria-label="Made with this lesson">
+          <span>Also ready</span>
+          {KINDS.filter((k) => lesson.also!.includes(k.key)).map((k) => <GoLink key={k.key} kind="tab" className="btn" to={`/lessons/${lesson.id}/material#${k.key}`}>{k.name}</GoLink>)}
+        </nav>
+      )}
       {tab === 'lesson' && !shaping && !planFailed && !tooFew && (
         <Editor
           lesson={lesson}

@@ -1,4 +1,4 @@
-"""Runs the steps: plan -> research -> draft -> QC 1 (facts) + QC 2 (teaching).
+"""Runs the steps: plan -> research -> draft -> QC 1 (facts) + QC 2 (teaching) -> material, if asked for.
 
 Each step saves its own output, so a failure only needs that step to be
 retried. The two QC layers are independent: they use different prompts,
@@ -12,6 +12,7 @@ import logging
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from typing import Any
 
 from . import agent, checks, db, jobs, llm, loop_db, planner, prompts, timing, verify
@@ -32,8 +33,19 @@ def is_busy(lesson_id: str) -> bool:
     return db.is_claimed(lesson_id)
 
 
+def all_steps(lesson: dict[str, Any]) -> list[str]:
+    return [*db.STEPS, *([db.MATERIAL] if db.MATERIAL in lesson["steps"] else [])]
+
+
 def plan_for(lesson: dict[str, Any], step: str) -> list[str]:
     """Which steps to run when the instructor (re)starts `step`."""
+    steps = _core_steps(lesson, step)
+    if step != db.MATERIAL and lesson["steps"].get(db.MATERIAL, {}).get("status", "done") != "done":
+        steps.append(db.MATERIAL)
+    return steps
+
+
+def _core_steps(lesson: dict[str, Any], step: str) -> list[str]:
     status = {k: v.get("status") for k, v in lesson["steps"].items()}
     # Lessons made before plans existed get one the next time they are researched or rewritten.
     first = [] if lesson.get("plan") else ["plan"]
@@ -66,7 +78,7 @@ def resume_waiting(now: float | None = None) -> int:
         waiting = [s for s in row["steps"].values() if s.get("status") == "failed" and s.get("retry_at")]
         if not waiting or min(s["retry_at"] for s in waiting) > now:
             continue
-        steps = [s for s in db.STEPS if row["steps"].get(s, {}).get("status") != "done"]
+        steps = [s for s in all_steps(row) if row["steps"].get(s, {}).get("status") != "done"]
         if start(row["id"], steps):
             resumed += 1
     return resumed
@@ -88,7 +100,7 @@ def _run_step(lesson_id: str, step: str) -> None:
         return
     db.set_step(lesson_id, step, "running")
     try:
-        {"plan": _plan, "research": _research, "draft": _draft, "qc_facts": _qc_facts, "qc_teaching": _qc_teaching}[step](lesson)
+        {"plan": _plan, "research": _research, "draft": _draft, "qc_facts": _qc_facts, "qc_teaching": _qc_teaching, "material": _material}[step](lesson)
     except llm.AllowanceUsed as exc:
         db.set_step(lesson_id, step, "failed", f"{exc} Lectern will continue this lesson by itself then.", retry_at=exc.resets_at)
     except (llm.LLMError, ResearchError, jobs.JobError) as exc:
@@ -109,6 +121,8 @@ def _prerequisite_problem(lesson: dict[str, Any], step: str) -> str | None:
         return "Waiting for a lesson draft."
     if step == "qc_facts" and not lesson.get("research"):
         return "Fact check needs the research sources."
+    if step == db.MATERIAL and lesson["steps"]["qc_facts"]["status"] != "done":
+        return "Waiting for the fact check, so no mistake is copied into the material."
     return None
 
 
@@ -116,8 +130,41 @@ def _prerequisite_problem(lesson: dict[str, Any], step: str) -> str | None:
 
 def _plan(lesson: dict[str, Any]) -> None:
     plan = planner.make(lesson)
+    aim = plan.pop("aim", None)
+    if aim:  # the teacher typed only a topic
+        db.update_lesson(lesson["id"], **aim)
+        lesson = {**lesson, **aim}
     plan["studies"] = planner.find_ideas(lesson, plan)
     db.update_lesson(lesson["id"], plan=plan)
+
+
+def _material(lesson: dict[str, Any]) -> None:
+    """Make the slides, worksheet and so on that the teacher asked for with the lesson.
+
+    Only what is missing: a retry never repeats finished work or replaces a teacher's edits.
+    """
+    from . import derived
+
+    have = {d["kind"] for d in derived.listing(lesson)}
+    todo = [k for k in lesson["also"] or [] if k not in have]
+
+    def make(kind: str) -> Exception | None:
+        try:
+            derived.make(lesson["id"], kind)
+        except Exception as exc:
+            if not isinstance(exc, (llm.LLMError, jobs.JobError)):
+                log.exception("making %s failed for %s", kind, lesson["id"])
+            return exc
+        return None
+
+    # Each thread keeps whose lesson this is.
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        failed = {k: e for k, e in zip(todo, [f.result() for f in [pool.submit(copy_context().run, make, k) for k in todo]]) if e}
+    out_of_allowance = next((e for e in failed.values() if isinstance(e, llm.AllowanceUsed)), None)
+    if out_of_allowance:
+        raise out_of_allowance
+    if failed:
+        raise jobs.JobError(f"Couldn't make: {', '.join(derived.NAMES[k] for k in failed)}. {next(iter(failed.values()))}")
 
 
 def _research(lesson: dict[str, Any]) -> None:

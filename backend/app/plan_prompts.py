@@ -32,6 +32,20 @@ FORMS = {
 }
 KINDS = ("hook", "refresher", "explain", "example", "practice", "activity", "discussion", "check", "recap")
 
+# Used in place of an objective when the teacher typed only a topic.
+CHOOSE_AIM = """(not given: the teacher only searched for the topic above, so choose it yourself as described under "objective")"""
+AIM_FIELDS = """
+7. "objective": one sentence in {language} saying what students will be able to do. Start with the verb itself, one you could check,
+   such as explain, compare, solve or build. Plan everything above for it. Choose what teachers of STUDENTS most often need from this topic.
+   If the topic is a whole subject or too wide for one lesson, choose the most useful first lesson in it. If the topic names one
+   part, a question or a skill, teach exactly that. If the words have several meanings, take the one most taught in schools.
+8. "title": a short, clear title for this lesson in {language}. Keep the teacher's topic, correct its spelling, and leave out words
+   that only ask for a lesson, such as "teach me about". Never swap the topic for a different one.
+9. "audience": if the words the teacher typed say who the lesson is for, such as "class 7", copy that and plan for them. Otherwise "".
+
+Add "objective", "title" and "audience" to the JSON.
+"""
+
 PLAN_PROMPT = """Plan one lesson.
 
 TITLE: {title}
@@ -62,7 +76,7 @@ Decide:
 6. "watch_title": the heading "Watch next" in {language}.
 
 Return JSON only:
-{{"topic_english": "...", "forms": ["..."], "picture_query": "", "sections": [{{"title": "...", "kind": "hook", "minutes": 3, "covers": "..."}}], "needs": [{{"question": "...", "queries": ["..."]}}], "country_matters": false, "country_note": "", "watch_title": "..."}}"""
+{{"topic_english": "...", "forms": ["..."], "picture_query": "", "sections": [{{"title": "...", "kind": "hook", "minutes": 3, "covers": "..."}}], "needs": [{{"question": "...", "queries": ["..."]}}], "country_matters": false, "country_note": "", "watch_title": "..."}}{aim}"""
 
 IDEAS_PROMPT = """List the wrong ideas students most often hold about this topic, so the lesson can correct them.
 
@@ -125,7 +139,8 @@ def earlier(lesson: dict[str, Any]) -> str:
 def plan_prompt(lesson: dict[str, Any], material: list[dict[str, Any]]) -> str:
     lang, lvl = language(lesson)["name"], level(lesson)
     return PLAN_PROMPT.format(
-        title=lesson["title"], objective=lesson["objective"], students=students(lesson), language=lang,
+        title=lesson["title"], objective=lesson["objective"] or CHOOSE_AIM, students=students(lesson), language=lang,
+        aim="" if lesson["objective"] else "\n" + AIM_FIELDS.format(language=lang),
         country=lesson.get("country") or "not given", minutes=lesson["minutes"], reading=round(lesson["minutes"] * lvl["reading_share"]),
         material="THE TEACHER'S MATERIAL: " + "; ".join(d["title"] for d in material) + ". The lesson should follow it.\n" if material else "",
         earlier=earlier(lesson), forms=", ".join(FORMS), kinds=", ".join(KINDS), also_english="" if lang == "English" else ", and one in English",
