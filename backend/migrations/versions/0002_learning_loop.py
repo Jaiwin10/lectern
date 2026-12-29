@@ -50,6 +50,7 @@ def upgrade() -> None:
         _fk("parent_id", "quizzes.id", nullable=True),
         sa.Column("questions", json_type(), nullable=False),
         sa.Column("misconceptions", json_type(), nullable=False),
+        sa.Column("warnings", json_type(), nullable=False),
         sa.Column("excluded", json_type(), nullable=False),
         sa.Column("totals", json_type(), nullable=False),
         sa.Column("same_group", sa.Boolean, nullable=False, server_default=sa.true()),

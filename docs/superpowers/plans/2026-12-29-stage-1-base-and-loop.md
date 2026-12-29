@@ -37,8 +37,8 @@
 
 **Interfaces:** Every existing `db.*` function keeps its signature. Adds `db.engine()`, `db.claim(lesson_id) -> bool`, `db.release(lesson_id)`, `db.is_claimed(lesson_id) -> bool`, `db.mark_interrupted(older_than: float = 0)`. `settings.database_url` defaults to the SQLite file at `DB_PATH`.
 
-- [ ] Tests: `test_old_sqlite_file_keeps_lessons` (create the old schema by hand, run `init_db`, lesson still loads); `test_only_one_claim_wins` (second `claim` is False until `release`).
-- [ ] Run and see them fail; implement; full suite passes on SQLite and with `DATABASE_URL` set to Postgres. Commit.
+- [x] Tests: `test_old_sqlite_file_keeps_lessons` (create the old schema by hand, run `init_db`, lesson still loads); `test_only_one_claim_wins` (second `claim` is False until `release`).
+- [x] Run and see them fail; implement; full suite passes on SQLite and with `DATABASE_URL` set to Postgres. Commit.
 
 ### Task 2: Job queue
 
@@ -46,8 +46,8 @@
 
 **Interfaces:** `jobs.submit(kind: str, lesson_id: str, args: dict) -> dict` returns the job row; `jobs.run(job_id)`; `jobs.handler(kind)` decorator. `settings.job_backend` is `thread` or `celery`. `GET /api/jobs/{id}`.
 
-- [ ] Tests: a handler's return value is stored with status `done`; an `LLMError` gives `failed` with its text; an unexpected exception gives `failed` without internals.
-- [ ] Fail, implement, pass, commit.
+- [x] Tests: a handler's return value is stored with status `done`; an `LLMError` gives `failed` with its text; an unexpected exception gives `failed` without internals.
+- [x] Fail, implement, pass, commit.
 
 ### Task 3: Misunderstandings and quiz
 
@@ -55,8 +55,8 @@
 
 **Interfaces:** `quiz.problems(questions, misconceptions, parent=None) -> list[str]`; `quiz.shuffle(questions, seed) -> questions`; `quiz.suggest_misconceptions(lesson_id)`; `quiz.generate(lesson_id, parent_id=None)`; `quiz.freeze(quiz_id)`. Question: `{id, text, options: [{key, text, correct, misconception_id}], explanation}`.
 
-- [ ] Tests: a valid quiz has no problems; one failing case per rule; a follow-up needs equal question counts per misunderstanding and new wording; shuffling keeps the correct text correct; editing a frozen quiz is refused; an unverifiable source origin becomes `ai`.
-- [ ] Fail, implement, pass, commit.
+- [x] Tests: a valid quiz has no problems; one failing case per rule; a follow-up needs equal question counts per misunderstanding and new wording; shuffling keeps the correct text correct; editing a frozen quiz is refused; an unverifiable source origin becomes `ai`.
+- [x] Fail, implement, pass, commit.
 
 ### Task 4: Answer sheets and photo reading
 
@@ -64,8 +64,8 @@
 
 **Interfaces:** `sheets.build_pdf(title, quiz, count) -> bytes`; `scan.images_from(name, data) -> list[ndarray]`; `scan.read_sheet(image) -> Sheet(quiz_id, sheet_no, answers, review)`; `scan.ScanError`. Both files share one set of layout measurements.
 
-- [ ] Tests render the real PDF, draw marks, then rotate, skew, shade, blur and add noise: all clear marks read correctly; double marks and ticks go to review; blank stays blank; a plain photo and a cropped sheet raise `ScanError`; long questions still leave a readable answer strip.
-- [ ] Fail, implement, pass, commit.
+- [x] Tests render the real PDF, draw marks, then rotate, skew, shade, blur and add noise: all clear marks read correctly; double marks and ticks go to review; blank stays blank; a plain photo and a cropped sheet raise `ScanError`; long questions still leave a readable answer strip.
+- [x] Fail, implement, pass, commit.
 
 ### Task 5: Results
 
@@ -73,8 +73,8 @@
 
 **Interfaces:** `results.tally(quiz, responses, totals) -> dict`; `results.analyse(quiz, tally) -> dict`; `results.compare(first, second, repaired) -> list[dict]`.
 
-- [ ] Tests: 14 of 32 plus 11 of 32 gives 25 of 64 and is flagged; 2 of 4 isn't flagged; blanks leave the denominator; an excluded question changes the rate and all-excluded gives `None`; duplicates and unsettled answers aren't counted; typed totals add to scanned sheets.
-- [ ] Fail, implement, pass, commit.
+- [x] Tests: 14 of 32 plus 11 of 32 gives 25 of 64 and is flagged; 2 of 4 isn't flagged; blanks leave the denominator; an excluded question changes the rate and all-excluded gives `None`; duplicates and unsettled answers aren't counted; typed totals add to scanned sheets.
+- [x] Fail, implement, pass, commit.
 
 ### Task 6: Repair, starter and API
 
@@ -82,13 +82,22 @@
 
 **Interfaces:** `repair.run(lesson_id, quiz_id)` writes `lesson.qc_class` using the existing issue format, prefix `C`, plus `starters`. Routes live under `/api/lessons/{id}/...` and `/api/quizzes/{id}/...`.
 
-- [ ] Tests with a fake AI: the whole loop through HTTP, ending in a comparison marked `repaired`; a repair that fails its fact check can't be applied; an edited-away passage is reported as unlinked; a sheet from another quiz is refused; a repeat sheet waits for a decision.
-- [ ] Fail, implement, pass, commit.
+- [x] Tests with a fake AI: the whole loop through HTTP, ending in a comparison marked `repaired`; a repair that fails its fact check can't be applied; an edited-away passage is reported as unlinked; a sheet from another quiz is refused; a repeat sheet waits for a decision.
+- [x] Fail, implement, pass, commit.
 
 ### Task 7: Containers, CI and a live run
 
 **Files:** Create `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.github/workflows/ci.yml`. Modify `.env.example`, `README.md`.
 
-- [ ] `GET /api/health` checks the database and queue. CI runs tests on SQLite and Postgres and builds the frontend.
-- [ ] Run the full loop on Postgres, Redis and live Gemini. Record what happened, including failures.
-- [ ] Commit and push.
+- [x] `GET /api/health` checks the database and queue. CI runs tests on SQLite and Postgres and builds the frontend.
+- [x] Run the full loop on Postgres, Redis and live Gemini. Record what happened, including failures.
+- [x] Commit and push.
+
+---
+
+## Outcome
+
+- 94 tests pass; the 65 that use a database pass on SQLite and Postgres.
+- The loop ran live with Gemini on Postgres, Redis and a Celery worker, using 12 simulated photos per quiz. The Docker Compose stack started healthy.
+- **Added during the work:** the first live quiz had an overstated correct answer. A second AI call now answers each quiz without the key, and unresolved doubts are shown as `warnings`.
+- **Still open:** reading real photos of printed sheets (the design asks for 200); screens for the loop; the live lesson measured 34 minutes against its 45-minute target, a weakness that predates this stage.

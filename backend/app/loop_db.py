@@ -38,12 +38,12 @@ def replace_misconceptions(lesson_id: str, items: list[dict[str, Any]]) -> None:
 
 # ---------------------------------------------------------------- quizzes
 
-def create_quiz(lesson_id: str, questions: list, targets: list, parent_id: str | None = None) -> str:
+def create_quiz(lesson_id: str, questions: list, targets: list, parent_id: str | None = None, warnings: list | None = None) -> str:
     quiz_id = db.new_id()
     with db.write() as conn:
         conn.execute(quizzes.insert().values(
             id=quiz_id, lesson_id=lesson_id, parent_id=parent_id, questions=db.clean(questions),
-            misconceptions=db.clean(targets), excluded=[], totals={}, same_group=True, created_at=time.time(),
+            misconceptions=db.clean(targets), warnings=db.clean(warnings or []), excluded=[], totals={}, same_group=True, created_at=time.time(),
         ))
     return quiz_id
 

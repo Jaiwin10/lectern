@@ -13,6 +13,7 @@ from .config import settings
 
 TARGETS = 3
 QUESTIONS = 5
+ATTEMPTS = 3
 KEYS = ("A", "B", "C", "D")
 _POSITIONAL = re.compile(r"\b(all|none|both|neither|any) of (the )?(above|these|them)\b|\b(both|neither) [A-D] (and|nor|or) [A-D]\b", re.I)
 
@@ -208,6 +209,35 @@ def _parse(data: dict[str, Any], labels: dict[str, dict]) -> list[dict[str, Any]
     return questions
 
 
+def review(lesson: dict[str, Any], questions: list[dict[str, Any]], labels: dict[str, dict]) -> list[dict[str, str]]:
+    """A second model call answers the quiz without the key. Disagreement means the key may be wrong."""
+    try:
+        data = llm.complete_json(
+            loop_prompts.CHECK_SYSTEM, loop_prompts.review_prompt(lesson, questions, labels),
+            model=settings.qc_model, temperature=0.1,
+        )
+    except llm.LLMError:
+        data = {}
+    said = {str(r.get("id")): r for r in data.get("questions") or [] if isinstance(r, dict)}
+    warnings = []
+    for q in questions:
+        r = said.get(q["id"])
+        if r is None or not isinstance(r.get("right"), list):
+            warnings.append({"question_id": q["id"], "note": "The answer key couldn't be checked. Check it yourself."})
+            continue
+        right = sorted({str(k).strip().upper() for k in r["right"]} & set(KEYS))
+        key = next(o["key"] for o in q["options"] if o["correct"])
+        detail = " ".join(str(r.get("note") or "").split())
+        if right != [key]:
+            found = "no option to be fully correct" if not right else "the answer to be " + " or ".join(right)
+            warnings.append({"question_id": q["id"], "note": f"The key says {key}, but a second check found {found}. {detail}".strip()})
+        linked = {o["key"] for o in q["options"] if o["misconception_id"]}
+        weak = sorted(linked & {str(k).strip().upper() for k in r.get("bad_links") or []})
+        if weak:
+            warnings.append({"question_id": q["id"], "note": f"Option {' and '.join(weak)} may not show the misunderstanding it's linked to. {detail}".strip()})
+    return warnings
+
+
 @jobs.handler("quiz")
 def generate(lesson_id: str, parent_id: str | None = None) -> dict[str, Any]:
     lesson = _lesson_with_text(lesson_id)
@@ -226,14 +256,26 @@ def generate(lesson_id: str, parent_id: str | None = None) -> dict[str, Any]:
     counts = {label: tested_in(before)[m["id"]] for label, m in labels.items()} if before else None
     prompt = loop_prompts.quiz_prompt(lesson, labels, counts, before or [])
     wrong: list[str] = []
-    for _ in range(2):
-        extra = "\n\nYour last attempt broke these rules. Fix them:\n- " + "\n- ".join(wrong) if wrong else ""
+    best: tuple[list, list] | None = None  # (questions, warnings) with the fewest warnings so far
+    for _ in range(ATTEMPTS):
+        extra = "\n\nYour last attempt had these problems. Fix them:\n- " + "\n- ".join(wrong) if wrong else ""
         data = llm.complete_json(loop_prompts.DESIGNER_SYSTEM, prompt + extra, model=settings.llm_model, temperature=0.4)
         questions = _parse(data, labels)
         wrong = problems(questions, targets, before)
-        if not wrong:
-            quiz_id = loop_db.create_quiz(lesson_id, shuffle(questions, db.new_id()), targets, parent_id)
-            return {"quiz_id": quiz_id}
+        if wrong:
+            continue
+        # Shuffle before the check, so the right answer's usual position gives nothing away.
+        questions = shuffle(questions, db.new_id())
+        warnings = review(lesson, questions, labels)
+        if best is None or len(warnings) < len(best[1]):
+            best = (questions, warnings)
+        if not warnings:
+            break
+        texts = {q["id"]: q["text"] for q in questions}
+        wrong = [f"“{texts[w['question_id']]}”: {w['note']}" for w in warnings]
+    if best:
+        quiz_id = loop_db.create_quiz(lesson_id, best[0], targets, parent_id, best[1])
+        return {"quiz_id": quiz_id, "warnings": len(best[1])}
     raise QuizError("The AI couldn't write a quiz that follows the rules. " + wrong[0] + " Try again.")
 
 
@@ -245,7 +287,10 @@ def edit(quiz: dict[str, Any], questions: list[dict[str, Any]]) -> None:
     wrong = problems(questions, quiz["misconceptions"], parent["questions"] if parent else None)
     if wrong:
         raise QuizError(" ".join(wrong))
-    if not loop_db.update_quiz(quiz["id"], only_draft=True, questions=questions):
+    # A warning describes the old wording, so it goes once the teacher changes that question.
+    unchanged = {q["id"] for q, old in zip(questions, quiz["questions"]) if (q["text"], q["options"]) == (old["text"], old["options"])}
+    warnings = [w for w in quiz["warnings"] if w["question_id"] in unchanged]
+    if not loop_db.update_quiz(quiz["id"], only_draft=True, questions=questions, warnings=warnings):
         raise QuizError("This quiz has already been used, so it can't change. Make a new one instead.")
 
 

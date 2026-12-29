@@ -85,7 +85,7 @@ export const loop = {
   suggestMisconceptions: (lessonId: string) =>
     request<Job<{ added: number }>>(`/lessons/${lessonId}/misconceptions/suggest`, { method: 'POST' }),
   createQuiz: (lessonId: string, parentId?: string) =>
-    request<Job<{ quiz_id: string }>>(`/lessons/${lessonId}/quizzes`, json({ parent_id: parentId ?? null })),
+    request<Job<{ quiz_id: string; warnings: number }>>(`/lessons/${lessonId}/quizzes`, json({ parent_id: parentId ?? null })),
   repair: (quizId: string) =>
     request<Job<{ repairs: number; starters: number }>>(`/quizzes/${quizId}/repair`, { method: 'POST' }),
 

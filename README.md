@@ -1,8 +1,14 @@
-# Lectern: a researched lesson builder with two-layer QC
+# Lectern: lessons that learn from the class
 
-Lectern takes a **lesson title** and a **learning objective** and turns them into a 45-minute lesson. It researches real web pages, books and YouTube videos, writes the lesson with a citation on every fact, and then has the lesson checked by two independent reviewers: one for **factual accuracy** and one for **instructional quality**. The instructor can edit the lesson, apply or dismiss each recommendation, preview the result and export everything.
+Lectern researches a topic, writes a cited lesson and has it checked by independent reviewers. Then it finds out what the class misunderstood, points to the passage linked to it, and helps repair it.
 
-Built for the Kalvium AI Research Intern task.
+1. **Write.** A lesson from real sources, with a citation on each fact and two separate reviews.
+2. **Ask.** A 5-question exit quiz where wrong options reveal specific misunderstandings. A second AI call answers the quiz without seeing the key and flags any disagreement.
+3. **Snap.** Students answer on paper. Photograph the sheets and Lectern reads them with image processing. Photos are never stored or sent to an AI service.
+4. **Repair.** For each common misunderstanding: a fact-checked fix for the linked passage and a 5-minute starter for the next class.
+5. **Compare.** A second quiz with new questions shows what changed.
+
+> **Status:** the learning loop works through the API and its tests. Its screens are being built. The [design](docs/superpowers/specs/2026-12-29-lectern-learning-loop-design.md) covers what comes next.
 
 ---
 
@@ -25,7 +31,9 @@ Open **http://localhost:8420**. Click **Try an example: HTTP requests**, then **
 | `QC_MODEL` | Optional | A different model for the two reviewers than for the writer. |
 | `LLM_REQUESTS_PER_MINUTE` | Optional | Pace requests to stay inside free-tier limits (5 for free Gemini). |
 
-To run the tests: `cd backend && .venv/bin/python -m pytest`
+To run the tests: `cd backend && .venv/bin/python -m pytest`. Set `TEST_DATABASE_URL` to run them on Postgres.
+
+To run the production setup (API, worker, Postgres, Redis) on one machine: `docker compose up --build`. There is no sign-in yet, so don't expose it to the internet.
 
 To develop the frontend with hot reload: run `./start.sh`, then `cd frontend && npm run dev`. The dev server on :5173 sends API calls to :8420.
 
@@ -60,7 +68,7 @@ To develop the frontend with hot reload: run `./start.sh`, then `cd frontend && 
      Review · edit · apply/dismiss fixes · preview · export (.zip / .md / .html)
 ```
 
-Each step stores its own result in SQLite. If a step fails, it shows the error and a **Retry this step** button, and nothing before it is lost.
+Each step stores its own result in the database. If a step fails, it shows the error and a **Retry this step** button, and nothing before it is lost.
 
 ### The two QC layers
 
@@ -75,6 +83,19 @@ Each step stores its own result in SQLite. If a step fails, it shows the error a
 Each issue quotes the exact passage and proposes replacement text, so **Apply change** is a direct text replacement with no extra AI call. If the instructor has since edited that passage, **Apply with AI** makes the change with one targeted call. Every applied fix, edit and draft is saved as a version, and any version can be restored.
 
 ---
+
+## The learning loop
+
+| Part | How it works |
+|---|---|
+| **Misunderstandings** | Three per lesson, each linked to a passage. "Found in a source" is only claimed when the quoted words are really in that source |
+| **Quiz rules** | Plain code checks every quiz: 5 questions, one right answer each, every misunderstanding tested at least twice. Printing locks the quiz |
+| **Reading sheets** | Four corner markers flatten the photo, a QR code identifies the quiz, and each bubble's darkness is measured. Doubtful marks go to the teacher |
+| **What didn't land** | Arithmetic, not AI: linked wrong choices ÷ answers. Flagged at 25% or more, with at least 3 choices |
+| **Repairs** | Fact-checked first. One that fails can't be applied |
+| **Comparison** | Says "changed after the repair", never "caused by", and warns when fewer than 10 people answered |
+
+**Reading accuracy so far:** on 240 *simulated* photos with harsh shadows, blur, curl and rotation, 191 were read and 49 were refused with a request to retake. All 955 answers it accepted were correct. Real photos haven't been tested yet. Try it with `python -m tests.stress_scan` in `backend/`.
 
 ## Design decisions
 
@@ -103,7 +124,7 @@ Each issue quotes the exact passage and proposes replacement text, so **Apply ch
 
 ```
 backend/app/
-  main.py        API routes, validation, serves the built UI
+  main.py        API routes, health check, serves the built UI
   pipeline.py    the four steps, retries, length pass, applying fixes
   research.py    Tavily / MDN / Wikipedia / Google Books / Open Library / YouTube
   sources.py     publisher reliability tiers
@@ -112,8 +133,16 @@ backend/app/
   timing.py      45-minute budget measurement
   export.py      Markdown, HTML and ZIP exports
   llm.py         Gemini / OpenAI / Ollama over plain HTTP
-  db.py          SQLite: lessons and versions
-backend/tests/   offline tests (matching, timing, checks, storage)
+  loop_api.py    routes for the learning loop
+  quiz.py        misunderstandings, quiz rules, answer-key check
+  sheets.py      printable answer sheets
+  scan.py        reads photographed sheets
+  results.py     what didn't land, before and after
+  repair.py      lesson repairs and starters
+  jobs.py        background jobs on threads or Celery (worker.py)
+  schema.py      tables; db.py and loop_db.py read and write them
+backend/migrations/  database changes, applied on start
+backend/tests/   offline tests
 frontend/src/    React + TypeScript UI
 docs/            fact-verification notes and demo script
 ```
@@ -133,5 +162,5 @@ See [docs/FACT_VERIFICATION.md](docs/FACT_VERIFICATION.md) for the key facts in 
 
 ## Acknowledgements
 
-Open-source libraries: FastAPI, Uvicorn, httpx, python-dotenv, Python-Markdown, pytest, React, React Router, react-markdown, remark-gfm, Vite, and the Source Serif 4, IBM Plex Sans and IBM Plex Mono typefaces (via Fontsource, SIL Open Font License).
+Open-source libraries: FastAPI, Uvicorn, SQLAlchemy, Alembic, Celery, OpenCV, ReportLab, pypdfium2, Pillow, httpx, python-dotenv, Python-Markdown, pytest, React, React Router, react-markdown, remark-gfm, Vite, and the Source Serif 4, IBM Plex Sans and IBM Plex Mono typefaces (via Fontsource, SIL Open Font License) and DejaVu Sans.
 Data sources: Tavily, MDN Web Docs (CC-BY-SA), Wikipedia (CC BY-SA), Google Books, Open Library, YouTube.

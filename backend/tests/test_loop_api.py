@@ -28,6 +28,12 @@ class FakeAI:
     cites = "[S1]"
 
     def __call__(self, system, prompt, **_):
+        if "haven't been given the answer key" in prompt:
+            right = {o["text"] for q in QUESTIONS for o in q["options"] if o["correct"]}
+            blocks = prompt.split("QUIZ:")[1].split("For every question")[0].strip().split("\n\n")
+            return {"questions": [
+                {"id": f"Q{i}", "right": [ln.strip()[0] for ln in b.split("\n")[1:] if ln.strip()[3:] in right], "bad_links": []}
+                for i, b in enumerate(blocks, 1)]}
         if "Check each text" in prompt:
             return {"results": [{"id": f"M1-{k}", "verdict": self.verdict, "note": "wrong port"} for k in ("repair", "starter")]}
         if "wrong ideas students are most likely" in prompt:
@@ -93,6 +99,7 @@ def counts(quiz, wrong, right):
 
 def test_whole_loop(client, lid):
     quiz = make_quiz(client, lid)
+    assert quiz["warnings"] == []
     base = f"/api/quizzes/{quiz['id']}"
     assert client.put(f"{base}/totals", json=counts(quiz, 1, 1)).status_code == 409  # not used yet
 

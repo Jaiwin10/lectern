@@ -73,10 +73,32 @@ Return JSON only:
 
 FOLLOW_UP = """
 THIS IS A SECOND QUIZ. Students have already seen the questions below. Test the same wrong ideas
-with different situations and wording. A student who memorised the old answers should gain nothing.
+in clearly different situations: change the scenario and what is asked, not just the names. A student who memorised the old answers should gain nothing.
 Keep the difficulty the same.
 {questions}
 """
+
+REVIEW_PROMPT = """Test this quiz before it is used with students. You haven't been given the answer key.
+
+SOURCES:
+{sources}
+
+WRONG IDEAS THE QUIZ LOOKS FOR:
+{targets}
+
+QUIZ:
+{quiz}
+
+For every question:
+- "right": the letters of ALL options a knowledgeable person could defend as correct. Be strict about
+  wording: "always", "never", "prevents" or "ensures" can make an option wrong. If no option is
+  fully correct, return an empty list.
+- "bad_links": letters whose linked wrong idea isn't really shown by choosing that option, for example
+  because the option is about something else.
+- "note": one short sentence on any problem, or empty.
+
+Return JSON only:
+{{"questions": [{{"id": "Q1", "right": ["B"], "bad_links": [], "note": ""}}]}}"""
 
 REPAIR_PROMPT = """A class was taught this lesson and then took a short quiz. The quiz suggests some wrong ideas survived.
 For each one, repair the passage that was meant to correct it, and write a 5-minute starter for the next class.
@@ -161,6 +183,20 @@ def quiz_prompt(lesson: dict[str, Any], labels: dict[str, dict], counts: dict[st
         targets="\n".join(f"- {label}: {m['text']}" for label, m in labels.items()),
         counts=rule + ". One question may test more than one idea.",
         follow_up=FOLLOW_UP.format(questions="\n".join(f"- {q['text']}" for q in seen)) if seen else "",
+    )
+
+
+def review_prompt(lesson: dict[str, Any], questions: list[dict[str, Any]], labels: dict[str, dict]) -> str:
+    names = {m["id"]: label for label, m in labels.items()}
+
+    def option(o: dict[str, Any]) -> str:
+        link = f"   (linked to {names[o['misconception_id']]})" if o["misconception_id"] else ""
+        return f"  {o['key']}. {o['text']}{link}"
+
+    return REVIEW_PROMPT.format(
+        sources=source_pack(lesson["research"] or {}),
+        targets="\n".join(f"- {label}: {m['text']}" for label, m in labels.items()),
+        quiz="\n\n".join(f"{q['id']}. {q['text']}\n" + "\n".join(option(o) for o in q["options"]) for q in questions),
     )
 
 

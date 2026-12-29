@@ -113,7 +113,61 @@ def test_bad_quiz_gets_one_retry_then_a_clear_error(written, monkeypatch):
     monkeypatch.setattr(llm, "complete_json", fake)
     with pytest.raises(quiz.QuizError, match="follows the rules"):
         quiz.generate(written["id"])
-    assert len(prompts) == 2 and "broke these rules" in prompts[1]
+    assert len(prompts) == quiz.ATTEMPTS and "had these problems" in prompts[1]
+
+
+def scripted(monkeypatch, reviews):
+    """Always writes the same valid quiz; each review answers with the real key unless told otherwise."""
+    labels = {"enc": "M1", "idem": "M2", "err": "M3"}
+    monkeypatch.setattr(quiz, "shuffle", lambda questions, seed: questions)
+    calls = []
+
+    def fake(system, prompt, **k):
+        if "haven't been given the answer key" in prompt:
+            assert "correct\"" not in prompt and "*" not in prompt.split("QUIZ:")[1].split("For every")[0]
+            calls.append(prompt)
+            return {"questions": [{"id": q["id"], "right": ["A"], "bad_links": [], **reviews[len(calls) - 1].get(q["id"], {})} for q in QUESTIONS]}
+        return {"questions": [{**q, "options": [{**o, "misconception": labels.get(o["misconception_id"], "")} for o in q["options"]]} for q in QUESTIONS]}
+    monkeypatch.setattr(llm, "complete_json", fake)
+    return calls
+
+
+def ready(written):
+    loop_db.replace_misconceptions(written["id"], [{**t, "id": t["id"] + written["id"], "origin": "ai"} for t in TARGETS])
+    return written["id"]
+
+
+def test_quiz_is_rewritten_when_the_checker_disagrees_with_the_key(written, monkeypatch):
+    calls = scripted(monkeypatch, [{"Q2": {"right": ["A", "C"], "note": "C is also true."}}, {}])
+    result = quiz.generate(ready(written))
+    assert result["warnings"] == 0 and len(calls) == 2
+
+
+def test_disagreement_that_remains_is_shown_until_the_question_is_edited(written, monkeypatch):
+    bad = {"Q2": {"right": []}, "Q4": {"bad_links": ["B", "D"]}}
+    scripted(monkeypatch, [bad, bad, bad])
+    made = loop_db.get_quiz(quiz.generate(ready(written))["quiz_id"])
+    assert [w["question_id"] for w in made["warnings"]] == ["Q2", "Q4"]
+    assert "no option to be fully correct" in made["warnings"][0]["note"]
+    assert made["warnings"][1]["note"].startswith("Option B may not")  # D has no link, so it isn't mentioned
+    changed = copy.deepcopy(made["questions"])
+    changed[1]["text"] = "Can others read a POST body?"
+    quiz.edit(made, changed)
+    assert [w["question_id"] for w in loop_db.get_quiz(made["id"])["warnings"]] == ["Q4"]
+
+
+def test_an_unchecked_quiz_says_so(written, monkeypatch):
+    scripted(monkeypatch, [{}])
+    monkeypatch.setattr(quiz, "ATTEMPTS", 1)
+    write = llm.complete_json
+
+    def outage(system, prompt, **k):
+        if "answer key" in prompt:
+            raise llm.LLMError("down")
+        return write(system, prompt, **k)
+    monkeypatch.setattr(llm, "complete_json", outage)
+    made = loop_db.get_quiz(quiz.generate(ready(written))["quiz_id"])
+    assert len(made["warnings"]) == 5 and "couldn't be checked" in made["warnings"][0]["note"]
 
 
 def test_frozen_quiz_cannot_change(written):

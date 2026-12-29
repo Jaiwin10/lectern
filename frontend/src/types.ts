@@ -227,6 +227,8 @@ export interface Quiz {
   parent_id: string | null
   questions: QuizQuestion[]
   misconceptions: { id: string; text: string; heading: string; excerpt: string }[]
+  /** Doubts from a second check of the answer key. Show them before the quiz is used. */
+  warnings: { question_id: string; note: string }[]
   excluded: string[]
   totals: Record<string, QuestionCounts>
   same_group: boolean

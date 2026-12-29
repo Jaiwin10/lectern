@@ -85,6 +85,7 @@ quizzes = sa.Table(
     sa.Column("questions", json_type(), nullable=False),
     # Copies of the misunderstandings as they were, so later edits don't rewrite old results.
     sa.Column("misconceptions", json_type(), nullable=False),
+    sa.Column("warnings", json_type(), nullable=False),  # [{"question_id", "note"}] from the quiz checker
     sa.Column("excluded", json_type(), nullable=False),  # question ids the teacher called confusing
     sa.Column("totals", json_type(), nullable=False),    # typed counts per question
     sa.Column("same_group", sa.Boolean, nullable=False, server_default=sa.true()),
