@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 
 from . import db, export, loop_api, loop_db, pdf
-from .scan import PDFIUM
+from .locks import PDFIUM
 
 router = APIRouter(prefix="/api")
 _built: OrderedDict[str, bytes] = OrderedDict()

@@ -23,6 +23,7 @@ import pypdfium2 as pdfium
 import sqlalchemy as sa
 
 from . import db, jobs, llm
+from .locks import PDFIUM
 from .schema import chunks, documents
 
 log = logging.getLogger("lectern.documents")
@@ -73,6 +74,11 @@ def _tidy(text: str) -> str:
 
 
 def _pdf(data: bytes) -> list[tuple[int, str]]:
+    with PDFIUM:
+        return _pdf_text(data)
+
+
+def _pdf_text(data: bytes) -> list[tuple[int, str]]:
     try:
         doc = pdfium.PdfDocument(data)
     except pdfium.PdfiumError as exc:
