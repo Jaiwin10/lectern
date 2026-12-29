@@ -250,7 +250,8 @@ def _store(quiz_id: str, image: Any) -> dict[str, Any]:
     if row["status"] == "duplicate":
         message = f"Sheet {sheet.sheet_no} was already added. Tell us if it's a repeat photo or a photocopied sheet."
     elif sheet.review:
-        message = f"{len(sheet.review)} unclear answer(s) to check."
+        n = len(sheet.review)
+        message = f"{n} unclear answer{'s' if n > 1 else ''} to check."
     else:
         message = ""
     return {"status": "duplicate" if row["status"] == "duplicate" else "check" if sheet.review else "read", "message": message}

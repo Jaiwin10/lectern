@@ -95,6 +95,8 @@ What each kind of section contains:
   its reason. No question may depend on something the lesson doesn't teach.
 - recap: 3 to 5 bullets that restate what students can now do or explain.
 - watch: 2 or 3 of the verified videos as "- [Title](url), Channel: why to watch it [V1]". Skip the section if none fit.
+The lesson is also printed for students, so anything only the teacher should see, such as an answer to listen for, goes in a
+"> **Teacher note:**" quote and never in an ordinary paragraph.
 You may add up to three "> **Teacher note:**" lines (label translated) with practical advice: what to listen for, a likely question, or how to adapt.
 
 CITATIONS: after each sentence that states a fact from a source, add its ID, e.g. "... in the chloroplasts [S2]." One bracket per ID.
@@ -121,7 +123,9 @@ Write a fuller version of about {target} words. Keep what is good and add depth 
 - a second concrete example that differs from the first in an instructive way,
 - the reasoning behind a step or rule, not only the step,
 - a comparison with what it is easily confused with, or a case where the idea stops applying,
-- a question to put to the class, with the answer to listen for.
+- a question to put to the class.
+The section is also printed for students. Anything only the teacher should see, such as the answer to listen for, goes in its own
+"> **Teacher note:**" quote (label translated into {language}), never in an ordinary paragraph.
 Don't pad, repeat yourself, or repeat other sections. Recheck every value and calculation.
 Cite the sources the same way ([S1]) and only for what they say. Add nothing the sources or standard knowledge don't support.
 

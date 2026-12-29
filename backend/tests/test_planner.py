@@ -76,3 +76,15 @@ def test_teacher_edits_are_checked_not_changed(school, monkeypatch):
     assert planner.edit(lesson, {"sections": sections})["sections"][-1]["kind"] == "watch"
     with pytest.raises(planner.PlanError, match="content forms"):
         planner.edit(lesson, {"forms": ["hologram"]})
+
+
+def test_long_openings_give_their_time_to_the_ideas():
+    sections = [{"title": t, "kind": k, "minutes": m} for t, k, m in (("a", "hook", 12), ("b", "explain", 12), ("c", "activity", 20), ("d", "check", 6))]
+    hook, explain, *_ = planner.fit_minutes(sections, 50, 0.45)
+    assert hook["minutes"] < explain["minutes"] / 2
+
+
+def test_teacher_only_text_is_asked_for_as_a_note():
+    from app import prompts
+    assert "Teacher note" in prompts.EXPAND_PROMPT and "Teacher note" in prompts.WRITER_PROMPT
+    assert "with the answer to listen for" not in prompts.EXPAND_PROMPT
