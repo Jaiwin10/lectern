@@ -3,14 +3,21 @@
 from __future__ import annotations
 
 import sqlalchemy as sa
+from pgvector.sqlalchemy import Vector
 from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = sa.MetaData()
+EMBEDDING_SIZE = 768
 
 
 def json_type() -> sa.types.TypeEngine:
     """JSONB on Postgres, JSON text on SQLite (which is how older databases stored it)."""
     return sa.JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")
+
+
+def vector_type() -> sa.types.TypeEngine:
+    """pgvector on Postgres; plain numbers on SQLite, where documents.py compares them itself."""
+    return sa.JSON(none_as_null=True).with_variant(Vector(EMBEDDING_SIZE), "postgresql")
 
 
 def lesson_fk() -> sa.Column:
@@ -36,6 +43,12 @@ lessons = sa.Table(
     sa.Column("updated_at", sa.Double, nullable=False),
     sa.Column("qc_class", json_type()),      # repairs suggested by quiz results
     sa.Column("busy_since", sa.Double),      # set while a job is working on the lesson
+    sa.Column("level", sa.Text, nullable=False, server_default=""),
+    sa.Column("minutes", sa.Integer, nullable=False, server_default="45"),
+    sa.Column("language", sa.Text, nullable=False, server_default="en"),
+    sa.Column("country", sa.Text, nullable=False, server_default=""),
+    sa.Column("plan", json_type()),
+    sa.Column("document_ids", json_type()),  # the teacher's own material used for this lesson
 )
 
 versions = sa.Table(
@@ -52,7 +65,8 @@ versions = sa.Table(
 jobs = sa.Table(
     "jobs", metadata,
     sa.Column("id", sa.Text, primary_key=True),
-    lesson_fk(),
+    # Empty for work that isn't about one lesson, such as indexing an upload.
+    sa.Column("lesson_id", sa.Text, sa.ForeignKey("lessons.id", ondelete="CASCADE")),
     sa.Column("kind", sa.Text, nullable=False),
     sa.Column("args", json_type(), nullable=False),
     sa.Column("status", sa.Text, nullable=False),  # pending, running, done, failed
@@ -114,4 +128,24 @@ repairs = sa.Table(
     sa.Column("misconception_id", sa.Text, nullable=False),
     sa.Column("version_id", sa.Integer, nullable=False),
     sa.Column("applied_at", sa.Double, nullable=False),
+)
+
+documents = sa.Table(
+    "documents", metadata,
+    sa.Column("id", sa.Text, primary_key=True),
+    sa.Column("title", sa.Text, nullable=False),
+    sa.Column("pages", sa.Integer, nullable=False),
+    sa.Column("characters", sa.Integer, nullable=False),
+    sa.Column("embedded_with", sa.Text),  # model name once meaning-based search is ready
+    sa.Column("created_at", sa.Double, nullable=False),
+)
+
+chunks = sa.Table(
+    "chunks", metadata,
+    sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+    sa.Column("document_id", sa.Text, sa.ForeignKey("documents.id", ondelete="CASCADE"), nullable=False),
+    sa.Column("page", sa.Integer, nullable=False),
+    sa.Column("text", sa.Text, nullable=False),
+    sa.Column("embedding", vector_type()),
+    sa.Index("chunks_document", "document_id", "id"),
 )

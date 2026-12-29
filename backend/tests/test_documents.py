@@ -1,0 +1,114 @@
+import zipfile
+from io import BytesIO
+
+import pytest
+from PIL import Image
+from reportlab.pdfgen.canvas import Canvas
+
+from app import documents, jobs, llm
+
+PAGES = [
+    "Chapter one is about the water cycle. Rain falls on mountains and runs into rivers, then to the sea, and evaporates again.",
+    "Chapter two is about photosynthesis. Chloroplasts capture light energy, and the plant makes glucose from carbon dioxide and water.",
+    "Chapter three is about volcanoes. Magma rises through cracks in the crust and erupts as lava, ash and gas.",
+]
+
+
+def pdf(pages=PAGES):
+    out = BytesIO()
+    c = Canvas(out)
+    for text in pages:
+        for i in range(0, len(text), 70):
+            c.drawString(40, 780 - i // 70 * 16, text[i:i + 70])
+        c.showPage()
+    c.save()
+    return out.getvalue()
+
+
+def zipped(files):
+    out = BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for name, text in files.items():
+            z.writestr(name, text)
+    return out.getvalue()
+
+
+@pytest.fixture
+def meaning(monkeypatch):
+    """Stand-in embeddings: 'sugar' means the same as glucose, 'mountain fire' the same as volcano."""
+    topics = [("rain", "river", "wet"), ("glucose", "sugar", "chloroplast"), ("volcano", "lava", "mountain fire")]
+
+    def embed(texts, query=False):
+        return [[float(any(w in t.lower() for w in words)) for words in topics] + [0.01] * 765 for t in texts]
+    monkeypatch.setattr(llm, "embed", embed)
+
+
+def test_pdf_pages_keep_their_numbers(meaning):
+    doc = documents.add("my_text book.pdf", pdf())
+    assert (doc["title"], doc["pages"]) == ("my text book", 3)
+    documents.index(None, doc["id"])
+    hit = documents.search([doc["id"]], "How do chloroplasts make glucose?", 1)[0]
+    assert hit["page"] == 2 and "carbon dioxide" in hit["text"]
+    assert "photosynthesis" in documents.page_text(doc["id"], 2)
+
+
+def test_meaning_finds_what_words_miss(meaning):
+    doc = documents.add("b.pdf", pdf())
+    assert documents.search([doc["id"]], "sugar", 1) == []  # not indexed yet, and the word isn't there
+    documents.index(None, doc["id"])
+    assert documents.search([doc["id"]], "sugar", 1)[0]["page"] == 2
+
+
+def test_word_search_survives_an_embedding_outage(monkeypatch):
+    def down(*a, **k):
+        raise llm.LLMError("down")
+    monkeypatch.setattr(llm, "embed", down)
+    doc = documents.add("c.pdf", pdf())
+    with pytest.raises(llm.LLMError):
+        documents.index(None, doc["id"])
+    assert documents.search([doc["id"]], "magma lava", 1)[0]["page"] == 3
+
+
+def test_only_the_chosen_documents_are_searched(meaning):
+    a, b = documents.add("a.pdf", pdf()), documents.add("b.pdf", pdf())
+    assert {h["document_id"] for h in documents.search([a["id"]], "volcanoes", 5)} == {a["id"]}
+    assert documents.search([], "volcanoes") == []
+    documents.remove(b["id"])
+    assert documents.search([b["id"]], "volcanoes") == []
+
+
+def test_word_and_powerpoint():
+    w = 'xmlns:w="http://w"'
+    body = "".join(f"<w:p><w:r><w:t>{t}</w:t></w:r></w:p>" for t in PAGES)
+    assert documents.read_pages("x.docx", zipped({"word/document.xml": f"<w:document {w}>{body}</w:document>"}))[0][1].count("Chapter") == 3
+    slides = {f"ppt/slides/slide{n}.xml": f'<a:s xmlns:a="http://a"><a:p><a:r><a:t>{t}</a:t></a:r></a:p></a:s>' for n, t in ((10, PAGES[2]), (2, PAGES[1]))}
+    assert [n for n, _ in documents.read_pages("x.pptx", zipped(slides))] == [2, 10]
+
+
+def test_unusable_files_are_explained():
+    scan = BytesIO()
+    Image.new("RGB", (600, 800), "white").save(scan, "PDF")
+    for name, data, words in [
+        ("scan.pdf", scan.getvalue(), "pages are pictures"), ("x.exe", b"MZ", "Upload a PDF"),
+        ("x.pdf", b"%PDF-1.4 nope", "couldn't be opened"), ("x.docx", b"PK nope", "couldn't be opened"), ("x.txt", b"hi", "No readable text"),
+    ]:
+        with pytest.raises(documents.DocumentError, match=words):
+            documents.read_pages(name, data)
+
+
+def test_split_keeps_all_words_and_size():
+    text = "\n\n".join(PAGES * 20)
+    pieces = documents.split(text)
+    assert max(map(len, pieces)) <= documents.CHUNK + 1
+    assert " ".join(pieces).split() == text.split()
+
+
+def test_indexing_job_needs_no_lesson(meaning):
+    import time
+    doc = documents.add("d.pdf", pdf())
+    job = jobs.submit("index_document", None, {"document_id": doc["id"]})
+    for _ in range(100):
+        if jobs.get(job["id"])["status"] == "done":
+            break
+        time.sleep(0.02)
+    assert next(d for d in documents.listing() if d["id"] == doc["id"])["embedded_with"]

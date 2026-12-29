@@ -1,35 +1,25 @@
-"""Research step: collect real web pages, books and YouTube videos.
+"""Connections to MDN, Tavily, book catalogues and YouTube, and the text helpers they share.
 
-Providers, best first:
-  web    -> Tavily (TAVILY_API_KEY), else MDN Web Docs + Wikipedia (no key)
-  books  -> Google Books (GOOGLE_API_KEY), else Open Library (no key)
-  videos -> YouTube Data API (YOUTUBE_API_KEY), else Tavily limited to youtube.com,
-            else the public YouTube results page.
-            Every video is then confirmed to exist through YouTube oEmbed.
-
-Search queries are built from the title and objective without an LLM call, so
-the step uses no LLM quota and gives the same result for the same input.
+`providers.py` adds Wikimedia, OpenAlex and ERIC. `agent.py` decides what to search for.
+Every video is confirmed to exist through YouTube oEmbed before a lesson may use it.
 """
 
 from __future__ import annotations
 
 import re
-import time
 from typing import Any
 
 import httpx
 
 from .config import settings
-from .sources import domain_of, rate
 
 # Wikimedia rejects requests that advertise br/zstd encoding, which httpx does by default.
-UA = {"User-Agent": "LecternLessonTool/1.0 (local educational research tool)", "Accept-Encoding": "gzip"}
+UA = {"User-Agent": f"LecternLessonTool/2.0 ({settings.contact or 'educational research tool'})", "Accept-Encoding": "gzip"}
 STOPWORDS = set(
     """a an and are as at be between by can define describe difference differentiate distinguish do does
     explain for from how identify in into is it its learn learners list of on or outline student students
     that the their them these this to understand use using what when which why will with your you""".split()
 )
-MAX_WEB = 8
 SOURCE_CHARS = 3000
 
 
@@ -38,7 +28,7 @@ class ResearchError(RuntimeError):
 
 
 def keywords(text: str) -> list[str]:
-    words = re.findall(r"[a-z0-9][a-z0-9+#.\-]*", text.lower())
+    words = re.findall(r"[^\W_][\w+#.\-]*", text.lower())
     out: list[str] = []
     for w in words:
         w = w.strip(".-")
@@ -46,12 +36,6 @@ def keywords(text: str) -> list[str]:
             if w not in STOPWORDS and w not in out:
                 out.append(w)
     return out
-
-
-def build_queries(title: str, objective: str) -> list[str]:
-    objective_terms = " ".join(keywords(objective)[:10])
-    queries = [title, f"{title} {objective_terms}".strip(), f"{title} explained with examples"]
-    return list(dict.fromkeys(q for q in queries if q))
 
 
 def _get(url: str, **kwargs: Any) -> httpx.Response:
@@ -81,24 +65,6 @@ def _tavily(query: str, include_domains: list[str] | None = None, max_results: i
     return resp.json().get("results", [])
 
 
-def _web_tavily(queries: list[str]) -> list[dict[str, Any]]:
-    found: dict[str, dict[str, Any]] = {}
-    for q in queries:
-        for r in _tavily(q):
-            url = r.get("url", "")
-            if not url or url in found or "youtube.com" in url:
-                continue
-            found[url] = {
-                "title": r.get("title") or url,
-                "url": url,
-                "content": (r.get("content") or "").strip(),
-                "score": float(r.get("score") or 0),
-                "query": q,
-                "provider": "Tavily",
-            }
-    return list(found.values())
-
-
 def select_relevant(text: str, terms: list[str], limit: int = SOURCE_CHARS) -> str:
     """Keep the paragraphs that mention the lesson's terms, in their original order."""
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n|\n(?==)", text) if len(p.strip()) > 40]
@@ -117,16 +83,8 @@ def select_relevant(text: str, terms: list[str], limit: int = SOURCE_CHARS) -> s
     return "\n\n".join(paragraphs[i] for i in sorted(keep))
 
 
-def _topic_queries(title: str, objective: str) -> list[str]:
-    """Short queries such as 'http post' work better on site search than full sentences."""
-    title_kw = keywords(title)
-    lead = title_kw[0] if title_kw else ""
-    extra = [k for k in keywords(objective) if k not in title_kw][:5]
-    return [title] + [f"{lead} {k}".strip() for k in extra]
-
-
 def _word_hits(text: str, terms: list[str]) -> int:
-    words = set(re.findall(r"[a-z0-9]+", text.lower()))
+    words = set(re.findall(r"[^\W_]+", text.lower()))
     stems = {w[:-1] if w.endswith("s") and len(w) > 4 else w for w in words}
     return sum(1 for t in terms if t in words or (t[:-1] if t.endswith("s") and len(t) > 4 else t) in stems)
 
@@ -175,73 +133,6 @@ def _web_mdn(queries: list[str], terms: list[str], title_terms: list[str]) -> li
             "provider": "MDN Web Docs",
         })
     return out
-
-
-def _web_wikipedia(queries: list[str], terms: list[str], title_terms: list[str]) -> list[dict[str, Any]]:
-    api = "https://en.wikipedia.org/w/api.php"
-    titles: list[str] = []
-    errors: list[Exception] = []
-    for q in queries[:3]:
-        try:
-            resp = _get(api, params={"action": "query", "list": "search", "srsearch": q, "srlimit": 4, "format": "json"})
-            resp.raise_for_status()
-        except httpx.HTTPError as exc:  # one failed query should not sink the rest
-            errors.append(exc)
-            continue
-        time.sleep(0.3)  # stay well inside Wikimedia's rate limits
-        for hit in resp.json().get("query", {}).get("search", []):
-            if hit["title"] not in titles and _word_hits(hit["title"] + " " + hit.get("snippet", ""), title_terms) > 0:
-                titles.append(hit["title"])
-    out = []
-    for rank, title in enumerate(titles[:6]):
-        try:
-            resp = _get(
-                api,
-                params={"action": "query", "prop": "extracts", "explaintext": 1, "titles": title, "format": "json", "redirects": 1},
-            )
-            resp.raise_for_status()
-        except httpx.HTTPError as exc:
-            errors.append(exc)
-            continue
-        time.sleep(0.3)
-        pages = resp.json().get("query", {}).get("pages", {})
-        for page in pages.values():
-            text = select_relevant((page.get("extract") or "").strip(), terms)
-            if len(text) < 300:
-                continue
-            out.append({
-                "title": f"{page['title']} (Wikipedia)",
-                "url": "https://en.wikipedia.org/wiki/" + page["title"].replace(" ", "_"),
-                "content": text,
-                "score": 1 - rank * 0.1,
-                "query": queries[0],
-                "provider": "Wikipedia",
-            })
-    if not out and errors:
-        raise errors[0]
-    return out
-
-
-def _rank_web(items: list[dict[str, Any]], terms: list[str]) -> list[dict[str, Any]]:
-    """Reliable first, then relevant. Limit pages per domain for variety (looser for the
-    single-site fallbacks, where every page shares a domain)."""
-    for item in items:
-        item.update({k: v for k, v in rate(item["url"]).items()})
-        text = (item["title"] + " " + item["content"]).lower()
-        item["relevance"] = sum(1 for t in terms if t in text) / max(len(terms), 1)
-    items = [i for i in items if i["relevance"] > 0 and len(i["content"]) >= 200]
-    items.sort(key=lambda i: (i["rank"], -(i["relevance"] + i["score"])))
-    per_domain: dict[str, int] = {}
-    chosen = []
-    for item in items:
-        d = domain_of(item["url"])
-        if per_domain.get(d, 0) >= (2 if item["provider"] == "Tavily" else 4):
-            continue
-        per_domain[d] = per_domain.get(d, 0) + 1
-        chosen.append(item)
-        if len(chosen) == MAX_WEB:
-            break
-    return chosen
 
 
 # ---------------------------------------------------------------- books
@@ -455,88 +346,26 @@ def _collect_videos(title: str, terms: list[str], notes: list[str]) -> list[dict
     return out
 
 
-# ---------------------------------------------------------------- entry point
-
-def run_research(title: str, objective: str) -> dict[str, Any]:
-    queries = build_queries(title, objective)
-    terms = keywords(title + " " + objective)
-    notes: list[str] = []
-    providers: dict[str, str] = {}
-
-    raw: list[dict[str, Any]] = []
-    if settings.tavily_api_key:
-        try:
-            raw = _web_tavily(queries)
-            providers["web"] = "Tavily"
-        except httpx.HTTPError as exc:
-            notes.append(f"Tavily search failed ({exc}); fell back to Wikipedia.")
-    else:
-        notes.append("No TAVILY_API_KEY set, so web research uses MDN Web Docs and Wikipedia only.")
-    if not raw:
-        topic_queries = _topic_queries(title, objective)
-        queries = topic_queries  # record what was actually searched
-        used = []
-        for name, fn in (("MDN Web Docs", _web_mdn), ("Wikipedia", _web_wikipedia)):
-            try:
-                found = fn(topic_queries, terms, keywords(title))
-            except (httpx.HTTPError, ValueError) as exc:
-                notes.append(f"{name} search failed ({exc.__class__.__name__}).")
-                continue
-            if found:
-                raw += found
-                used.append(name)
-        if not raw and len(notes) and all("failed" in n for n in notes[-2:]):
-            raise ResearchError("Web research failed: no search service could be reached. Check your connection and retry.")
-        providers["web"] = " + ".join(used)
-    web = _rank_web(raw, terms)
-    if not web:
-        raise ResearchError("No relevant web sources were found. Try a more specific title or objective, then retry.")
-
-    books: list[dict[str, Any]] = []
+def find_books(title: str, notes: list[str]) -> tuple[list[dict[str, Any]], str]:
     title_kw = keywords(title) or [title]
     # Long queries often match nothing in catalogues, so we fall back to shorter ones.
-    book_queries = list(dict.fromkeys([" ".join(title_kw), " ".join(title_kw[:2]), title_kw[0]]))
+    queries = list(dict.fromkeys([" ".join(title_kw), " ".join(title_kw[:2]), title_kw[0]]))
     for name, fn in (("Google Books", _books_google), ("Open Library", _books_openlibrary)):
-        for bq in book_queries:
+        for q in queries:
             try:
-                books = _rank_books(fn(bq), title_kw)
+                books = _rank_books(fn(q), title_kw)
             except (httpx.HTTPError, ValueError) as exc:
                 code = getattr(getattr(exc, "response", None), "status_code", "")
                 notes.append(f"{name} search failed{f' (HTTP {code})' if code else ''}.")
                 break
             if books:
-                break
-        if books:
-            providers["books"] = name
-            break
-    if not books:
-        notes.append("No closely matching books were found.")
+                return books, name
+    notes.append("No closely matching books were found.")
+    return [], "none"
 
-    videos = _collect_videos(title, terms, notes)
-    providers["videos"] = videos[0]["provider"] if videos else "none"
+
+def find_videos(title: str, objective: str, notes: list[str]) -> list[dict[str, Any]]:
+    videos = _collect_videos(title, keywords(title + " " + objective), notes)
     if not videos:
         notes.append("No relevant YouTube videos could be verified.")
-
-    return {
-        "queries": queries,
-        "web": [
-            {
-                "id": f"S{i}",
-                "kind": "web",
-                "title": w["title"],
-                "url": w["url"],
-                "domain": domain_of(w["url"]),
-                "tier": w["tier"],
-                "tier_label": w["label"],
-                "content": w["content"][:SOURCE_CHARS],
-                "provider": w["provider"],
-                "query": w.get("query"),
-            }
-            for i, w in enumerate(web, 1)
-        ],
-        "books": [{"id": f"B{i}", "kind": "book", **b} for i, b in enumerate(books, 1)],
-        "videos": [{"id": f"V{i}", "kind": "video", **v} for i, v in enumerate(videos, 1)],
-        "notes": notes,
-        "providers": providers,
-        "collected_at": time.time(),
-    }
+    return videos

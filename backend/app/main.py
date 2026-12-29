@@ -13,9 +13,8 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import checks, db, export, llm, loop_api, loop_db, pipeline
+from . import checks, db, documents, export, library_api, llm, locale_data, loop_api, loop_db, pipeline, timing
 from .config import ROOT, settings
-from .timing import estimate
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -47,6 +46,7 @@ def _tidy_hourly(stop: threading.Event) -> None:
 
 app = FastAPI(title="Lectern", lifespan=lifespan)
 app.include_router(loop_api.router)
+app.include_router(library_api.router)
 
 LAYERS = {"facts": "qc_facts", "teaching": "qc_teaching", "class": "qc_class"}
 
@@ -71,7 +71,7 @@ def _serialise(lesson: dict[str, Any]) -> dict[str, Any]:
             issue["applicable"] = (
                 issue["fix"]["type"] != "none" and (issue.get("check") or {}).get("ok") is not False and checks.find_span(lesson["content"], issue["excerpt"]) is not None
             )
-    lesson["timing"] = estimate(lesson["content"]) if lesson["content"] else None
+    lesson["timing"] = timing.of(lesson) if lesson["content"] else None
     lesson["busy"] = pipeline.is_busy(lesson["id"])
     lesson.pop("busy_since", None)
     lesson["version_count"] = db.count_versions(lesson["id"])
@@ -90,6 +90,13 @@ class NewLesson(BaseModel):
     title: str = ""
     objective: str = ""
     audience: str = ""
+    level: str = ""
+    minutes: int = 45
+    language: str = "en"
+    country: str = ""
+    document_ids: list[str] = []
+    # True stops after the plan, so the teacher can change it before anything is written.
+    review_plan: bool = False
 
 
 class SaveContent(BaseModel):
@@ -99,6 +106,7 @@ class SaveContent(BaseModel):
 
 class RunStep(BaseModel):
     step: str
+    accept_thin: bool = False  # go on although few reliable sources were found
 
 
 # ---------------------------------------------------------------- routes
@@ -122,10 +130,13 @@ def status() -> dict[str, Any]:
     return {
         "llm": llm.describe(),
         "research": {
-            "web": "Tavily" if settings.tavily_api_key else "MDN Web Docs + Wikipedia (add TAVILY_API_KEY for full web search)",
+            "web": ("Tavily, " if settings.tavily_api_key else "") + "Wikipedia, OpenAlex, ERIC, MDN"
+            + ("" if settings.tavily_api_key else " (add TAVILY_API_KEY for full web search)"),
             "videos": "YouTube Data API" if settings.google_api_key else "YouTube search + oEmbed check",
             "books_provider": "Google Books" if settings.google_api_key else "Open Library",
         },
+        "levels": [{"id": k, "label": v["label"]} for k, v in locale_data.LEVELS.items()],
+        "languages": [{"id": k, "name": v["name"]} for k, v in locale_data.LANGUAGES.items()],
     }
 
 
@@ -148,12 +159,24 @@ def create(body: NewLesson) -> dict[str, Any]:
         problems["objective"] = "Write the objective as a full sentence, e.g. 'Explain … and distinguish …'."
     elif len(objective) > 600:
         problems["objective"] = "Keep the objective under 600 characters."
+    if body.level and body.level not in locale_data.LEVELS:
+        problems["level"] = "Choose a level from the list."
+    if not 20 <= body.minutes <= 120:
+        problems["minutes"] = "Choose a length from 20 to 120 minutes."
+    if body.language not in locale_data.LANGUAGES:
+        problems["language"] = "Choose a language from the list."
+    ids = list(dict.fromkeys(body.document_ids))
+    if len(ids) > 20 or len(documents.existing(ids)) != len(ids):
+        problems["document_ids"] = "One of the uploaded files is no longer available."
     if problems:
         raise HTTPException(422, {"message": "Please fix the highlighted fields.", "fields": problems})
     if not llm.is_configured():
         raise HTTPException(503, f"No API key is set for {settings.llm_provider}. Add it to .env and restart.")
-    lesson = db.create_lesson(title, objective, body.audience.strip()[:200])
-    pipeline.start(lesson["id"], list(db.STEPS))
+    lesson = db.create_lesson(
+        title, objective, body.audience.strip()[:200], level=body.level, minutes=body.minutes, language=body.language,
+        country=" ".join(body.country.split())[:80], document_ids=ids,
+    )
+    pipeline.start(lesson["id"], ["plan"] if body.review_plan else list(db.STEPS))
     return _serialise(db.get_lesson(lesson["id"]))  # type: ignore[arg-type]
 
 
@@ -188,6 +211,9 @@ def run(lesson_id: str, body: RunStep) -> dict[str, Any]:
         raise HTTPException(422, "Unknown step.")
     if not llm.is_configured():
         raise HTTPException(503, f"No API key is set for {settings.llm_provider}. Add it to .env and restart.")
+    if body.accept_thin and lesson.get("plan") and not pipeline.is_busy(lesson_id):
+        db.update_lesson(lesson_id, plan={**lesson["plan"], "accept_thin": True})
+        lesson = _load(lesson_id)
     if not pipeline.start(lesson_id, pipeline.plan_for(lesson, body.step)):
         raise HTTPException(409, "A step is already running for this lesson.")
     return _serialise(_load(lesson_id))

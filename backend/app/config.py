@@ -12,10 +12,13 @@ ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT / ".env")
 
 DEFAULT_MODELS = {
-    "gemini": "gemini-3-flash-preview",
+    "gemini": "gemini-3.8-flash",
     "openai": "gpt-4.1",
     "ollama": "qwen3:8b",
 }
+# Planning, judging sources and checking claims take many short calls, so they use a faster model.
+# It also means the checker isn't the writer marking its own work.
+DEFAULT_QC_MODELS = {"gemini": "gemini-3.5-flash-lite"}
 
 
 def _env(name: str, default: str = "") -> str:
@@ -32,6 +35,8 @@ class Settings:
     ollama_url: str
     tavily_api_key: str
     google_api_key: str
+    openalex_api_key: str
+    contact: str
     llm_rpm: int
     db_path: Path
     database_url: str
@@ -63,13 +68,13 @@ def load_settings() -> Settings:
     return Settings(
         llm_provider=provider,
         llm_model=model,
-        # The reviewers can use a different model from the writer, so the
-        # checks are not the writer marking its own homework.
-        qc_model=_env("QC_MODEL") or model,
+        qc_model=_env("QC_MODEL") or DEFAULT_QC_MODELS.get(provider) or model,
         gemini_api_key=_env("GEMINI_API_KEY"),
         openai_api_key=_env("OPENAI_API_KEY"),
         ollama_url=_env("OLLAMA_URL", "http://localhost:11434").rstrip("/"),
         tavily_api_key=_env("TAVILY_API_KEY"),
+        openalex_api_key=_env("OPENALEX_API_KEY"),
+        contact=_env("RESEARCH_CONTACT"),
         google_api_key=_env("GOOGLE_API_KEY") or _env("YOUTUBE_API_KEY"),
         llm_rpm=max(rpm, 0),
         db_path=db_path,

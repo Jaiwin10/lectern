@@ -8,14 +8,18 @@ readable `LLMError`.
 from __future__ import annotations
 
 import json
+import logging
 import re
-import threading
 import time
 from typing import Any, Callable
 
 import httpx
 
+from . import pace
 from .config import settings
+
+
+log = logging.getLogger("lectern.llm")
 
 
 class LLMError(RuntimeError):
@@ -29,19 +33,10 @@ class _Retryable(Exception):
 
 
 _RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
-_rate_lock = threading.Lock()
-_last_call = [0.0]
-
-
-def _throttle() -> None:
-    if settings.llm_rpm <= 0:
-        return
-    gap = 60.0 / settings.llm_rpm
-    with _rate_lock:
-        wait = _last_call[0] + gap - time.monotonic()
-        if wait > 0:
-            time.sleep(wait)
-        _last_call[0] = time.monotonic()
+def _throttle(model: str) -> None:
+    """Space out requests to a model. Provider limits are per model."""
+    if settings.llm_rpm > 0:
+        pace.wait_turn(f"model:{model}", 60.0 / settings.llm_rpm)
 
 
 def _key() -> str:
@@ -72,6 +67,11 @@ def _post(url: str, headers: dict[str, str], payload: dict[str, Any], timeout: f
         raise _Retryable("the request timed out") from exc
     except httpx.TransportError as exc:
         raise _Retryable(f"network error: {exc}") from exc
+    if resp.status_code == 429 and "PerDay" in resp.text:
+        raise LLMError(
+            "Today's free allowance for this AI model is used up. It resets within 24 hours. "
+            "To continue now, choose another model in .env or turn on billing for your key."
+        )
     if resp.status_code in _RETRYABLE_STATUS:
         retry_after = resp.headers.get("retry-after")
         raise _Retryable(
@@ -181,15 +181,18 @@ def complete(
     model = model or settings.llm_model
     last: Exception | None = None
     for attempt in range(4):
-        _throttle()
+        _throttle(model)
         try:
+            started = time.monotonic()
             text = caller(system, prompt, model, json_mode, max_tokens, temperature)
+            log.info("%s answered in %.0fs (%d characters in, %d out)", model, time.monotonic() - started, len(system) + len(prompt), len(text))
             text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
             if not text:
                 raise LLMError("The model returned an empty answer. Retry this step.")
             return text
         except _Retryable as exc:
             last = exc
+            log.warning("%s failed, attempt %d: %s", model, attempt + 1, exc)
             if attempt < 3:
                 time.sleep(min(exc.retry_after or 4 * (attempt + 1) ** 2, 45))
     raise LLMError(f"{provider} kept failing after 4 attempts ({last}). Wait a minute and retry.")
@@ -216,3 +219,51 @@ def complete_json(system: str, prompt: str, **kwargs: Any) -> dict[str, Any]:
     except LLMError:
         retry_prompt = prompt + "\n\nYour previous answer was not valid JSON. Reply with one valid JSON object only."
         return parse_json(complete(system, retry_prompt, json_mode=True, **kwargs))
+
+
+# ---------------------------------------------------------------- embeddings
+
+EMBEDDERS = {"gemini": "gemini-embedding-001", "openai": "text-embedding-3-small", "ollama": "nomic-embed-text"}
+
+
+def embedder() -> str:
+    return EMBEDDERS.get(settings.llm_provider, "")
+
+
+def embed(texts: list[str], *, query: bool = False) -> list[list[float]]:
+    """768 numbers per text that capture its meaning, for finding related passages."""
+    model, out = embedder(), []
+    for start in range(0, len(texts), 100):
+        out += _embed_batch(model, texts[start:start + 100], query)
+    return out
+
+
+def _embed_batch(model: str, texts: list[str], query: bool) -> list[list[float]]:
+    last: Exception | None = None
+    for attempt in range(3):
+        try:
+            if settings.llm_provider == "gemini":
+                task = "RETRIEVAL_QUERY" if query else "RETRIEVAL_DOCUMENT"
+                data = _post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:batchEmbedContents",
+                    {"x-goog-api-key": settings.gemini_api_key},
+                    {"requests": [
+                        {"model": f"models/{model}", "content": {"parts": [{"text": t}]}, "taskType": task, "outputDimensionality": 768}
+                        for t in texts]},
+                    timeout=60,
+                )
+                return [e["values"] for e in data["embeddings"]]
+            if settings.llm_provider == "openai":
+                data = _post(
+                    "https://api.openai.com/v1/embeddings", {"Authorization": f"Bearer {settings.openai_api_key}"},
+                    {"model": model, "input": texts, "dimensions": 768}, timeout=60,
+                )
+                return [e["embedding"] for e in sorted(data["data"], key=lambda e: e["index"])]
+            if settings.llm_provider == "ollama":
+                return _post(f"{settings.ollama_url}/api/embed", {}, {"model": model, "input": texts}, timeout=120)["embeddings"]
+            raise LLMError("This provider has no embedding model.")
+        except _Retryable as exc:
+            last = exc
+            if attempt < 2:
+                time.sleep(min(exc.retry_after or 3 * (attempt + 1), 30))
+    raise LLMError(f"Embeddings kept failing ({last}).")

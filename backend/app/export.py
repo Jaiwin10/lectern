@@ -11,13 +11,20 @@ import zipfile
 from typing import Any
 
 import markdown as md
+import nh3
+from latex2mathml.converter import convert as to_mathml
 
 from .checks import cited_ids
-from .timing import estimate
+from . import timing
 
 
 def _date(ts: float | None) -> str:
     return time.strftime("%d %b %Y, %H:%M", time.localtime(ts)) if ts else "n/a"
+
+
+def _link(source: dict[str, Any]) -> str:
+    # The teacher's own files open only inside Lectern, so their address isn't exported.
+    return "" if source.get("kind") == "upload" else f" <{source['url']}>"
 
 
 def references_md(lesson: dict[str, Any]) -> str:
@@ -26,7 +33,7 @@ def references_md(lesson: dict[str, Any]) -> str:
     lines = ["## References", ""]
     for s in research.get("web", []):
         if s["id"] in ids:
-            lines.append(f"- **[{s['id']}]** {s['title']}. *{s['domain']}*. <{s['url']}>")
+            lines.append(f"- **[{s['id']}]** {s['title']}. *{s['domain']}*." + _link(s))
     for b in research.get("books", []):
         authors = ", ".join(b.get("authors", []))
         year = f" ({b['year']})" if b.get("year") else ""
@@ -35,7 +42,7 @@ def references_md(lesson: dict[str, Any]) -> str:
     consulted = [s for s in research.get("web", []) if s["id"] not in ids]
     if consulted:
         lines += ["", "**Also consulted**", ""]
-        lines += [f"- {s['title']}. *{s['domain']}*. <{s['url']}>" for s in consulted]
+        lines += [f"- {s['title']}. *{s['domain']}*." + _link(s) for s in consulted]
     videos = research.get("videos", [])
     if videos and not re.search(r"^##\s+Watch", lesson["content"], re.M):
         lines += ["", "**Videos**", ""]
@@ -44,7 +51,8 @@ def references_md(lesson: dict[str, Any]) -> str:
 
 
 def lesson_md(lesson: dict[str, Any]) -> str:
-    return lesson["content"].rstrip() + "\n\n" + references_md(lesson)
+    warning = "> **Check with care:** few reliable sources were found for this topic.\n\n" if (lesson.get("research") or {}).get("thin") else ""
+    return warning + lesson["content"].rstrip() + "\n\n" + references_md(lesson)
 
 
 def _check_lines(checks: list[dict[str, str]]) -> list[str]:
@@ -114,7 +122,7 @@ def qc_teaching_md(lesson: dict[str, Any]) -> str:
     r = lesson.get("qc_teaching")
     if not r:
         return "# QC Layer 2: Instructional quality\n\nNot run yet.\n"
-    t = estimate(lesson["content"])
+    t = timing.of(lesson)
     out = [
         "# QC Layer 2: Instructional quality",
         "",
@@ -149,7 +157,7 @@ def qc_teaching_md(lesson: dict[str, Any]) -> str:
 
 
 HTML_TEMPLATE = """<!doctype html>
-<html lang="en">
+<html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -170,6 +178,7 @@ HTML_TEMPLATE = """<!doctype html>
   table {{ border-collapse:collapse; width:100%; font-size:0.92em; margin:1rem 0; }}
   th, td {{ text-align:left; padding:0.45rem 0.6rem; border-bottom:1px solid var(--rule); vertical-align:top; }}
   blockquote {{ margin:1.2rem 0; padding:0.2rem 1rem; border-left:3px solid var(--accent); color:var(--muted); }}
+  img {{ max-width:100%; height:auto; }}
   .meta {{ font:14px/1.5 ui-sans-serif, system-ui, sans-serif; color:var(--muted); margin-bottom:2rem; }}
   @media print {{ body {{ background:#fff; font-size:12pt; }} main {{ padding:0; }} h2 {{ break-after:avoid; }} pre, table {{ break-inside:avoid; }} }}
 </style>
@@ -185,12 +194,51 @@ def _link_citations(rendered: str) -> str:
     return re.sub(r"\[([SBV]\d+)\]", r'<sup><a href="#ref-\1">\1</a></sup>', rendered)
 
 
+MATH = re.compile(r"(```.*?```|`[^`\n]*`)|\$\$(.+?)\$\$|(?<![\\$\w])\$(?=\S)([^$\n]+?)(?<=\S)\$(?![\w$])", re.S)
+
+
+def _set_aside_math(text: str) -> tuple[str, list[str]]:
+    """Replace equations with markers, so Markdown and the sanitiser leave them alone."""
+    found: list[str] = []
+
+    def swap(m: re.Match[str]) -> str:
+        if m.group(1):
+            return m.group(1)
+        latex, display = (m.group(2), "block") if m.group(2) else (m.group(3), "inline")
+        try:
+            found.append(to_mathml(latex.strip(), display=display))
+        except Exception:  # odd LaTeX is shown as written rather than lost
+            found.append(f"<code>{html.escape(latex.strip())}</code>")
+        return f"MATHMARK{len(found) - 1}END"
+
+    return MATH.sub(swap, text), found
+
+
 def lesson_html(lesson: dict[str, Any]) -> str:
-    body = md.markdown(lesson_md(lesson), extensions=["fenced_code", "tables", "sane_lists"])
+    text, math = _set_aside_math(lesson_md(lesson))
+    body = md.markdown(text, extensions=["fenced_code", "tables", "sane_lists"])
+    # Lesson text comes from AI, web pages and uploads. Only plain formatting may reach the browser.
+    body = nh3.clean(body, attributes={**nh3.ALLOWED_ATTRIBUTES, "code": {"class"}}, url_schemes={"http", "https", "mailto"})
     body = _link_citations(body)
     # Give each reference list item an anchor for the superscript links.
     body = re.sub(r"<li><strong><sup><a href=\"#ref-([SBV]\d+)\">", r'<li id="ref-\1"><strong><sup><a href="#ref-\1">', body)
-    return HTML_TEMPLATE.format(title=html.escape(lesson["title"]), body=body, date=_date(time.time()))
+    body = re.sub(r"MATHMARK(\d+)END", lambda m: math[int(m.group(1))] if int(m.group(1)) < len(math) else "", body)
+    diagrams = DIAGRAMS if 'class="language-mermaid"' in body else ""
+    return HTML_TEMPLATE.format(
+        title=html.escape(lesson["title"]), body=body, date=_date(time.time()), lang=html.escape(lesson.get("language") or "en"),
+    ).replace("</body>", diagrams + "</body>")
+
+
+# Draws ```mermaid blocks. Offline, the diagram's text is still readable.
+DIAGRAMS = """<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs';
+document.querySelectorAll('code.language-mermaid').forEach((c) => {
+  const d = document.createElement('div'); d.className = 'mermaid'; d.textContent = c.textContent; c.parentElement.replaceWith(d);
+});
+mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' });
+mermaid.run();
+</script>
+"""
 
 
 def bundle(lesson: dict[str, Any]) -> bytes:
@@ -202,7 +250,7 @@ def bundle(lesson: dict[str, Any]) -> bytes:
         z.writestr("qc1-factual-accuracy.md", qc_facts_md(lesson))
         z.writestr("qc2-instructional-quality.md", qc_teaching_md(lesson))
         z.writestr("lesson.json", json.dumps(
-            {k: lesson.get(k) for k in ("id", "title", "objective", "audience", "content", "research", "qc_facts", "qc_teaching")},
+            {k: lesson.get(k) for k in ("id", "title", "objective", "audience", "level", "minutes", "language", "country", "plan", "content", "research", "qc_facts", "qc_teaching")},
             indent=2,
         ))
     return buf.getvalue()

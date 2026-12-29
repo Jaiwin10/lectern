@@ -189,9 +189,10 @@ def print_sheets(quiz_id: str, count: int = Query(30, ge=1, le=sheets.MAX_SHEETS
     """Answer sheets as a PDF. Printing locks the quiz."""
     quiz.freeze(_quiz(quiz_id))
     found = _quiz(quiz_id)  # read after locking, so the paper matches what is stored
-    title = _lesson(found["lesson_id"])["title"]
+    lesson = _lesson(found["lesson_id"])
+    title = lesson["title"]
     return Response(
-        sheets.build_pdf(title, found, count), media_type="application/pdf",
+        sheets.build_pdf(title, found, count, lesson["language"]), media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{export.slug(title)}-quiz.pdf"'},
     )
 

@@ -20,6 +20,6 @@ celery.conf.update(
 
 @celery.task(name="lectern.run_job")
 def run_job(job_id: str) -> None:
-    from . import pipeline, quiz, repair  # noqa: F401  (registers the job handlers)
+    from . import documents, pipeline, quiz, repair  # noqa: F401  (registers the job handlers)
 
     jobs.run(job_id)

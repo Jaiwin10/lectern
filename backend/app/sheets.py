@@ -24,6 +24,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import Paragraph
 
+from .locale_data import LANGUAGES
 from .quiz import KEYS, QUESTIONS
 
 # Strip layout (mm). Origin: centre of marker 0; x goes right, y goes down.
@@ -73,7 +74,7 @@ def _height(items: list, width: float) -> float:
     return sum(p.wrap(width - indent * mm, 10_000)[1] + above * mm for p, indent, above in items)
 
 
-def _draw_strip(c: Canvas, quiz: dict[str, Any], sheet_no: str) -> None:
+def _draw_strip(c: Canvas, quiz: dict[str, Any], sheet_no: str, word: str) -> None:
     top = (_BOTTOM + STRIP_H) * mm
 
     def at(x: float, y: float) -> tuple[float, float]:
@@ -109,7 +110,7 @@ def _draw_strip(c: Canvas, quiz: dict[str, Any], sheet_no: str) -> None:
     drawing.add(widget)
     renderPDF.draw(drawing, c, *at(left, qr_top + size))
     c.setFont("Body", 9)
-    c.drawCentredString(*at(left + size / 2, qr_top + size + 4), f"Sheet {sheet_no}")
+    c.drawCentredString(*at(left + size / 2, qr_top + size + 4), f"{word} {sheet_no}")
 
 
 def _head(c: Canvas, title: str, note: str, width: float) -> float:
@@ -119,6 +120,8 @@ def _head(c: Canvas, title: str, note: str, width: float) -> float:
     y = A4[1] - 14 * mm - h
     heading.drawOn(c, _MARGIN * mm, y)
     c.setFont("Body", 8.5)
+    while c.stringWidth(note, "Body", c._fontsize) > width:  # some languages need more room
+        c.setFont("Body", c._fontsize - 0.25)
     c.drawString(_MARGIN * mm, y - 12, note)
     return y - 12 - 2 * mm
 
@@ -133,12 +136,13 @@ def _flow(c: Canvas, items: list, y: float, width: float, floor: float) -> None:
         p.drawOn(c, (_MARGIN + indent) * mm, y)
 
 
-def build_pdf(title: str, quiz: dict[str, Any], count: int) -> bytes:
+def build_pdf(title: str, quiz: dict[str, Any], count: int, lang: str = "en") -> bytes:
     """One numbered sheet per student. Long quizzes put the answer strip on its own page."""
     count = max(1, min(count, MAX_SHEETS))
     width = A4[0] - 2 * _MARGIN * mm
     strip_top = (_BOTTOM + STRIP_H + MARKER) * mm
-    fill = "Fill in one circle for each question. Leave it empty if you are not sure. Do not write your name."
+    words = LANGUAGES.get(lang, LANGUAGES["en"])
+    fill = words["fill"]
     buffer = BytesIO()
     c = Canvas(buffer, pagesize=A4, pageCompression=1)
     c.setTitle(f"{title}: exit quiz")
@@ -158,8 +162,8 @@ def build_pdf(title: str, quiz: dict[str, Any], count: int) -> bytes:
             # Too long for one page: questions first, answers alone on the last page.
             _flow(c, _questions(quiz, 10.5), start, width, 16 * mm)
             c.showPage()
-            _head(c, title, "Answers. " + fill, width)
-        _draw_strip(c, quiz, sheet_no)
+            _head(c, title, f"{words['answers']}. {fill}", width)
+        _draw_strip(c, quiz, sheet_no, words["sheet"])
         c.showPage()
     c.save()
     return buffer.getvalue()

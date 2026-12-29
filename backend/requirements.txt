@@ -2,9 +2,13 @@ alembic==1.20.1
 celery[redis]==5.7.0
 fastapi==0.162.1
 httpx==0.28.1
+latex2mathml==3.81.1
 Markdown==3.11.3
+mwparserfromhell==0.7.3
+nh3==0.3.8
 numpy==2.6.0
 opencv-python-headless==5.1.0.95
+pgvector==0.5.1
 pillow-heif==1.9.0
 pillow==13.0.0
 psycopg[binary]==3.3.11

@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-DEFAULT_AUDIENCE = "First-year engineering students who are new to the topic"
+from .locale_data import language, level, students
+from .plan_prompts import DATA_RULE, FORMS
 
 
 def source_pack(research: dict[str, Any], chars_each: int = 3000) -> str:
@@ -27,97 +28,82 @@ def video_pack(research: dict[str, Any]) -> str:
     for v in research.get("videos", []):
         dur = f", {round(v['duration_sec'] / 60)} min" if v.get("duration_sec") else ""
         lines.append(f"[{v['id']}] \"{v['title']}\" by {v.get('channel') or 'unknown'}{dur}\n     {v['url']}")
-    return "\n".join(lines) or "(no verified videos were found; omit the Watch next section)"
+    return "\n".join(lines) or "(none found; leave out the watch section)"
 
 
 # ---------------------------------------------------------------- writer
 
-WRITER_SYSTEM = """You are an experienced instructional designer and subject-matter expert. You write
-lessons that a learner can finish in exactly 45 minutes on their own, or that an instructor can
-teach from directly.
+WRITER_SYSTEM = f"""You are an outstanding teacher of this subject and a careful writer. A colleague will teach
+directly from what you write, so it must be correct, clear and ready to use.
 
 How you write:
-- Plain, direct, warm. Second person ("you"). Short paragraphs of 2 to 4 sentences.
-- Define each technical term the first time you use it.
-- Show, then tell: every concept gets a concrete example (code, a request/response, a worked case).
-- Use a table when comparing three or more things.
-- No filler openings ("In today's world…", "Have you ever wondered…"), no hype, no emojis,
-  no exclamation marks. Never say "delve", "dive into", "crucial", "landscape" or "unlock".
-- Accuracy over flourish. If a source does not support a detail and you are not certain of it,
-  leave it out."""
+- Plain, direct, warm. Short paragraphs of 2 to 4 sentences. Speak to the student as "you".
+- Define each technical term the first time you use it, then use it consistently.
+- Show, then tell. Every idea gets a concrete example with real names, numbers, objects or places.
+- Say why, not only what. Connect each idea to the one before it.
+- No filler openings ("In today's world"), no hype, no emojis, no exclamation marks. Never say
+  "delve", "dive into", "crucial", "landscape", "unlock", "tapestry" or their equivalents in other languages.
+- Accuracy over flourish. If the sources don't support a detail and you aren't certain of it, leave
+  it out. Never use "always", "never" or "only" unless it is literally true.
+{DATA_RULE}"""
 
-WRITER_PROMPT = """Write a lesson in Markdown.
+WRITER_PROMPT = """Write a complete lesson in Markdown, entirely in {language}.
 
 LESSON TITLE: {title}
 LEARNING OBJECTIVE: {objective}
-AUDIENCE: {audience}
+STUDENTS: {audience}
+How to write for them: {style}
+COUNTRY OR CURRICULUM: {country}
+LENGTH: {minutes} minutes
 
-RESEARCH SOURCES (cite these by ID):
+SECTIONS. Use exactly these ## headings, in this order, including the minutes in brackets with "min" as shown:
+{sections}
+
+THE LESSON MUST ANSWER THESE QUESTIONS from the sources given for each:
+{needs}
+
+WRONG IDEAS STUDENTS OFTEN HOLD. Correct each one in the section where it fits best: state the idea, say why it seems
+right, and show why it fails. Do it in one or two self-contained sentences that name the idea.
+{ideas}
+
+USE THESE FORMS where they help the subject:
+{forms}
+
+SOURCES (cite by ID):
 {sources}
-
-VERIFIED YOUTUBE VIDEOS (use only these, exact URLs):
+{images}
+VERIFIED VIDEOS (use only these, exact URLs):
 {videos}
 
-REQUIRED STRUCTURE. Use exactly these heading levels. Every ## heading ends with its planned
-time like "(5 min)". The planned times of all sections except "Watch next" must add up to
-exactly 45.
+Before the first section write "# {title}", then three lines, with these labels translated into {language}:
+**Learning objective:** <restated for students>
+**Time:** {minutes} min
+**Before you start:** <what students need to know or have>
 
-# {title}
-**Learning objective:** <restate the objective>
-**Time:** 45 minutes · **Format:** self-paced or instructor-led
-**Before you start:** <one line on prerequisites>
+What each kind of section contains:
+- hook: a concrete situation, puzzle or surprising fact that makes the question matter. End with the question the lesson answers.
+- explain: the idea, why it is so, at least one concrete example, and how it differs from what it is confused with.
+- example: one realistic worked example, step by step, with the reason for each step.
+- practice: 3 to 5 tasks of rising difficulty, then "### " and the word for Answers, with every answer worked out.
+- activity: numbered steps students follow, what they need, what they should notice, and how they check it. They must DO what
+  the objective says. Include a version for a class with no computers or equipment.
+- discussion: an open question worth arguing about, 2 or 3 follow-up prompts, and points a good discussion reaches.
+- check: 5 numbered questions mixing recall, application and explanation, then "### " and the word for Answer key, with each answer and
+  its reason. No question may depend on something the lesson doesn't teach.
+- recap: 3 to 5 bullets that restate what students can now do or explain.
+- watch: 2 or 3 of the verified videos as "- [Title](url), Channel: why to watch it [V1]". Skip the section if none fit.
+You may add up to three "> **Teacher note:**" lines (label translated) with practical advice: what to listen for, a likely question, or how to adapt.
 
-## Why this matters (3 min)
-A concrete, realistic situation where the learner needs this. No rhetorical questions.
+CITATIONS: after each sentence that states a fact from a source, add its ID, e.g. "... in the chloroplasts [S2]." One bracket per ID.
+Cite a source only for what its text says. Never invent sources, URLs, statistics, quotations, names or dates. No reference list.
 
-## <Concept sections> (2 to 4 sections, about 20 min in total)
-One section per part of the learning objective. Name each heading after the idea it teaches.
-Each concept section is 550 to 750 words: explain the idea, give at least two concrete
-examples (fenced code blocks, request/response pairs or tables), walk through what each
-example shows, and point out one common misconception or mistake.
-
-## In practice (5 min)
-One realistic, end-to-end worked example that combines the concepts, about 350 words,
-with the actual code, commands or messages shown.
-
-## Activity: <name> (8 min)
-A hands-on task the learner can do with a laptop or on paper. Numbered steps, what they should
-observe, and how they can check they got it right. The task must make them DO what the
-objective says (for example: if the objective says "distinguish", they must sort or classify).
-
-## Knowledge check (5 min)
-5 or 6 numbered questions that test the objective: mix multiple-choice (options a–d) with
-short scenario questions. Then a "### Answer key" sub-heading with each answer and a
-one-sentence reason.
-
-## Recap (2 min)
-3 to 5 bullets that restate the objective in the learner's terms.
-
-## Watch next (optional, not counted in the 45 minutes)
-2 or 3 videos from the list above as "- [Title](url) by Channel: one line on why to watch it [V#]".
-
-CITATIONS:
-- After each sentence that states a fact taken from the sources, add the ID in square
-  brackets, e.g. "POST requests carry data in the request body [S2]." Use one bracket per ID:
-  [S1][S3], not [S1, S3].
-- Use only the IDs listed above. Never invent sources, URLs, statistics or quotes.
-- Do not write a references list; the tool adds it.
-
-LENGTH: about 2,800 to 3,300 words in total. The tool measures this: at a study pace of
-130 words per minute plus time to work through examples, that fills the concept and practice
-sections, and the activity and knowledge check fill the rest of the 45 minutes. A lesson
-under 2,500 words is too short for 45 minutes.
-
-You may add at most two short instructor tips as blockquotes starting with "> **Instructor note:**".
-
-Return only the Markdown lesson, with no preamble and no code fence around the whole lesson."""
+Return only the Markdown lesson."""
 
 
 # ---------------------------------------------------------------- length pass
 
-EXPAND_PROMPT = """You wrote the lesson below. The tool measured it at about {estimated:.0f} minutes against a
-45-minute budget (study pace 130 words per minute, plus time for each example). Rewrite ONLY the
-sections listed, so each one has enough material for its planned time.
+EXPAND_PROMPT = """You wrote the lesson below. Some sections have too little material for their planned time.
+Rewrite ONLY the sections listed, in {language}.
 
 LESSON TITLE: {title}
 LEARNING OBJECTIVE: {objective}
@@ -126,8 +112,8 @@ SECTIONS TO EXPAND (current text included):
 {sections}
 
 How to expand each section:
-- Keep what is there and add depth: another worked example in a code block or table, a
-  walk-through of what an example shows, a common mistake and how to spot it, or an edge case.
+- Keep what is there and add depth that suits the subject: another concrete example, the reasoning
+  behind a step, a comparison, a common mistake and how to spot it, or a case where the idea stops applying.
 - Reach the target word count given for each section. Do not pad or repeat yourself.
 - Cite the sources below the same way ([S1]). Add nothing the sources or standard knowledge
   do not support. Do not add new ## headings.
@@ -154,13 +140,13 @@ def expand_prompt(lesson: dict[str, Any], content: str, timing: dict[str, Any], 
     blocks = []
     for s in thin_sections(timing):
         heading_line, body = bodies[s["heading"]]
-        target = int(s["planned"] * 115)
+        target = int(s["planned"] * timing["wpm"] * 0.9)
         blocks.append(
             f"### {heading_line}\nPlanned {s['planned']:g} min, now about {s['words']} words. "
             f"Target: about {target} words.\n<<<\n{body.strip()}\n>>>"
         )
     return EXPAND_PROMPT.format(
-        estimated=timing["estimated_total"],
+        language=language(lesson)["name"],
         title=lesson["title"],
         objective=lesson["objective"],
         sections="\n\n".join(blocks),
@@ -171,9 +157,10 @@ def expand_prompt(lesson: dict[str, Any], content: str, timing: dict[str, Any], 
 
 # ---------------------------------------------------------------- QC layer 1
 
-FACTS_SYSTEM = """You are a meticulous technical fact-checker. You did not write this lesson and you
+FACTS_SYSTEM = f"""You are a meticulous technical fact-checker. You did not write this lesson and you
 have no stake in it. Be skeptical: a claim is "supported" only if a provided source excerpt
-actually says it. You judge facts and sources only, not teaching style."""
+actually says it. You judge facts and sources only, not teaching style.
+{DATA_RULE}"""
 
 ISSUE_RULES = """For each issue, "excerpt" MUST be copied character-for-character from the lesson
 (one sentence up to one short paragraph, keep the Markdown and any [S#] tags exactly), because
@@ -183,12 +170,46 @@ the tool finds it by exact match. Write the "fix" so it can be applied without f
 - "none": only when the problem cannot be fixed by a local edit; then "text" is "".
 Keep fixes small and specific. Never invent sources; reuse existing [S#] IDs where they apply."""
 
-FACTS_PROMPT = """Audit the lesson below for factual accuracy and source quality.
+CLAIMS_PROMPT = """Check EVERY factual claim in the passage below. It is part of a longer lesson.
+
+LESSON TITLE: {title}
+STUDENTS: {audience}
+{country}
+SOURCES THE LESSON WAS WRITTEN FROM:
+{sources}
+
+PASSAGE:
+<<<PASSAGE
+{passage}
+PASSAGE>>>
+
+List every statement presented as true: definitions, numbers, dates, names, causes, comparisons, rules, worked steps,
+calculations, code behaviour, quotations and quiz answers. Redo every calculation. Go sentence by sentence and don't sample. Skip instructions to students,
+opinions, invented scenarios, and wrong ideas that the text clearly labels as wrong.
+
+Judge each claim exactly as worded, including "always", "never", "only", "first", "all" and cause-and-effect words:
+- "supported": a source above states it (list the IDs).
+- "well_established": no source states it, but it is standard, correct knowledge exactly as worded.
+- "unsupported": specific (a number, date, name, quotation or finding), not in the sources, and you are not certain of it.
+  Also a claim whose cited source doesn't say it.
+- "misleading": roughly true but worded so that students would learn something wrong.
+- "incorrect": wrong. Compare numbers, directions and order with the sources carefully.
+Don't mark a correct simplification that suits these students as misleading.
+
+"excerpt": the sentence containing the claim, copied character-for-character, with its Markdown and [S1] tags.
+Only when the verdict is unsupported, misleading or incorrect, also give:
+- "note": what is wrong and what is right, in one sentence.
+- "fix": the excerpt rewritten correctly, in {language}, changing as little as possible. Use only citations whose source says it.
+
+Return JSON only:
+{{"claims": [{{"claim": "short restatement", "verdict": "supported", "sources": ["S1"], "excerpt": "...", "note": "", "fix": ""}}]}}"""
+
+OVERALL_PROMPT = """The individual claims in this lesson are being checked separately. Look at the lesson as a whole.
 
 LESSON TITLE: {title}
 LEARNING OBJECTIVE: {objective}
 
-SOURCES THE LESSON WAS WRITTEN FROM:
+SOURCES:
 {sources}
 
 LESSON:
@@ -196,35 +217,13 @@ LESSON:
 {lesson}
 LESSON>>>
 
-Do the following:
-1. CLAIMS. Pick the 10 to 15 most important factual claims MADE IN THE LESSON (definitions,
-   rules, numbers, behaviour, comparisons, and the answers in the answer key). Only judge
-   statements that appear in the lesson text; never list a fact that appears only in the
-   sources. Judge each claim exactly as worded, including qualifiers such as "always",
-   "never", "hidden", "secure" or "only": a claim that is right in spirit but wrong as worded
-   is "misleading". Give each a verdict:
-   - "supported": a source excerpt above states it (list the IDs).
-   - "well_established": no excerpt states it, but it is standard, correct knowledge in the field
-     exactly as worded.
-   - "unsupported": you cannot confirm it from the sources and it is not standard knowledge.
-   - "misleading": technically true but likely to give learners the wrong idea.
-   - "incorrect": wrong. Give the correct statement in "note".
-   Also flag a cited claim whose cited source does not say it (citation mismatch) as "unsupported".
-2. SOURCES. For each source ID, rate relevance (high/medium/low) and reliability
-   (high/medium/low) with a short reason (publisher, how authoritative it is, how current).
-3. GAPS. List inconsistencies inside the lesson, outdated statements, over-generalisations,
-   and important facts the objective needs that the lesson leaves out or gets vague about.
-4. ISSUES. Turn every problem into an issue with a ready-to-apply fix.
-{issue_rules}
+1. "source_review": for each source ID, rate relevance and reliability (high/medium/low) with a short reason.
+2. "gaps": places where the lesson contradicts itself, leaves out something the objective needs, or presents one side
+   of a real disagreement among experts as settled. Empty if none.
+3. "summary": 2 sentences on how far a teacher can rely on this lesson.
 
-Return JSON only, exactly in this shape:
-{{
-  "summary": "2-3 sentences: overall factual reliability and the most important problems",
-  "claims": [{{"claim": "...", "verdict": "supported|well_established|unsupported|misleading|incorrect", "sources": ["S1"], "note": "..."}}],
-  "source_review": [{{"source_id": "S1", "relevance": "high|medium|low", "reliability": "high|medium|low", "note": "..."}}],
-  "gaps": ["..."],
-  "issues": [{{"severity": "high|medium|low", "category": "accuracy|citation|source|gap|consistency", "location": "section heading", "excerpt": "...", "problem": "...", "suggestion": "...", "fix": {{"type": "replace|insert_after|none", "text": "..."}}}}]
-}}"""
+Return JSON only:
+{{"summary": "...", "source_review": [{{"source_id": "S1", "relevance": "high", "reliability": "high", "note": "..."}}], "gaps": ["..."]}}"""
 
 
 # ---------------------------------------------------------------- QC layer 2
@@ -232,15 +231,16 @@ Return JSON only, exactly in this shape:
 TEACHING_SYSTEM = """You are a senior instructional designer reviewing a colleague's lesson before it
 goes to learners. You have not seen the research behind it and you do not judge factual accuracy;
 a separate fact-checker does that. You judge whether this lesson will get the stated audience to
-the learning objective in 45 minutes. Be concrete and constructive, never generic."""
+the learning objective in the time given. Be concrete and constructive, never generic."""
 
 TEACHING_PROMPT = """Review the teaching quality of this lesson.
 
 LESSON TITLE: {title}
 LEARNING OBJECTIVE: {objective}
-AUDIENCE: {audience}
+STUDENTS: {audience}
+LANGUAGE: {language}. Write fixes in this language and everything else in English.
 
-TIMING MEASURED BY THE TOOL (130 words/min reading; activities take their planned time):
+TIMING MEASURED BY THE TOOL ({wpm} words/min reading; activities take their planned time):
 {timing}
 
 LESSON:
@@ -258,7 +258,8 @@ Do the following:
    assessment quality, engagement, time fit.
 3. STRENGTHS. 2 or 3 specific things that work well.
 4. ISSUES. Missing or weak explanations, examples, practice or assessment; unclear wording;
-   jargon used before it is defined; a structure that breaks the flow; timing problems.
+   jargon used before it is defined; a structure that breaks the flow; timing problems;
+   examples or tasks that wouldn't work in an ordinary classroom, or assume one country's culture.
 {issue_rules}
 
 Return JSON only, exactly in this shape:
@@ -292,24 +293,51 @@ LESSON>>>
 Return the complete revised lesson in Markdown only, with no commentary and no code fence."""
 
 
-def writer_prompt(lesson: dict[str, Any]) -> str:
+def writer_prompt(lesson: dict[str, Any], plan: dict[str, Any], ideas: list[dict[str, Any]]) -> str:
     research = lesson["research"]
+    coverage = {c["id"]: c for c in research.get("coverage", [])}
+
+    def need(n: dict[str, Any]) -> str:
+        c = coverage.get(n["id"], {})
+        if c.get("status") in ("full", "partial"):
+            gap = f" Not covered: {c['missing']}. Leave that out unless it is standard knowledge." if c["status"] == "partial" and c["missing"] else ""
+            return f"- {n['question']} (sources {', '.join(c['sources'])}).{gap}"
+        return f"- {n['question']} (no source found: state only what is standard knowledge, without a citation)"
+
+    def section(s: dict[str, Any]) -> str:
+        if s["kind"] == "watch":
+            return f"## {s['title']}   [watch, not counted in the time]"
+        words = f", about {int(s['minutes'] * level(lesson)['wpm'] * 0.85)} words" if s["kind"] in ("explain", "example") else ""
+        return f"## {s['title']} ({s['minutes']} min)   [{s['kind']}{words}: {s['covers']}]"
+
+    images = research.get("images") or []
+    pictures = "\n\nPICTURES YOU MAY USE (at most 2, only if one clearly shows what you describe). Write ![what it shows](P1) alone on a line:\n" + "\n".join(
+        f"[{p['id']}] {p['title']}. {p['description']}" for p in images
+    ) + "\n" if images else ""
+    country = lesson.get("country") or "Not given. Use examples that make sense anywhere and metric units."
+    if plan.get("country_note"):
+        country += f" Note: {plan['country_note']} Say clearly which country any country-specific statement applies to."
     return WRITER_PROMPT.format(
-        title=lesson["title"],
-        objective=lesson["objective"],
-        audience=lesson["audience"] or DEFAULT_AUDIENCE,
-        sources=source_pack(research),
-        videos=video_pack(research),
+        title=lesson["title"], objective=lesson["objective"], audience=students(lesson), style=level(lesson)["style"],
+        language=language(lesson)["name"], country=country, minutes=lesson["minutes"],
+        sections="\n".join(section(s) for s in plan["sections"]) + "\nThe notes in [square brackets] are for you. Leave them out of the headings.",
+        needs="\n".join(need(n) for n in plan["needs"]),
+        ideas="\n".join(f"- {m['text']}" for m in ideas) or "- (none listed)",
+        forms="\n".join(f"- {FORMS[f]}" for f in plan["forms"]),
+        sources=source_pack(research, 3500), images=pictures, videos=video_pack(research),
     )
 
 
-def facts_prompt(lesson: dict[str, Any]) -> str:
-    return FACTS_PROMPT.format(
-        title=lesson["title"],
-        objective=lesson["objective"],
-        sources=source_pack(lesson["research"] or {}),
-        lesson=lesson["content"],
-        issue_rules=ISSUE_RULES,
+def claims_prompt(lesson: dict[str, Any], passage: str) -> str:
+    return CLAIMS_PROMPT.format(
+        title=lesson["title"], audience=students(lesson), language=language(lesson)["name"], passage=passage,
+        country=f"COUNTRY: {lesson['country']}" if lesson.get("country") else "", sources=source_pack(lesson["research"] or {}, 3500),
+    )
+
+
+def overall_prompt(lesson: dict[str, Any]) -> str:
+    return OVERALL_PROMPT.format(
+        title=lesson["title"], objective=lesson["objective"], lesson=lesson["content"], sources=source_pack(lesson["research"] or {}, 1500),
     )
 
 
@@ -325,7 +353,9 @@ def teaching_prompt(lesson: dict[str, Any], timing: dict[str, Any]) -> str:
     return TEACHING_PROMPT.format(
         title=lesson["title"],
         objective=lesson["objective"],
-        audience=lesson["audience"] or DEFAULT_AUDIENCE,
+        audience=students(lesson),
+        language=language(lesson)["name"],
+        wpm=timing["wpm"],
         timing="\n".join(rows),
         lesson=lesson["content"],
         issue_rules=ISSUE_RULES,

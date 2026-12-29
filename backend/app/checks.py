@@ -10,8 +10,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from . import locale_data, timing
 from .research import VIDEO_ID, keywords
-from .timing import estimate, split_sections
+from .timing import bare, kinds_from, split_sections
 
 CITATION = re.compile(r"\[((?:[SBV]\d+)(?:\s*,\s*[SBV]\d+)*)\]")
 URL = re.compile(r"https?://[^\s)>\]]+")
@@ -121,7 +122,10 @@ def fact_checks(markdown: str, research: dict[str, Any]) -> list[dict[str, str]]
         f"Sections with no citations: {'; '.join(uncited)}." if uncited else "Every explanation section cites at least one source.",
     ))
 
-    known_urls = {s.get("url") for s in known.values()}
+    if research.get("thin"):
+        checks.append(_check("thin", "Enough reliable sources", "warn", "Few reliable sources were found for this topic, and the lesson was written anyway. Check it with extra care."))
+    images = research.get("images") or []
+    known_urls = {s.get("url") for s in known.values()} | {p[k] for p in images for k in ("image", "url")}
     known_videos = {v["video_id"] for v in research.get("videos", []) if v.get("verified")}
     stray, bad_videos = [], []
     for url in dict.fromkeys(URL.findall(markdown)):
@@ -165,57 +169,53 @@ def reading_ease(markdown: str) -> float:
     return round(206.835 - 1.015 * (len(words) / len(sentences)) - 84.6 * (syl / len(words)), 1)
 
 
-def teaching_checks(markdown: str, objective: str) -> list[dict[str, str]]:
+def teaching_checks(lesson: dict[str, Any]) -> list[dict[str, str]]:
     checks = []
-    timing = estimate(markdown)
+    markdown, plan = lesson["content"], lesson.get("plan")
+    measured = timing.of(lesson)
     checks.append(_check(
-        "timing", "Fits in 45 minutes",
-        "pass" if timing["fits"] else "warn",
-        f"Planned {timing['planned_total']:g} min, estimated {timing['estimated_total']:.0f} min."
-        + (" " + " ".join(timing["warnings"]) if timing["warnings"] else ""),
+        "timing", f"Fits in {measured['target']} minutes",
+        "pass" if measured["fits"] else "warn",
+        f"Planned {measured['planned_total']:g} min, estimated {measured['estimated_total']:.0f} min."
+        + (" " + " ".join(measured["warnings"]) if measured["warnings"] else ""),
     ))
 
-    headings = [h for h, _ in split_sections(markdown)]
-    joined = " | ".join(headings).lower()
-    required = [
-        ("activity", "Has a hands-on activity", r"activity|exercise|practice|try it|hands"),
-        ("quiz", "Has a knowledge check", r"knowledge check|quiz|check your"),
-        ("recap", "Ends with a recap", r"recap|summary|wrap"),
-        ("videos", "Suggests videos", r"watch|video"),
-    ]
-    for cid, label, pattern in required:
-        ok = re.search(pattern, joined) is not None
+    sections = split_sections(markdown)
+    kinds = kinds_from(plan)
+
+    def bodies(wanted: set[str], pattern: str) -> list[str]:
+        """Sections of these kinds. The plan knows them in any language; older lessons use English words."""
+        if kinds:
+            return [body for h, body in sections if kinds.get(bare(h).casefold()) in wanted]
+        return [body for h, body in sections if re.search(pattern, h, re.I)]
+
+    quiz = "\n".join(bodies({"check"}, r"knowledge check|quiz|check your"))
+    for cid, label, wanted, pattern in (
+        ("activity", "Has work for students to do", {"activity", "practice", "discussion"}, r"activity|exercise|practice|try it|hands"),
+        ("quiz", "Has a check of understanding", {"check"}, r"knowledge check|quiz|check your"),
+        ("recap", "Ends with a recap", {"recap"}, r"recap|summary|wrap"),
+    ):
+        ok = bool(bodies(wanted, pattern))
         checks.append(_check(cid, label, "pass" if ok else "fail", "Present." if ok else "Section is missing."))
 
-    examples = len(re.findall(r"```", markdown)) // 2 + len(re.findall(r"\bexample\b", markdown, re.I))
+    questions, _, key = re.sub(r"^\n+", "", quiz).partition("\n### ")
+    q_count = len(re.findall(r"^\s*(?:\*\*)?(?:\d+[.)]|Q\d+)", questions, re.M))
+    has_key = len(key.split()) > 3
     checks.append(_check(
-        "examples", "Uses concrete examples",
-        "pass" if examples >= 3 else "warn",
-        f"{examples} examples or code samples found.",
-    ))
-
-    quiz_body = ""
-    for heading, body in split_sections(markdown):
-        if re.search(r"knowledge check|quiz|check your", heading, re.I):
-            quiz_body = body
-    questions = re.split(r"#+\s*answer", quiz_body, flags=re.I)[0]
-    q_count = len(re.findall(r"^\s*(?:\d+[.)]|\*\*Q\d+)", questions, re.M))
-    has_key = re.search(r"answer", quiz_body, re.I) is not None
-    checks.append(_check(
-        "quiz_size", "Knowledge check has enough questions with answers",
+        "quiz_size", "The check has enough questions with answers",
         "pass" if q_count >= 4 and has_key else "warn",
         f"{q_count} questions; answer key {'present' if has_key else 'missing'}.",
     ))
 
     lesson_text = markdown.lower()
-    terms = keywords(objective)
+    terms = keywords(lesson["objective"])
 
     def stem(t: str) -> str:
         if len(t) > 4 and t.endswith("ies"):
             return t[:-3]
         if len(t) > 4 and t.endswith("s") and not t.endswith("ss"):
             return t[:-1]
-        return t
+        return t if len(t) < 7 else t[:-2]
 
     missing = [t for t in terms if stem(t) not in lesson_text]
     checks.append(_check(
@@ -224,11 +224,11 @@ def teaching_checks(markdown: str, objective: str) -> list[dict[str, str]]:
         f"Not mentioned: {', '.join(missing)}." if missing else f"All {len(terms)} key terms appear in the lesson.",
     ))
 
-    ease = reading_ease(markdown)
-    level = "easy" if ease >= 60 else "standard" if ease >= 45 else "fairly hard" if ease >= 30 else "hard"
-    checks.append(_check(
-        "readability", "Readable for beginners",
-        "pass" if ease >= 40 else "warn",
-        f"Flesch reading ease {ease:.0f} ({level}). Aim for 40 or higher.",
-    ))
+    if (lesson.get("language") or "en") == "en":  # the formula is only valid for English
+        ease, aim = reading_ease(markdown), locale_data.level(lesson)["ease"]
+        checks.append(_check(
+            "readability", "Easy enough to read for these students",
+            "pass" if ease >= aim else "warn",
+            f"Flesch reading ease {ease:.0f}. Aim for {aim} or higher at this level.",
+        ))
     return checks
