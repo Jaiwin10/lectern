@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Quiz, QuizResults, Rate } from '../../types'
+import type { Finding, Quiz, QuizResults, Rate, TeachingClass } from '../../types'
 import type { ResultExtras } from '../../phones'
 import { Pill } from '../Pill'
 import { Pit } from '../Pit'
@@ -18,8 +18,30 @@ function Dots({ r }: { r: Rate }) {
   )
 }
 
+/** The same ideas in each class. A small group shows its counts, not a percentage. */
+function SideBySide({ r, names }: { r: QuizResults; names: TeachingClass[] }) {
+  const all = r.classes!
+  return (
+    <div className="grid"><section className="side">
+      <h2 className="big">Class by class</h2>
+      <div className="table-box"><table>
+        <thead><tr><th scope="col"><span className="sr">Wrong idea</span></th>{all.map((c) => <th scope="col" key={c.class_id}>{names.find((n) => n.id === c.class_id)?.name ?? 'No class'}<small>{c.respondents} {c.respondents === 1 ? 'student' : 'students'}</small></th>)}</tr></thead>
+        <tbody>{r.findings.map((f: Finding) => (
+          <tr key={f.misconception_id}><th scope="row">“{f.text}”</th>{all.map((c) => {
+            const x = c.findings.find((y) => y.misconception_id === f.misconception_id)
+            return <td key={c.class_id}>{x?.rate == null ? '–' : <span className="side-c"><i className={x.flagged ? 'on' : ''} style={{ width: `${12 + Math.sqrt(x.rate) * 44}px` }} /><b>{c.small_group ? `${x.choices} of ${x.answers}` : `${Math.round(x.rate * 100)}%`}</b></span>}</td>
+          })}</tr>
+        ))}</tbody>
+      </table></div>
+    </section></div>
+  )
+}
+
 /** What didn't land. Counts only; the wording never claims more than they show. */
-export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel, sample, reportUrl }: {
+export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel, sample, reportUrl, onRepairLesson, names = [] }: {
+  /** For a review quiz, which covers several lessons. */
+  onRepairLesson?: (lessonId: string) => void
+  names?: TeachingClass[]
   quiz: Quiz
   r: QuizResults
   onExclude?: (ids: string[]) => void
@@ -90,7 +112,11 @@ export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel
           </section>
         )
       })}
-      {onRepair && flagged.length > 0 && (
+      {!!r.classes && r.classes.length > 1 && !r.class_id && <SideBySide r={r} names={names} />}
+      {onRepairLesson && [...new Map(flagged.filter((f) => f.lesson_id).map((f) => [f.lesson_id!, f])).values()].map((f) => (
+        <div className="grid" key={f.lesson_id}><div className="stage-go wide-go"><button className="btn primary large" onClick={() => onRepairLesson(f.lesson_id!)}>Repair “{f.lesson_title}”</button></div></div>
+      ))}
+      {onRepair && !onRepairLesson && flagged.length > 0 && (
         <div className="grid"><div className="stage-go wide-go">
           <button className="btn primary large" onClick={onRepair}>{repairLabel}</button>
           <p className="muted">You see every change before it reaches the lesson.</p>

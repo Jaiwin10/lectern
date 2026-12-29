@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { errorText } from '../../api'
 import { phones, type PhoneStatus, type SwapOutcome } from '../../phones'
+import type { Classes } from '../ClassMenu'
 import { Pit } from '../Pit'
 import { Roll } from '../Roll'
 
@@ -14,7 +15,8 @@ function Qr({ rows, label }: { rows: string[]; label: string }) {
 }
 
 /** Open a quiz for students' phones, watch answers arrive, and close it. */
-export function Phones({ quizId, title, locked, onUsed, onAnswers }: {
+export function Phones({ quizId, title, locked, onUsed, onAnswers, classes }: {
+  classes: Classes
   quizId: string
   title: string
   locked: boolean
@@ -55,6 +57,9 @@ export function Phones({ quizId, title, locked, onUsed, onAnswers }: {
   const again = () => act(() => phones.swapTo(quizId, 'again'))
   const finish = () => act(() => phones.swapTo(quizId, 'done'), () => { setBoard(false); onAnswers() })
   const count = s?.answered ?? 0
+  const filed = classes.list.find((c) => c.id === s?.class_id)?.name
+  // Answers would land under the wrong class if the teacher switched here but not on the phones.
+  const elsewhere = open && (s?.class_id ?? null) !== classes.id
   const people = `${count === 1 ? 'student has' : 'students have'} answered`
 
   return (
@@ -77,6 +82,7 @@ export function Phones({ quizId, title, locked, onUsed, onAnswers }: {
           <>
             <h2 className="big">Scan it, or go to</h2>
             <p className="join-at"><span>{plain(s.address!)}</span> <b className="code">{s.code}</b></p>
+            {elsewhere ? <p><b>Answers are going to {filed ?? 'no class'}.</b> <button className="btn" disabled={busy} onClick={() => act(() => phones.open(quizId, classes.id), onAnswers)}>Switch to {classes.name ?? 'no class'}</button></p> : filed && <p>Answers go to <b>{filed}</b>.</p>}
             <p className="phones-n" aria-live="polite"><b><Roll value={count} /></b> {people}</p>
             <div className="actions">
               <button className="btn large" onClick={() => setBoard(true)}>Show it to the class</button>
@@ -93,7 +99,7 @@ export function Phones({ quizId, title, locked, onUsed, onAnswers }: {
               ? `${count} ${people} this way.${count ? ' They can now see the right answers.' : ''}`
               : 'They scan a code on the same Wi-Fi as this computer. No app, no sign-in, no names. Opening it locks the questions.'}</p>
             <div className="actions">
-              <button className="btn large" disabled={busy || locked || !s} onClick={() => act(() => phones.open(quizId), onUsed)}>{busy ? 'Opening…' : s?.used ? 'Open it again' : 'Open the quiz on phones'}</button>
+              <button className="btn large" disabled={busy || locked || !s} onClick={() => act(() => phones.open(quizId, classes.id), onUsed)}>{busy ? 'Opening…' : s?.used ? 'Open it again' : 'Open the quiz on phones'}</button>
             </div>
           </>
         )}

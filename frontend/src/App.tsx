@@ -8,6 +8,8 @@ import { Library } from './components/Library'
 import { Loader } from './components/Loader'
 import { Footer, Nav } from './components/Nav'
 import { Sample } from './components/Sample'
+import { ClassesPage } from './components/ClassesPage'
+import { CoursesPage } from './components/Courses'
 import { GoLink } from './fx/go'
 import type { LessonSummary, ServerStatus } from './types'
 
@@ -36,6 +38,8 @@ export default function App() {
           <Route path="/new" element={home} />
           <Route path="/lessons" element={<Library lessons={lessons} />} />
           <Route path="/lessons/:id/:tab?" element={<LessonPage lessons={lessons} onChanged={refresh} />} />
+          <Route path="/classes/:id?" element={<ClassesPage />} />
+          <Route path="/courses/:id?" element={<CoursesPage status={status} />} />
           <Route path="/sample" element={<Sample />} />
           <Route
             path="*"

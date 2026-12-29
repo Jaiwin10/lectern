@@ -11,6 +11,7 @@ import { ClassLoop } from './class/ClassLoop'
 import { Glass } from './Glass'
 import { History } from './History'
 import { Issues, keyOf, type Rec } from './Issues'
+import { Material } from './Material'
 import { Menu } from './Menu'
 import { Pill } from './Pill'
 import { Plan } from './Plan'
@@ -303,6 +304,9 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
           <GoLink kind="tab" to={`/lessons/${lesson.id}/pdf`} aria-current={tab === 'pdf' ? 'page' : undefined}>
             PDF
           </GoLink>
+          <GoLink kind="tab" to={`/lessons/${lesson.id}/material`} aria-current={tab === 'material' ? 'page' : undefined}>
+            Material
+          </GoLink>
           <Menu label={detail ? detail.label : 'Details'} active={!!detail}>
             {DETAILS.map((t) => (
               <GoLink key={t.key} kind="tab" to={`/lessons/${lesson.id}/${t.key}`} aria-current={tab === t.key ? 'page' : undefined}>
@@ -435,6 +439,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
         />
       )}
       {tab === 'pdf' && (lesson.content ? <PdfStudio lesson={lesson} dirty={dirty} /> : <p className="lead">Your PDF appears here once the lesson is written.</p>)}
+      {tab === 'material' && (lesson.content ? <Material lesson={lesson} dirty={dirty} onLesson={load} /> : <p className="lead">You can make slides, worksheets and other versions once the lesson is written.</p>)}
       {tab === 'preview' && <Preview lesson={lesson} dirty={dirty} />}
       {tab === 'history' && <History lesson={lesson} dirty={dirty} onRestore={(l) => setLesson(l)} />}
     </div>

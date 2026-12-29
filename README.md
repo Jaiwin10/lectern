@@ -46,6 +46,12 @@ Open **http://localhost:8420**. Click **Try an example: HTTP requests**, then **
 | `QC_MODEL` | Optional | A different model for the two reviewers than for the writer. |
 | `LLM_REQUESTS_PER_MINUTE` | Optional | Pace requests to stay inside free-tier limits (about 10 for free Gemini). |
 
+### Classes, material and courses
+
+- **Classes.** Choose a class beside the quiz steps and its answers stay together. **Classes** shows which wrong ideas came back over time, says when to check again, and writes a review quiz on the most overdue ones. A class is only a name: no students are listed.
+- **Material.** From a checked lesson, make an easier version, a harder version, study notes, a worksheet or slides. They use only what the lesson says, and anything that differs from it is listed before you use it. Download as Word or PowerPoint.
+- **Courses.** Paste a syllabus to get a map of lessons and what each one builds on. If a class still shows a wrong idea, the next lesson that depends on it opens with a reminder.
+
 ### Quizzes on phones
 
 Open a lesson's **Class** tab, make a quiz and press **Open the quiz on phones**. Students on the same Wi-Fi scan the code or type the short address.

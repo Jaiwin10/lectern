@@ -285,7 +285,7 @@ def generate_review(lesson_id: str, class_id: str | None = None) -> dict[str, An
     """One quiz that checks the three most overdue misunderstandings again, across lessons."""
     from . import memory
 
-    picked = [e for e in memory.timeline(class_id) if e["due"]] or memory.timeline(class_id)
+    picked = memory.timeline(class_id)  # overdue ones first, then the next to come
     if len(picked) < TARGETS:
         raise QuizError(f"A review needs {TARGETS} misunderstandings that this class has been tested on. There are {len(picked)} so far.")
     picked = picked[:TARGETS]
