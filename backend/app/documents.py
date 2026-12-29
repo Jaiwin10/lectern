@@ -23,9 +23,9 @@ import pypdfium2 as pdfium
 import sqlalchemy as sa
 
 from . import db, jobs, llm
+from .locks import PDFIUM
 from .scripts import SENTENCE_END, has_han, terms
 from .scope import mine, owner
-from .locks import PDFIUM
 from .schema import chunks, documents
 
 log = logging.getLogger("lectern.documents")

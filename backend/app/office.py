@@ -35,8 +35,8 @@ from .pdf import _for_teacher
 from .pdf_media import diagram, diagram_lines, equation, fetch
 from .pdf_text import _MARK, CITE, Node, displayed, parse, tidy
 from .pdf_words import words
-from .timing import estimate
 from .locks import PDFIUM
+from .timing import estimate
 
 RED, INK, SOFT = "8A0B1F", "1B0C0F", "64505A"
 TINT, CODE_TINT = "FBE7E4", "F5EEED"
