@@ -8,6 +8,7 @@ marked out of date.
 from __future__ import annotations
 
 import re
+import unicodedata
 import time
 from typing import Any
 
@@ -89,7 +90,8 @@ Each slide has a "kind":
 Order: an opening question or puzzle, the ideas with their examples, each followed soon by a "question", the activity, one or two more
 questions, then the recap. Use 3 to 5 "question" slides and at least one "activity".
 For every slide:
-- Plain text only: no Markdown, no LaTeX (write x² or H₂O with ordinary characters), no citations.
+- No Markdown, no citations, and no LaTeX outside "equation" (write x² or H₂O instead). Spell {language} fully, with all its accents and
+  punctuation such as é, ñ, ü or ¿.
 - "notes": what the teacher says and asks, 40 to 120 words, with answers to listen for. On a question, say why each wrong option tempts.
 - "equation": one LaTeX equation without dollar signs, only on an "idea" slide about it. Otherwise "".
 - "diagram": copy a Mermaid diagram from the lesson exactly, only on the slide about it. Otherwise "".
@@ -111,10 +113,13 @@ NEW MATERIAL ({kind}):
 MATERIAL>>>
 
 Report only these problems:
-- "contradicts": it says something the lesson says differently.
+- "contradicts": it says something the lesson says differently, or two parts of the new material can't both be true. Look inside each
+  answer too: its explanation must agree with its first sentence.
 - "added": it states a fact, name, number, date or claim about the subject that the lesson doesn't state or clearly imply. Invented
   exercise situations and exercise numbers are fine.
-- "wrong_answer": an answer or worked step that is wrong. Work out every answer yourself.
+- "wrong_answer": an answer or worked step that is wrong, or an option marked right that isn't. Take the tasks and questions one at a time.
+  Work out each answer yourself from the lesson before you read the one given, then compare.
+- "language": a word from another language that doesn't belong, or a spelling or grammar mistake in {language}.
 For each give "excerpt" (the sentence, copied character-for-character from the new material), "note" (one sentence on what is wrong) and
 "fix" (the excerpt corrected in {language}, or "" to delete it).
 
@@ -154,11 +159,13 @@ def make(lesson_id: str, kind: str) -> dict[str, Any]:
     for _ in range(2):  # each try is a long answer, so there is only one retry
         extra = "\n\nYour last attempt had these problems. Fix them and keep the rest:\n- " + "\n- ".join(wrong) if wrong else ""
         try:
-            text, slides = _write(lesson, kind, prompt + extra)
+            text, slides, bare_words = _write(lesson, kind, prompt + extra)
         except DerivedError as exc:
             failed, wrong = exc, [str(exc)]
             continue
         wrong = rules(lesson, kind, text, slides)
+        if bare_words > 4:
+            wrong.append(f"{bare_words} words were missing their accents. Spell {language(lesson)['name']} fully.")
         if best is None or len(wrong) < best[0]:
             best = (len(wrong), text, slides, wrong)
         if not wrong:
@@ -175,10 +182,11 @@ def make(lesson_id: str, kind: str) -> dict[str, Any]:
     return {"kind": kind, "notes": len(notes)}
 
 
-def _write(lesson: dict[str, Any], kind: str, prompt: str) -> tuple[str, list[dict[str, Any]] | None]:
+def _write(lesson: dict[str, Any], kind: str, prompt: str) -> tuple[str, list[dict[str, Any]] | None, int]:
     if kind == "slides":
         slides = read_slides(llm.complete_json(SYSTEM, prompt, temperature=0.4, list_key="slides"), lesson)
-        return _slides_text(slides), slides
+        text, count = restore_accents(_slides_text(slides), lesson)
+        return text, _slides_from(text, slides), count
     text = normalise_citations(clean_markdown(llm.complete(SYSTEM, prompt, temperature=0.4)))
     if kind == "worksheet":
         text = _join_answers(text, lesson)
@@ -186,10 +194,42 @@ def _write(lesson: dict[str, Any], kind: str, prompt: str) -> tuple[str, list[di
         raise DerivedError("The AI returned too little text. Try again.")
     if kind in ("support", "stretch"):
         text = restore_headings(text, lesson)
-    return thin_citations(drop_unknown_citations(text, lesson)), None
+    text, count = restore_accents(thin_citations(drop_unknown_citations(text, lesson)), lesson)
+    return text, None, count
 
 
 # ---------------------------------------------------------------- rules, in plain code
+
+_LATIN = re.compile(r"[A-Za-z\u00c0-\u024f\u1e00-\u1eff]+")
+
+
+def _bare_word(word: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", word.casefold()) if not unicodedata.combining(c))
+
+
+def restore_accents(text: str, lesson: dict[str, Any]) -> tuple[str, int]:
+    """Smaller models sometimes drop accents. Put back those the lesson shows, and count them.
+    A word the lesson also uses without the accent (Spanish "como" and "cómo") is left alone."""
+    words = {w.casefold() for w in _LATIN.findall(lesson["content"])}
+    known: dict[str, str] = {}
+    for w in words:
+        if _bare_word(w) != w and _bare_word(w) not in words:
+            known[_bare_word(w)] = w
+    count = 0
+
+    def fix(m: re.Match[str]) -> str:
+        nonlocal count
+        old = m.group(0)
+        new = known.get(old.casefold())
+        if not new or not old.isascii():
+            return old
+        count += 1
+        return new.upper() if old.isupper() and len(old) > 1 else new[0].upper() + new[1:] if old[0].isupper() else new
+
+    # Links and code are not prose.
+    parts = re.split(r"(```.*?```|\]\([^)]*\)|\$[^$\n]+\$)", text, flags=re.S)
+    return "".join(p if i % 2 else _LATIN.sub(fix, p) for i, p in enumerate(parts)), count
+
 
 HEADING = re.compile(r"^##\s+(?!#)(.+?)\s*$", re.M)
 
@@ -259,6 +299,9 @@ def rules(lesson: dict[str, Any], kind: str, text: str, slides: list[dict[str, A
             found.append(f"These sections of the lesson are missing: {'; '.join(missing)}.")
         elif [h for h in mine if h in theirs] != [h for h in theirs if h in mine]:
             found.append("The sections aren't in the lesson's order.")
+        words, full = len(text.split()), len(lesson["content"].split())
+        if words < 0.7 * full:
+            found.append(f"It has {words} words, but the lesson has {full}. Keep all of the lesson's content, about {int(0.85 * full)} words or more.")
         lost = lesson["content"].count("```mermaid") - text.count("```mermaid")
         if lost > 0:
             found.append(f"{lost} of the lesson's diagrams {'is' if lost == 1 else 'are'} missing.")
