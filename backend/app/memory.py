@@ -14,6 +14,7 @@ from typing import Any
 import sqlalchemy as sa
 
 from . import classes, db, results
+from .scope import mine
 from .schema import lessons, quizzes
 
 DAY = 86_400
@@ -44,7 +45,7 @@ def timeline(class_id: str | None, now: float | None = None) -> list[dict[str, A
     with db.read() as conn:
         rows = db.many(conn, sa.select(quizzes, lessons.c.title.label("lesson_title"))
                        .join(lessons, lessons.c.id == quizzes.c.lesson_id)
-                       .where(quizzes.c.frozen_at.is_not(None)).order_by(quizzes.c.frozen_at))
+                       .where(quizzes.c.frozen_at.is_not(None), mine(lessons)).order_by(quizzes.c.frozen_at))
     found: dict[str, dict[str, Any]] = {}
     for quiz in rows:
         sheets, totals = classes.answers(quiz, class_id)

@@ -8,7 +8,8 @@ from typing import Any
 import sqlalchemy as sa
 
 from . import db
-from .schema import misconceptions, quizzes, repairs, responses
+from .scope import mine
+from .schema import lessons, misconceptions, quizzes, repairs, responses
 
 CROP_LIFETIME = 24 * 3600
 
@@ -50,7 +51,7 @@ def create_quiz(lesson_id: str, questions: list, targets: list, parent_id: str |
 
 def get_quiz(quiz_id: str) -> dict[str, Any] | None:
     with db.read() as conn:
-        return db.one(conn, sa.select(quizzes).where(quizzes.c.id == quiz_id))
+        return db.one(conn, sa.select(quizzes).join(lessons, lessons.c.id == quizzes.c.lesson_id).where(quizzes.c.id == quiz_id, mine(lessons)))
 
 
 def list_quizzes(lesson_id: str) -> list[dict[str, Any]]:

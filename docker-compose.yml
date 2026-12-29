@@ -1,6 +1,6 @@
 # The production shape on one machine: API, worker, Postgres and Redis.
 #   docker compose up --build     then open http://localhost:8420
-# Lectern has no sign-in yet, so port 8420 is only open to this computer.
+# Port 8420 is only open to this computer. Turn on accounts (see the README) before opening it to others.
 # To use quizzes on phones, set STUDENT_URL in .env to this computer's address, such as http://192.168.1.20:8421
 x-app: &app
   build: .

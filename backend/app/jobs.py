@@ -15,7 +15,8 @@ import sqlalchemy as sa
 
 from . import db
 from .config import settings
-from .schema import jobs
+from .schema import jobs, lessons
+from .scope import acting_for, mine, owner
 
 log = logging.getLogger("lectern.jobs")
 
@@ -53,7 +54,7 @@ def submit(kind: str, lesson_id: str | None, args: dict[str, Any] | None = None,
             before()
         with db.write() as conn:
             conn.execute(jobs.insert().values(
-                id=job_id, lesson_id=lesson_id, kind=kind, args=db.clean(args or {}), status="pending", created_at=time.time(),
+                id=job_id, lesson_id=lesson_id, kind=kind, args=db.clean(args or {}), owner_id=_owner_of(conn, lesson_id), status="pending", created_at=time.time(),
             ))
     except Exception:
         if lesson_id:
@@ -69,6 +70,13 @@ def submit(kind: str, lesson_id: str | None, args: dict[str, Any] | None = None,
         # Pipeline steps were already marked as queued. Nothing holds the lesson, so mark them failed.
         db.mark_interrupted(older_than=db.STALE_AFTER)
     return get(job_id)  # type: ignore[return-value]
+
+
+def _owner_of(conn: sa.Connection, lesson_id: str | None) -> str | None:
+    """A job works for the lesson's teacher, even when Lectern itself restarts it."""
+    if lesson_id is None:
+        return owner()
+    return conn.execute(sa.select(lessons.c.owner_id).where(lessons.c.id == lesson_id)).scalar()
 
 
 def _dispatch(job_id: str, kind: str) -> None:
@@ -90,7 +98,8 @@ def run(job_id: str) -> None:
     with db.write() as conn:
         conn.execute(jobs.update().where(jobs.c.id == job_id).values(status="running", started_at=time.time()))
     try:
-        result = _handlers[job["kind"]](job["lesson_id"], **job["args"])
+        with acting_for(job["owner_id"]):
+            result = _handlers[job["kind"]](job["lesson_id"], **job["args"])
     except (JobError, LLMError) as exc:
         _finish(job_id, "failed", error=str(exc))
     except Exception:
@@ -112,4 +121,4 @@ def _finish(job_id: str, status: str, *, error: str | None = None, result: Any =
 
 def get(job_id: str) -> dict[str, Any] | None:
     with db.read() as conn:
-        return db.one(conn, sa.select(jobs).where(jobs.c.id == job_id))
+        return db.one(conn, sa.select(jobs).where(jobs.c.id == job_id, mine(jobs)))

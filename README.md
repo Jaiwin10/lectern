@@ -46,6 +46,20 @@ Open **http://localhost:8420**. Click **Try an example: HTTP requests**, then **
 | `QC_MODEL` | Optional | A different model for the two reviewers than for the writer. |
 | `LLM_REQUESTS_PER_MINUTE` | Optional | Pace requests to stay inside free-tier limits (about 10 for free Gemini). |
 
+### Accounts
+
+Lectern works without accounts on your own computer. With Google sign-in, each teacher sees only their own lessons, classes, courses and files.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), create a project and set up the consent screen. It's free, and the basic name, email and picture need no review by Google.
+2. Create an OAuth client of type **Web application**. Under **Authorised redirect URIs** add `http://localhost:8420/api/auth/callback`, or the same path on your own address.
+3. Put the client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then restart.
+
+- The first person to sign in keeps everything made before accounts were switched on.
+- Lectern asks Google only for a name, email and picture. It stores no Google token, and only a hash of the session.
+- Every request is checked twice: once by its address, and again inside each database query.
+- Anyone can delete their account with everything in it. Students never need an account.
+- On a public address, set `PUBLIC_URL` and `ALLOWED_EMAILS`, and put https in front. Everyone who signs in shares your AI key.
+
 ### Classes, material and courses
 
 - **Classes.** Choose a class beside the quiz steps and its answers stay together. **Classes** shows which wrong ideas came back over time, says when to check again, and writes a review quiz on the most overdue ones. A class is only a name: no students are listed.
@@ -56,7 +70,7 @@ Open **http://localhost:8420**. Click **Try an example: HTTP requests**, then **
 
 Open a lesson's **Class** tab, make a quiz and press **Open the quiz on phones**. Students on the same Wi-Fi scan the code or type the short address.
 
-- Phones connect to a separate server on port 8421 that can only show a quiz and accept answers. The main app stays on this computer, because it has no sign-in.
+- Phones connect to a separate server on port 8421 that can only show a quiz and accept answers. The main app stays on this computer, because it holds the answer keys.
 - Right answers are hidden until you close the quiz, unless you choose otherwise. A quiz left open closes itself after 24 hours.
 - No names are taken. One phone can answer once; someone determined could get around that by clearing their browser.
 - If phones can't connect, your firewall may be blocking port 8421, or the Wi-Fi may stop devices from reaching each other, which is common on school and guest networks. A phone hotspot works. Otherwise use the paper sheets.
@@ -75,7 +89,7 @@ The results show which wrong ideas are left. Students have just heard the answer
 
 To run the tests: `cd backend && .venv/bin/python -m pytest`. Set `TEST_DATABASE_URL` to run them on Postgres.
 
-To run the production setup (API, worker, Postgres, Redis) on one machine: `docker compose up --build`. There is no sign-in yet, so don't expose it to the internet.
+To run the production setup (API, worker, Postgres, Redis) on one machine: `docker compose up --build`. Before opening it to other people, turn on [accounts](#accounts).
 
 To develop the frontend with hot reload: run `./start.sh`, then `cd frontend && npm run dev`. The dev server on :5173 sends API calls to :8420.
 

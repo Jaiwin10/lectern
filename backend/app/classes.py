@@ -9,8 +9,10 @@ from typing import Any
 import sqlalchemy as sa
 
 from . import db, jobs, loop_db
+from .scope import mine, owner
 from .schema import classes, courses, links, quizzes, responses
 
+SHOWN = (classes.c.id, classes.c.name, classes.c.created_at)  # not whose it is
 NO_CLASS = "none"  # asks for answers that belong to no class; None asks for everyone
 
 
@@ -20,12 +22,12 @@ class ClassError(jobs.JobError):
 
 def listing() -> list[dict[str, Any]]:
     with db.read() as conn:
-        return db.many(conn, sa.select(classes).order_by(classes.c.created_at))
+        return db.many(conn, sa.select(*SHOWN).where(mine(classes)).order_by(classes.c.created_at))
 
 
 def get(class_id: str) -> dict[str, Any] | None:
     with db.read() as conn:
-        return db.one(conn, sa.select(classes).where(classes.c.id == class_id))
+        return db.one(conn, sa.select(*SHOWN).where(classes.c.id == class_id, mine(classes)))
 
 
 def _name(name: str) -> str:
@@ -36,19 +38,19 @@ def _name(name: str) -> str:
 
 
 def create(name: str) -> dict[str, Any]:
-    row = {"id": db.new_id(), "name": _name(name), "created_at": time.time()}
+    row = {"id": db.new_id(), "name": _name(name), "created_at": time.time(), "owner_id": owner()}
     with db.write() as conn:
-        taken = conn.execute(sa.select(classes.c.name)).scalars()
+        taken = conn.execute(sa.select(classes.c.name).where(mine(classes))).scalars()
         if row["name"].casefold() in {n.casefold() for n in taken}:
             raise ClassError("You already have a class with that name.")
         conn.execute(classes.insert().values(**row))
-    return row
+    return {k: row[k] for k in ("id", "name", "created_at")}
 
 
 def rename(class_id: str, name: str) -> bool:
     name = _name(name)
     with db.write() as conn:
-        return conn.execute(classes.update().where(classes.c.id == class_id).values(name=name)).rowcount == 1
+        return conn.execute(classes.update().where(classes.c.id == class_id, mine(classes)).values(name=name)).rowcount == 1
 
 
 def add_counts(*many: dict[str, dict[str, int]]) -> dict[str, dict[str, int]]:
@@ -62,7 +64,7 @@ def add_counts(*many: dict[str, dict[str, int]]) -> dict[str, dict[str, int]]:
 def delete(class_id: str) -> bool:
     """Remove the class and keep its answers under "No class"."""
     with db.write() as conn:
-        if conn.execute(classes.delete().where(classes.c.id == class_id)).rowcount != 1:
+        if conn.execute(classes.delete().where(classes.c.id == class_id, mine(classes))).rowcount != 1:
             return False
         conn.execute(responses.update().where(responses.c.class_id == class_id).values(class_id=None))
         conn.execute(quizzes.update().where(quizzes.c.class_id == class_id).values(class_id=None))

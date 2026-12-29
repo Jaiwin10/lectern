@@ -2,7 +2,7 @@
 
 Two sides, kept apart on purpose. `teacher` routes open and close a quiz and belong to the main
 app. `join` routes are the only thing a student's phone can reach: they run in a separate server
-(student.py), because Lectern has no sign-in and the main app can show answer keys and delete lessons.
+(student.py), because students have no account and the main app can show answer keys and delete lessons.
 
 No names are taken. Each browser makes up a random token, and only a hash of it is stored, so one
 phone can answer a quiz once.

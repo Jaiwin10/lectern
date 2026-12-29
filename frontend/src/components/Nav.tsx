@@ -1,11 +1,13 @@
 import { useLocation } from 'react-router-dom'
+import type { Account } from '../account'
 import { GoLink } from '../fx/go'
 import { setCalm, useCalm } from '../fx/motion'
 import type { ServerStatus } from '../types'
+import { AccountMenu } from './AccountMenu'
 import { Mark } from './Logo'
 import { Pill } from './Pill'
 
-export function Nav() {
+export function Nav({ user }: { user?: Account | null }) {
   const { pathname } = useLocation()
   const on = (yes: boolean) => (yes ? ({ 'aria-current': 'page' } as const) : {})
   return (
@@ -21,6 +23,7 @@ export function Nav() {
         <GoLink to="/courses" {...on(pathname.startsWith('/courses'))}>Courses</GoLink>
         <GoLink to="/sample" {...on(pathname === '/sample')}>Sample<span className="wide"> results</span></GoLink>
       </Pill>
+      {user && <AccountMenu user={user} />}
     </header>
   )
 }

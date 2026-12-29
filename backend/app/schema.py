@@ -20,6 +20,11 @@ def vector_type() -> sa.types.TypeEngine:
     return sa.JSON(none_as_null=True).with_variant(Vector(EMBEDDING_SIZE), "postgresql")
 
 
+def owner_column() -> sa.Column:
+    """The teacher this belongs to. Empty when Lectern runs without accounts."""
+    return sa.Column("owner_id", sa.Text)
+
+
 def lesson_fk() -> sa.Column:
     return sa.Column("lesson_id", sa.Text, sa.ForeignKey("lessons.id", ondelete="CASCADE"), nullable=False)
 
@@ -30,6 +35,7 @@ def quiz_fk(**kw) -> sa.Column:
 
 lessons = sa.Table(
     "lessons", metadata,
+    owner_column(),
     sa.Column("id", sa.Text, primary_key=True),
     sa.Column("title", sa.Text, nullable=False),
     sa.Column("objective", sa.Text, nullable=False),
@@ -66,6 +72,7 @@ versions = sa.Table(
 
 jobs = sa.Table(
     "jobs", metadata,
+    owner_column(),
     sa.Column("id", sa.Text, primary_key=True),
     # Empty for work that isn't about one lesson, such as indexing an upload.
     sa.Column("lesson_id", sa.Text, sa.ForeignKey("lessons.id", ondelete="CASCADE")),
@@ -161,6 +168,7 @@ repairs = sa.Table(
 
 documents = sa.Table(
     "documents", metadata,
+    owner_column(),
     sa.Column("id", sa.Text, primary_key=True),
     sa.Column("title", sa.Text, nullable=False),
     sa.Column("pages", sa.Integer, nullable=False),
@@ -181,6 +189,7 @@ chunks = sa.Table(
 
 classes = sa.Table(
     "classes", metadata,
+    owner_column(),
     sa.Column("id", sa.Text, primary_key=True),
     sa.Column("name", sa.Text, nullable=False),
     sa.Column("created_at", sa.Double, nullable=False),
@@ -188,6 +197,7 @@ classes = sa.Table(
 
 courses = sa.Table(
     "courses", metadata,
+    owner_column(),
     sa.Column("id", sa.Text, primary_key=True),
     sa.Column("title", sa.Text, nullable=False),
     sa.Column("syllabus", sa.Text, nullable=False),
@@ -217,3 +227,23 @@ ai_answers = sa.Table(
     sa.Column("answer", json_type(), nullable=False),
     sa.Column("created_at", sa.Double, nullable=False),
 )
+
+users = sa.Table(
+    "users", metadata,
+    sa.Column("id", sa.Text, primary_key=True),
+    sa.Column("google_id", sa.Text, nullable=False, unique=True),
+    sa.Column("email", sa.Text, nullable=False),
+    sa.Column("name", sa.Text, nullable=False),
+    sa.Column("picture", sa.Text, nullable=False, server_default=""),
+    sa.Column("created_at", sa.Double, nullable=False),
+)
+
+sessions = sa.Table(
+    "sessions", metadata,
+    sa.Column("token_hash", sa.Text, primary_key=True),
+    sa.Column("user_id", sa.Text, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+    sa.Column("expires_at", sa.Double, nullable=False),
+)
+
+for _table in (lessons, classes, courses, documents, jobs):
+    sa.Index(f"{_table.name}_owner", _table.c.owner_id)

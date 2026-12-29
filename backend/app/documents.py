@@ -24,6 +24,7 @@ import sqlalchemy as sa
 
 from . import db, jobs, llm
 from .scripts import SENTENCE_END, has_han, terms
+from .scope import mine, owner
 from .schema import chunks, documents
 
 log = logging.getLogger("lectern.documents")
@@ -144,13 +145,13 @@ def add(name: str, data: bytes) -> dict[str, Any]:
     pages = read_pages(name, data)
     row = {
         "id": db.new_id(), "title": PurePath(name).stem.replace("_", " ")[:200] or "Untitled", "pages": pages[-1][0],
-        "characters": sum(len(t) for _, t in pages), "embedded_with": None, "created_at": time.time(),
+        "characters": sum(len(t) for _, t in pages), "embedded_with": None, "created_at": time.time(), "owner_id": owner(),
     }
     pieces = [{"document_id": row["id"], "page": n, "text": piece} for n, text in pages for piece in split(text)]
     with db.write() as conn:
         conn.execute(documents.insert().values(**row))
         conn.execute(chunks.insert(), pieces)
-    return row
+    return {k: v for k, v in row.items() if k != "owner_id"}
 
 
 @jobs.handler("index_document")
@@ -173,20 +174,20 @@ def index(_: str | None, document_id: str) -> dict[str, Any]:
 
 def listing() -> list[dict[str, Any]]:
     with db.read() as conn:
-        return db.many(conn, sa.select(documents).order_by(documents.c.created_at.desc()))
+        return db.many(conn, sa.select(*(c for c in documents.c if c.name != "owner_id")).where(mine(documents)).order_by(documents.c.created_at.desc()))
 
 
 def existing(ids: list[str]) -> list[dict[str, Any]]:
     if not ids:
         return []
     with db.read() as conn:
-        return db.many(conn, sa.select(documents).where(documents.c.id.in_(ids)))
+        return db.many(conn, sa.select(documents).where(documents.c.id.in_(ids), mine(documents)))
 
 
 def page_text(document_id: str, page: int) -> str | None:
     c = chunks.c
     with db.read() as conn:
-        rows = conn.execute(sa.select(c.text).where(c.document_id == document_id, c.page == page).order_by(c.id)).scalars().all()
+        rows = conn.execute(sa.select(c.text).join(documents, documents.c.id == c.document_id).where(c.document_id == document_id, c.page == page, mine(documents)).order_by(c.id)).scalars().all()
     return "\n\n".join(rows) or None
 
 
@@ -205,7 +206,7 @@ def full_text(document_id: str, most: int) -> str:
 
 def remove(document_id: str) -> bool:
     with db.write() as conn:
-        return conn.execute(documents.delete().where(documents.c.id == document_id)).rowcount == 1
+        return conn.execute(documents.delete().where(documents.c.id == document_id, mine(documents))).rowcount == 1
 
 
 # ---------------------------------------------------------------- finding passages
@@ -260,7 +261,7 @@ def search(document_ids: list[str], query: str, limit: int = 4) -> list[dict[str
     c = chunks.c
     with db.read() as conn:
         rows = db.many(conn, sa.select(c.id, c.document_id, c.page, c.text, documents.c.title)
-                       .join(documents, documents.c.id == c.document_id).where(c.document_id.in_(document_ids)))
+                       .join(documents, documents.c.id == c.document_id).where(c.document_id.in_(document_ids), mine(documents)))
     fused: Counter = Counter()
     for ranking in (_by_words(rows, query)[:20], _by_meaning(document_ids, query, 20)):
         for place, chunk_id in enumerate(ranking):
