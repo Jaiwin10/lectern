@@ -11,9 +11,9 @@ export function FindIt() {
   const found = tried.includes(wrong)
   const last = tried[tried.length - 1]
   return (
-    <section className="find" data-ground="red" aria-labelledby="find-h">
+    <section className="find" aria-labelledby="find-h">
       <div className="grid">
-        <h2 id="find-h">One of these sentences is wrong. Can you spot it?</h2>
+        <h2 id="find-h" className="big">One of these sentences is wrong. Can you spot it?</h2>
         <p className="find-text">
           {p.lines.map((l, i) => {
             const open = tried.includes(i)
@@ -48,7 +48,7 @@ export function FindIt() {
             </button>
           ) : (
             tried.length > 0 && (
-              <button className="btn ghost" onClick={() => setTried([...tried, wrong])}>
+              <button className="btn" onClick={() => setTried([...tried, wrong])}>
                 <Icon name="alert" /> Show me
               </button>
             )

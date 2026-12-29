@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ApiError, api, errorText } from '../api'
 import { useGo } from '../fx/go'
-import { isCalm } from '../fx/motion'
 import { TOPICS } from '../sample'
 import type { LessonSummary, ServerStatus } from '../types'
 import { Blank } from './Blank'
 import { Drum } from './Drum'
 import { FindIt } from './FindIt'
-import { Halftone, type HalftoneHandle } from './Halftone'
+import { Glass } from './Glass'
 import { LessonIndex } from './Library'
+import { Walk } from './Walk'
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1).replace(/\.$/, '')
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -18,7 +18,7 @@ const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] | null; status: ServerStatus | null; onCreated: () => void }) {
   const go = useGo()
   const fresh = useLocation().pathname === '/new'
-  const print = useRef<HalftoneHandle>(null)
+  const foot = useRef<HTMLFormElement>(null)
   const [pick, setPick] = useState(0)
   const [title, setTitle] = useState(TOPICS[0].title)
   const [objective, setObjective] = useState(lower(TOPICS[0].objective))
@@ -53,11 +53,6 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
     try {
       const lesson = await api.create(title.trim(), upper(objective.trim()).replace(/[^.!?]$/, '$&.'), audience.trim())
       onCreated()
-      if (!isCalm()) {
-        window.scrollTo({ top: 0 })
-        print.current?.fill()
-        await new Promise((r) => window.setTimeout(r, 520))
-      }
       go(`/lessons/${lesson.id}`)
     } catch (err) {
       if (err instanceof ApiError && err.fields) setFields(err.fields)
@@ -69,9 +64,9 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
 
   return (
     <>
-      <section className="press">
-        <Halftone ref={print} text={title} className="press-word" />
-        <form className="grid press-form" onSubmit={(e) => { e.preventDefault(); submit() }}>
+      <section className="press" data-ground="red">
+        <Glass text={title} foot={foot} top={78} />
+        <form ref={foot} className="grid press-form" onSubmit={(e) => { e.preventDefault(); submit() }}>
           <h1 className="say">
             Teach{' '}
             <Blank label="Topic" value={title} onChange={retitle} placeholder="any topic" invalid={fields.title} onEnter={submit} max={150} autoFocus={fresh} />{' '}
@@ -86,7 +81,7 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
             <Drum items={TOPICS.map((t) => t.title)} index={pick} onPick={roll} label="Ready-made topics" />
           </div>
           <div className="press-go">
-            <button className="btn primary huge" type="submit" disabled={sending || noKey}>
+            <button className="btn huge" type="submit" disabled={sending || noKey}>
               {sending ? 'Starting…' : 'Write this lesson'}
             </button>
             {problem ? (
@@ -101,10 +96,11 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
           </div>
         </form>
       </section>
+      <Walk />
       <FindIt />
       {!!lessons?.length && (
         <section className="recent">
-          <h2 className="grid"><span>Your latest lessons</span></h2>
+          <div className="grid"><h2 className="big">Your latest lessons</h2></div>
           <LessonIndex lessons={lessons.slice(0, 4)} />
         </section>
       )}

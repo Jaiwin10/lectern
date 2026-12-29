@@ -1,30 +1,41 @@
-/** MADE-UP DATA. Quizzes and results have no backend yet. This file feeds only the
- *  sample page and the home page, both labelled as samples. Swap it out when
- *  the real endpoints exist. */
+import type { Quiz, QuizResults } from './types'
 
-export const SAMPLE_RESULTS = {
-  lesson: 'Photosynthesis',
-  level: 'Grade 9',
-  sheets: { first: 32, second: 30 },
-  flagged: {
-    idea: 'Oxygen comes from carbon dioxide',
-    first: { wrong: 18, answers: 64 },
-    second: { wrong: 17, answers: 60 },
-    questions: 'Question 2: 9 of 30. Question 4: 8 of 30.',
-    section: 'What plants take in',
-    before: 'Roots take in water and minerals. Leaves take in carbon dioxide through small pores called stomata.',
-    passage: 'Plants take in carbon dioxide and give out oxygen.',
-    repair: 'Plants split water using light energy, and that is where the oxygen they give out comes from. The carbon dioxide goes into making glucose.',
-    starter: [
-      ['1 min', 'Ask: when a plant gives out oxygen, which molecule did it come from? Everyone writes one answer.'],
-      ['3 min', 'Pairs use counters to split water, then set the oxygen aside before touching the carbon dioxide.'],
-      ['1 min', 'Ask the same question again and compare answers.'],
+/** MADE-UP DATA for the sample results page, which is labelled as a sample.
+ *  Same shape as the real API, so the page uses the real Results screen. */
+export const SAMPLE_QUIZ: Quiz = {
+  id: 'sample-2', lesson_id: 'sample', parent_id: 'sample-1', warnings: [], excluded: [], totals: {}, same_group: true, version_id: null, created_at: 0, frozen_at: 1,
+  misconceptions: [],
+  questions: [
+    { id: 'Q1', text: 'Where does most of a tree’s mass come from?', explanation: '', options: [{ key: 'A', text: 'Carbon dioxide and water', correct: true, misconception_id: null }, { key: 'B', text: 'Soil', correct: false, misconception_id: 'soil' }, { key: 'C', text: 'Sunlight', correct: false, misconception_id: null }, { key: 'D', text: 'Fertiliser', correct: false, misconception_id: null }] },
+    { id: 'Q2', text: 'A plant gives out oxygen. Which molecule was that oxygen part of?', explanation: '', options: [{ key: 'A', text: 'Carbon dioxide', correct: false, misconception_id: 'oxy' }, { key: 'B', text: 'Water', correct: true, misconception_id: null }, { key: 'C', text: 'Glucose', correct: false, misconception_id: null }, { key: 'D', text: 'Chlorophyll', correct: false, misconception_id: null }] },
+    { id: 'Q3', text: 'What do roots take in that a plant can use as food?', explanation: '', options: [{ key: 'A', text: 'Nothing. It makes its own', correct: true, misconception_id: null }, { key: 'B', text: 'Soil', correct: false, misconception_id: 'soil' }, { key: 'C', text: 'Minerals', correct: false, misconception_id: null }, { key: 'D', text: 'Oxygen', correct: false, misconception_id: null }] },
+    { id: 'Q4', text: 'A plant is given carbon dioxide with labelled oxygen atoms. Is the oxygen gas it releases labelled?', explanation: '', options: [{ key: 'A', text: 'Yes, all of it', correct: false, misconception_id: 'oxy' }, { key: 'B', text: 'No', correct: true, misconception_id: null }, { key: 'C', text: 'Only at night', correct: false, misconception_id: 'night' }, { key: 'D', text: 'Only half', correct: false, misconception_id: null }] },
+    { id: 'Q5', text: 'When do plants respire?', explanation: '', options: [{ key: 'A', text: 'Only at night', correct: false, misconception_id: 'night' }, { key: 'B', text: 'Only in the day', correct: false, misconception_id: null }, { key: 'C', text: 'All the time', correct: true, misconception_id: null }, { key: 'D', text: 'Never', correct: false, misconception_id: null }] },
+  ],
+}
+export const SAMPLE_RESULTS: QuizResults = {
+  quiz_id: 'sample-2', respondents: 30, small_group: false, sheets: 30, totals: {}, excluded: [], to_settle: [], duplicates: [],
+  counts: {
+    Q1: { A: 21, B: 4, C: 3, D: 2, blank: 0 },
+    Q2: { A: 9, B: 17, C: 3, D: 1, blank: 0 },
+    Q3: { A: 20, B: 5, C: 4, D: 1, blank: 0 },
+    Q4: { A: 8, B: 18, C: 3, D: 1, blank: 0 },
+    Q5: { A: 2, B: 2, C: 25, D: 1, blank: 0 },
+  },
+  findings: [
+    { misconception_id: 'oxy', text: 'Oxygen comes from carbon dioxide', heading: 'What plants take in', excerpt: 'Plants take in carbon dioxide and give out oxygen.', linked: true, flagged: true, choices: 17, answers: 60, rate: 17 / 60, questions: [{ question_id: 'Q2', options: ['A'], choices: 9, answers: 30, excluded: false }, { question_id: 'Q4', options: ['A'], choices: 8, answers: 30, excluded: false }] },
+    { misconception_id: 'soil', text: 'Plants get their food from soil', heading: 'What plants take in', excerpt: 'Roots take in water and minerals from the soil, but these are not food.', linked: true, flagged: false, choices: 9, answers: 60, rate: 9 / 60, questions: [{ question_id: 'Q1', options: ['B'], choices: 4, answers: 30, excluded: false }, { question_id: 'Q3', options: ['B'], choices: 5, answers: 30, excluded: false }] },
+    { misconception_id: 'night', text: 'Plants only respire at night', heading: 'Day and night', excerpt: 'Plants respire all the time, day and night.', linked: true, flagged: false, choices: 5, answers: 60, rate: 5 / 60, questions: [{ question_id: 'Q4', options: ['C'], choices: 3, answers: 30, excluded: false }, { question_id: 'Q5', options: ['A'], choices: 2, answers: 30, excluded: false }] },
+  ],
+  comparison: {
+    same_group: true,
+    notes: ['Other things can change results too: a different quiz, extra teaching, or who was in class.'],
+    rows: [
+      { misconception_id: 'oxy', text: 'Oxygen comes from carbon dioxide', repaired: false, before: { choices: 18, answers: 64, rate: 18 / 64 }, after: { choices: 17, answers: 60, rate: 17 / 60 }, change: 17 / 60 - 18 / 64 },
+      { misconception_id: 'soil', text: 'Plants get their food from soil', repaired: true, before: { choices: 25, answers: 64, rate: 25 / 64 }, after: { choices: 9, answers: 60, rate: 9 / 60 }, change: 9 / 60 - 25 / 64 },
+      { misconception_id: 'night', text: 'Plants only respire at night', repaired: false, before: { choices: 7, answers: 64, rate: 7 / 64 }, after: { choices: 5, answers: 60, rate: 5 / 60 }, change: 5 / 60 - 7 / 64 },
     ],
   },
-  others: [
-    { idea: 'Plants get their food from soil', first: { wrong: 25, answers: 64 }, second: { wrong: 9, answers: 60 }, note: 'Changed after the repair.' },
-    { idea: 'Plants only respire at night', first: { wrong: 7, answers: 64 }, second: { wrong: 5, answers: 60 }, note: 'Below the level that gets flagged.' },
-  ],
 }
 
 /** Starting points for a new lesson. These only fill in the form. */

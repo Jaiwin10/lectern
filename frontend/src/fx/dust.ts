@@ -49,7 +49,7 @@ export function disintegrate(els: Element[], ms = 900): Promise<void> {
     const frame = (now: number) => {
       const t = (now - start) / ms
       ctx.clearRect(0, 0, w + pad * 2, h + pad * 2)
-      ctx.fillStyle = '#7b0817'
+      ctx.fillStyle = '#8a0b1f'
       for (const p of dots) {
         const k = Math.min(1, Math.max(0, (t - p.d) / 0.43))
         const e = k * k

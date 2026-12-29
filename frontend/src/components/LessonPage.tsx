@@ -7,6 +7,8 @@ import { isCalm } from '../fx/motion'
 import type { Layer, Lesson, LessonSummary, StepName } from '../types'
 import { STEP_ORDER, readStorage, writeStorage } from '../util'
 import { Editor } from './Editor'
+import { ClassLoop } from './class/ClassLoop'
+import { Glass } from './Glass'
 import { History } from './History'
 import { Issues, keyOf, type Rec } from './Issues'
 import { Menu } from './Menu'
@@ -101,6 +103,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
     () => [
       ...(lesson?.qc_facts?.issues ?? []).map((i) => ({ ...i, layer: 'facts' as const })),
       ...(lesson?.qc_teaching?.issues ?? []).map((i) => ({ ...i, layer: 'teaching' as const })),
+      ...(lesson?.qc_class?.issues ?? []).map((i) => ({ ...i, layer: 'class' as const })),
     ],
     [lesson],
   )
@@ -194,7 +197,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
     }
   }
 
-  const issueAction = async (layer: Layer, issueId: string, action: 'apply' | 'apply-ai' | 'dismiss' | 'reopen') => {
+  const issueAction = async (layer: Layer | 'class', issueId: string, action: 'apply' | 'apply-ai' | 'dismiss' | 'reopen') => {
     if (!lesson) return
     setActionError(null)
     try {
@@ -230,7 +233,8 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
   }
   const known = lesson ?? lessons?.find((l) => l.id === id)
   const head = (tools: React.ReactNode) => (
-    <header className="grid lesson-head">
+    <header className="grid lesson-head" data-ground="red">
+      <Glass seed={1.9} dim={0.68} />
       <h1 className="title">{known?.title ?? 'Opening the lesson'}</h1>
       <p className="objective">{known?.objective}</p>
       <div className="lesson-tools">{tools}</div>
@@ -257,6 +261,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
     history: lesson.version_count || undefined,
   }
   const allDone = STEP_ORDER.every((s) => lesson.steps[s].status === 'done')
+  const allDrafted = !!lesson.content
   const reviewing = (['qc_facts', 'qc_teaching'] as const).filter((s) =>
     ['running', 'pending'].includes(lesson.steps[s].status),
   )
@@ -270,6 +275,9 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
         <>
           <GoLink kind="tab" to={`/lessons/${lesson.id}`} className={`btn plain ${tab === 'lesson' ? 'on' : ''}`} aria-current={tab === 'lesson' ? 'page' : undefined}>
             Lesson
+          </GoLink>
+          <GoLink kind="tab" to={`/lessons/${lesson.id}/class`} className={`btn plain ${tab === 'class' ? 'on' : ''}`} aria-current={tab === 'class' ? 'page' : undefined}>
+            Class
           </GoLink>
           <Menu label={detail ? detail.label : 'Details'} active={!!detail}>
             {DETAILS.map((t) => (
@@ -296,8 +304,11 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
           </button>
         </>,
       )}
+    {tab === 'class' && allDrafted && (
+      <ClassLoop key={lesson.id} lesson={lesson} dirty={dirty} onLesson={load} onIssue={(i, a) => issueAction('class', i, a)} />
+    )}
     <div className="page lesson-body">
-      {!allDone && <Steps lesson={lesson} onRun={run} busy={lesson.busy} />}
+      {!allDone && (tab !== 'class' || !allDrafted) && <Steps lesson={lesson} onRun={run} busy={lesson.busy} />}
 
       {loadError && (
         <div className="notice warn">

@@ -8,7 +8,7 @@ export function Nav() {
   const { pathname } = useLocation()
   const on = (yes: boolean) => (yes ? ({ 'aria-current': 'page' } as const) : {})
   return (
-    <header className="nav">
+    <header className={`nav ${pathname === '/' || pathname === '/new' ? 'over' : ''}`}>
       <GoLink to="/" className="brand" aria-label="Lectern home">
         <Mark size={26} />
         <span>Lectern</span>

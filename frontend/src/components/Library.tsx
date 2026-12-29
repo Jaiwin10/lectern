@@ -11,7 +11,7 @@ export function LessonIndex({ lessons }: { lessons: LessonSummary[] }) {
         const st = lessonState(l)
         return (
           <li key={l.id}>
-            <GoLink to={`/lessons/${l.id}`} className="grid" data-cursor="Open">
+            <GoLink to={`/lessons/${l.id}`} className="grid" data-cursor="Open" onClick={(e) => { (e.currentTarget.querySelector('.index-t') as HTMLElement).style.viewTransitionName = 'lesson-title' }}>
               <span className="index-t">{l.title}</span>
               <span className="index-s"><b className={st.tone === 'bad' ? 'bad-text' : ''}>{st.label}</b><br />{ago(l.updated_at)}</span>
               <span className="index-o"><span>{l.objective}</span></span>

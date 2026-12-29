@@ -5,13 +5,13 @@ import { Mark } from './Logo'
 const KEY = 'lectern:opened'
 const seen = () => { try { return sessionStorage.getItem(KEY) === '1' } catch { return false } }
 
-/** Opening page: the mark comes up out of its own print dots. Under a second, once per visit. */
+/** Opening page: The mark comes into focus, then the glass parts. About a second, once per visit. */
 export function Loader() {
   const [stage, setStage] = useState<'print' | 'lift' | 'gone'>(() => (isCalm() || seen() ? 'gone' : 'print'))
   useEffect(() => {
     if (stage === 'gone') return
     if (stage === 'lift') {
-      const t = window.setTimeout(() => setStage('gone'), 340)
+      const t = window.setTimeout(() => setStage('gone'), 420)
       return () => window.clearTimeout(t)
     }
     try { sessionStorage.setItem(KEY, '1') } catch { /* it will simply play again */ }

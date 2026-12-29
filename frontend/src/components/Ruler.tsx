@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { findPassage } from '../fx/mark'
 import { sectionsOf, withMinutes } from '../fx/minutes'
 import type { Rec } from './Issues'
+import { Roll } from './Roll'
 
 /** The lesson as a strip of minutes. Drag along it to move through the lesson, drag a
  *  boundary to give one section time from the next. Dots mark open recommendations. */
@@ -114,7 +115,7 @@ export function Ruler({ value, target, recs, paper, active, editable, onChange, 
           sum += s.minutes
           return (
             <div key={s.line} className={`ruler-part ${paper && at >= start && (at < sum || i === timed.length - 1) ? 'here' : ''}`} style={{ flexGrow: s.minutes }}>
-              <b>{s.minutes}</b>
+              <b><Roll value={s.minutes} /></b>
               <span>{s.heading}</span>
               {editable && i < timed.length - 1 && (
                 <button

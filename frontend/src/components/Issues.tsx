@@ -4,9 +4,9 @@ import type { Issue, Layer } from '../types'
 import { Icon } from './Icon'
 
 export type Action = 'apply' | 'apply-ai' | 'dismiss' | 'reopen'
-export type Rec = Issue & { layer: Layer }
+export type Rec = Issue & { layer: Layer | 'class' }
 export const keyOf = (r: Rec) => r.layer + r.id
-type OnAction = (layer: Layer, issueId: string, action: Action) => Promise<void>
+type OnAction = (layer: Rec['layer'], issueId: string, action: Action) => Promise<void>
 
 const RANK = { high: 0, medium: 1, low: 2 }
 const SEVERITY = { high: 'Important', medium: 'Worth fixing', low: 'Minor' }
@@ -94,7 +94,7 @@ export function Issues({ issues, dirty, busy, waiting, active, onActive, onHover
               </button>
               <div className="rec-more" {...(open ? {} : ({ inert: '' } as object))}>
                 <div>
-                  <p className="rec-meta">{SEVERITY[r.severity]}, {r.layer === 'facts' ? 'fact check' : 'teaching review'}</p>
+                  <p className="rec-meta">{SEVERITY[r.severity]}, {r.layer === 'facts' ? 'fact check' : r.layer === 'teaching' ? 'teaching review' : 'class results'}</p>
                   <p data-dust>{r.suggestion}</p>
                   {(r.excerpt || hasFix) && (
                     <p className="edit" data-dust>
@@ -104,12 +104,12 @@ export function Issues({ issues, dirty, busy, waiting, active, onActive, onHover
                   )}
                   {r.status === 'open' ? (
                     <>
-                      {hasFix && !r.applicable && <p className="muted">The quoted passage has changed. Use AI, or edit by hand.</p>}
+                      {hasFix && !r.applicable && <p className="muted">{r.check && !r.check.ok ? `Can’t be applied. ${r.check.note}` : 'The quoted passage has changed. Use AI, or edit by hand.'}</p>}
                       <div className="actions">
                         {hasFix && r.applicable && (
                           <button className="btn primary" disabled={locked} onClick={() => act(r, 'apply')}>{working === 'apply' ? 'Applying…' : 'Apply'}</button>
                         )}
-                        <button className="btn" disabled={locked} onClick={() => act(r, 'apply-ai')}>{working === 'apply-ai' ? 'Revising…' : 'Apply with AI'}</button>
+                        <button className="btn" disabled={locked || (!!r.check && !r.check.ok)} onClick={() => act(r, 'apply-ai')}>{working === 'apply-ai' ? 'Revising…' : 'Apply with AI'}</button>
                         <button className="btn plain" disabled={working !== null} onClick={() => act(r, 'dismiss')}>Dismiss</button>
                       </div>
                     </>
