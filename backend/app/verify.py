@@ -1,8 +1,8 @@
 """Checks every factual claim in a text against its sources, section by section.
 
 One long review tends to sample a few claims. Short passages checked in parallel
-leave nowhere for an error to hide. The same check runs twice: once to correct a
-draft before the teacher sees it, and once as the independent review of the result.
+leave nowhere for an error to hide. The check corrects a draft before the teacher sees
+it, then reviews the result. Passages that didn't change in between keep their answer.
 """
 
 from __future__ import annotations
@@ -65,7 +65,7 @@ def relevant(research: dict[str, Any], passage: str, most: int = 6) -> dict[str,
 
 def _check(lesson: dict[str, Any], content: str, passage: str, model: str) -> list[dict[str, Any]]:
     focused = {**lesson, "research": relevant(lesson["research"] or {}, passage)}
-    data = llm.complete_json(prompts.FACTS_SYSTEM, prompts.claims_prompt(focused, passage), model=model, temperature=0.1, reason=REASON, list_key="claims")
+    data = llm.complete_json(prompts.FACTS_SYSTEM, prompts.claims_prompt(focused, passage), model=model, temperature=0.1, reason=REASON, list_key="claims", remember=True)
     out = []
     for c in data.get("claims") or []:
         if not isinstance(c, dict) or not str(c.get("claim") or "").strip():

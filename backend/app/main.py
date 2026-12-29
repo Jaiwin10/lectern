@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import (
-    checks, course_api, db, documents, export, library_api, llm, locale_data, loop_api, loop_db, pdf_api, phones, pipeline, student, timing,
+    answers, checks, course_api, db, documents, export, library_api, llm, locale_data, loop_api, loop_db, pdf_api, phones, pipeline, student, timing,
 )
 from .config import ROOT, settings
 
@@ -26,7 +26,7 @@ async def lifespan(_: FastAPI):
     db.init_db()
     stop = threading.Event()
     _tidy(startup=True)
-    threading.Thread(target=_tidy_hourly, args=(stop,), daemon=True).start()
+    threading.Thread(target=_tidy_often, args=(stop,), daemon=True).start()
     student.resume()
     yield
     stop.set()
@@ -34,18 +34,20 @@ async def lifespan(_: FastAPI):
 
 
 def _tidy(startup: bool = False) -> None:
-    """Clear work that was cut off, and pictures of unclear answers older than 24 hours."""
+    """Clear work that was cut off and old pictures, and continue lessons that waited for a free allowance."""
     threads_restarted = startup and settings.job_backend == "thread"
     db.mark_interrupted(older_than=0 if threads_restarted else db.STALE_AFTER)
     loop_db.purge_crops()
+    answers.purge()
+    pipeline.resume_waiting()
 
 
-def _tidy_hourly(stop: threading.Event) -> None:
-    while not stop.wait(3600):
+def _tidy_often(stop: threading.Event) -> None:
+    while not stop.wait(600):
         try:
             _tidy()
         except Exception:
-            logging.getLogger("lectern").exception("hourly tidy-up failed")
+            logging.getLogger("lectern").exception("tidy-up failed")
 
 
 app = FastAPI(title="Lectern", lifespan=lifespan)

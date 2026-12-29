@@ -210,3 +210,10 @@ derived = sa.Table(
     sa.Column("created_at", sa.Double, nullable=False),
     sa.UniqueConstraint("lesson_id", "kind", name="derived_once"),
 )
+
+ai_answers = sa.Table(
+    "ai_answers", metadata,
+    sa.Column("key", sa.Text, primary_key=True),
+    sa.Column("answer", json_type(), nullable=False),
+    sa.Column("created_at", sa.Double, nullable=False),
+)

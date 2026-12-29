@@ -129,6 +129,6 @@ def run(lesson_id: str, quiz_id: str, class_id: str | None = None) -> dict[str, 
         "checks": [],
         "content_hash": content_hash(lesson["content"]),
         "ran_at": time.time(),
-        "model": f"{settings.llm_provider}/{settings.llm_model}",
+        "model": llm.name_for(settings.llm_model),
     })
     return {"repairs": sum(1 for i in issues if i["fix"]["text"]), "starters": len(starters)}

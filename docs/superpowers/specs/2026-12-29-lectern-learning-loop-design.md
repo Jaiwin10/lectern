@@ -191,7 +191,7 @@ We publish errors caught and false alarms per subject, with raw counts. The writ
 - Daily limits per account, plus rate limits on public quiz links.
 - Local mode without sign-in keeps working through `./start.sh`.
 - No student names, emails or accounts anywhere. Sheet numbers aren't linked to people or across quizzes.
-- Before inviting others or accepting their uploads, use a paid AI plan whose terms don't allow training on submitted content. Check the terms at that point. Free keys are fine for development.
+- **Free only (the user's decision, 29 December 2026).** Lectern never requires a paid service. Each teacher runs it with their own free key or a local model. There is no shared server that spends one key for everyone; section 13 has the details.
 
 ## 7. Approaches considered
 
@@ -277,3 +277,13 @@ Added after approval, when the user asked for major technologies and more functi
 - **More languages**, with the fact check run in the lesson's language.
 
 These replace the matching "not in version one" entries in section 1. Student accounts, essay marking, individual student tracking and a student chatbot stay out.
+
+## 13. Free only
+
+The user decided that Lectern stays completely free. This replaces anything above that assumes a paid AI plan or a hosted service with a shared key.
+
+- **How teachers get it:** they run it themselves with their own free key, or fully locally with Ollama.
+- **What is public:** a read-only demo with finished examples. It makes no AI calls, so it costs nothing to run.
+- **Living inside the allowance:** stand-in models, remembered answers, and lessons that continue by themselves when the allowance returns. Free allowances are used as each provider offers them. Lectern doesn't combine several keys to get around a limit.
+- **Privacy:** the free Gemini terms let Google use what is sent. The upload screen must say so in plain words, before a file is chosen.
+- **What this rules out for now:** a hosted service for whole schools, and live AI features for many users at once. Sign-in, organisations and the department library (section 12) wait until there is a free way to run them.

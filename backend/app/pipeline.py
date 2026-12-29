@@ -58,6 +58,20 @@ def start(lesson_id: str, steps: list[str]) -> bool:
     return True
 
 
+def resume_waiting(now: float | None = None) -> int:
+    """Continue lessons that stopped because the free allowance ran out, once it is back."""
+    now = now or time.time()
+    resumed = 0
+    for row in db.list_lessons():
+        waiting = [s for s in row["steps"].values() if s.get("status") == "failed" and s.get("retry_at")]
+        if not waiting or min(s["retry_at"] for s in waiting) > now:
+            continue
+        steps = [s for s in db.STEPS if row["steps"].get(s, {}).get("status") != "done"]
+        if start(row["id"], steps):
+            resumed += 1
+    return resumed
+
+
 @jobs.handler("pipeline")
 def _run(lesson_id: str, steps: list[str]) -> None:
     for step in steps:
@@ -75,6 +89,8 @@ def _run_step(lesson_id: str, step: str) -> None:
     db.set_step(lesson_id, step, "running")
     try:
         {"plan": _plan, "research": _research, "draft": _draft, "qc_facts": _qc_facts, "qc_teaching": _qc_teaching}[step](lesson)
+    except llm.AllowanceUsed as exc:
+        db.set_step(lesson_id, step, "failed", f"{exc} Lectern will continue this lesson by itself then.", retry_at=exc.resets_at)
     except (llm.LLMError, ResearchError, jobs.JobError) as exc:
         db.set_step(lesson_id, step, "failed", str(exc))
     except Exception as exc:  # keep the server alive and tell the instructor
@@ -309,7 +325,7 @@ def _qc_facts(lesson: dict[str, Any]) -> None:
         "checks": checks.fact_checks(content, lesson["research"] or {}),
         "content_hash": content_hash(content),
         "ran_at": time.time(),
-        "model": f"{settings.llm_provider}/{settings.qc_model}",
+        "model": llm.name_for(settings.qc_model),
     }
     db.update_lesson(lesson["id"], qc_facts=report)
 
@@ -347,7 +363,7 @@ def _qc_teaching(lesson: dict[str, Any]) -> None:
         "checks": checks.teaching_checks(lesson),
         "content_hash": content_hash(lesson["content"]),
         "ran_at": time.time(),
-        "model": f"{settings.llm_provider}/{settings.qc_model}",
+        "model": llm.name_for(settings.qc_model),
     }
     db.update_lesson(lesson["id"], qc_teaching=report)
 
