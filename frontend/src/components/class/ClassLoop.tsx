@@ -208,6 +208,7 @@ export function ClassLoop({ lesson, dirty, onLesson, onIssue }: {
                   key={quiz.id}
                   quizId={quiz.id}
                   title={lesson.title}
+                  language={lesson.language || 'en'}
                   locked={scanning > 0}
                   onUsed={() => run(null, async () => { const q = await loop.quiz(quiz.id); swapQuiz(q); await readResults(q) })}
                   classes={klass}

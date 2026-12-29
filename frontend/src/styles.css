@@ -255,6 +255,8 @@ html[data-turn='tab']::view-transition-new(root) { animation-duration: 0.22s; }
 .diagram .node rect { rx: 16px; ry: 16px; }
 .prose .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; text-align: left; }
 .prose .katex-display > .katex { text-align: left; }
+.prose[dir='rtl'] { line-height: 1.8; }
+.prose[dir='rtl'] pre, .prose[dir='rtl'] .katex, .prose[dir='rtl'] .diagram { direction: ltr; }
 
 /* ---------------------------------------------------------------- classes and what they remember */
 .chip-menu .menu > button, .chip-menu.off { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; max-width: 260px; padding: 0 20px; border: 0; border-radius: 23px; background: var(--tint); color: var(--red); font-weight: 600; white-space: nowrap; }
@@ -321,13 +323,17 @@ html[data-turn='tab']::view-transition-new(root) { animation-duration: 0.22s; }
 .made-foot { margin-left: -14px; }
 .deck { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 24px; margin: 28px 0; padding: 0; }
 .slide { position: relative; display: flex; flex-direction: column; justify-content: center; aspect-ratio: 16 / 9; overflow: hidden; padding: 6% 7%; border-radius: 22px; box-shadow: inset 0 0 0 1px rgb(150 20 42 / 0.16); }
-.slide:not([data-ground]) { background: var(--blush); }
+.slide:not([data-ground]) { background: linear-gradient(90deg, #4a0410 0 2.3%, #fff 2.3%); }
+.slide[dir='rtl']:not([data-ground]) { background: linear-gradient(270deg, #4a0410 0 2.3%, #fff 2.3%); }
+.slide.asks { justify-content: flex-end; }
+.slide.asks h3 { font-size: clamp(26px, 2.8vw, 44px); }
+.slide.asks ul { padding: 0; list-style: none; opacity: 0.85; }
 .slide:has(.diagram) { aspect-ratio: auto; min-height: 0; }
 .slide .diagram { margin: 12px 0 0; padding: 8px; }
 .slide h3 { font-size: clamp(20px, 2vw, 31px); line-height: 1.12; letter-spacing: -0.025em; }
-.slide ul { margin: 12px 0 0; padding-left: 20px; font-size: clamp(14px, 1.15vw, 18px); line-height: 1.35; }
+.slide ul { margin: 12px 0 0; padding-inline: 20px 0; font-size: clamp(14px, 1.15vw, 18px); line-height: 1.35; }
 .slide li p { margin: 0; }
-.slide small { position: absolute; right: 20px; bottom: 14px; opacity: 0.7; }
+.slide small { position: absolute; inset-inline-end: 5%; top: 7%; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #fff; font-weight: 650; background: radial-gradient(circle at 32% 24%, #e65a62, #a90f28 45%, #4d0311); box-shadow: var(--shine); }
 .deck > li > p { margin-top: 10px; font-size: 16px; }
 
 /* ---------------------------------------------------------------- courses */
@@ -586,7 +592,7 @@ kbd { display: inline-block; min-width: 22px; padding: 0 5px; border: 1px solid 
 .prose pre { background: var(--ink); color: #fff; padding: 20px 24px; overflow-x: auto; font-size: 16px; }
 .prose pre code { background: none; padding: 0; font-variant-numeric: slashed-zero; }
 .prose table { border-collapse: collapse; width: 100%; font-size: 18px; margin: 22px 0; }
-.prose th { text-align: left; border-bottom: 2px solid var(--ink); padding: 8px 16px 8px 0; }
+.prose th { text-align: start; border-bottom: 2px solid var(--ink); padding-block: 8px; padding-inline: 0 16px; }
 .prose td { border-bottom: 1px solid var(--line); padding: 8px 16px 8px 0; vertical-align: top; }
 .prose blockquote { margin: 22px 0; padding: 14px 22px; background: var(--tint); }
 .prose blockquote > :last-child { margin-bottom: 0; }
@@ -748,6 +754,7 @@ input.o-text:focus { outline: none; border-color: var(--red-mid); }
 .board-t { font-size: clamp(20px, 2vw, 34px); font-weight: 600; }
 .board-at { margin-top: 1.2em; font-size: clamp(22px, 2.6vw, 46px); line-height: 1.2; }
 .board-at b { display: block; font-size: 1.35em; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+[dir='rtl'] .board-at b { text-align: right; }
 .board-code { display: flex; gap: 0.6vw; margin-top: 0.5em; font-size: clamp(34px, 5.4vw, 96px); }
 .board-code i { display: grid; place-items: center; width: 1.24em; height: 1.24em; border-radius: 50%; color: var(--red); font-style: normal; font-weight: 660; line-height: 1; background: radial-gradient(circle at 32% 24%, #fff, #ffefec 55%, #f0bdb7); box-shadow: 0 0.2em 0.3em -0.15em rgb(20 0 5 / 0.6); }
 .board-n { margin-top: 1em; font-size: clamp(20px, 2vw, 34px); }

@@ -29,10 +29,12 @@ from reportlab.platypus import (
 from . import pdf_art as art
 from . import pdf_media as media
 from .checks import cited_ids
+from .pdf_para import Para, line_of_text, mirrored, set_language
 from .pdf_text import BOLD, CITE, MONO, SANS, Node, displayed, fonts, inline, loose, parse, set_aside_math, tidy, unreadable, words, words_only
 from .pdf_words import ANSWERS
 from .pdf_words import words as phrases
 from .pipeline import content_hash
+from .scripts import has_han
 from .timing import ACTIVE, ACTIVE_KINDS, MINUTES, OPTIONAL, bare, kinds_from, split_sections
 
 RED, DEEP, MID = HexColor("#8a0b1f"), HexColor("#4a0410"), HexColor("#b4152d")
@@ -115,9 +117,10 @@ class SectionHead(Flowable):
     def __init__(self, title: str, minutes: float | None, anchor: str) -> None:
         super().__init__()
         self.title, self.minutes, self.anchor = title, minutes, anchor
-        self.p = Paragraph(words(set_aside_math(title), True, H2.fontSize), H2)
+        self.p = Para(words(set_aside_math(title), True, H2.fontSize), H2)
 
     def wrap(self, w: float, h: float) -> tuple[float, float]:
+        self.w0 = w
         self.w, self.h = self.p.wrap(w, h)
         return w, self.h + 9
 
@@ -133,6 +136,8 @@ class SectionHead(Flowable):
             return
         d = min(23, 12.5 + self.minutes * 0.75) * mm
         x, y = -HANG + (23 * mm - d) / 2, 9 + self.h - 13 - d / 2
+        if mirrored():
+            x = self.w0 - x - d
         c.drawImage(_ball(True), x, y, d, d, mask="auto")
         c.setFillColor(white)
         size = d * 0.36
@@ -149,11 +154,13 @@ class Letter(Flowable):
         super().__init__()
         self.key, self.filled, self.size = key, filled, size
 
-    def wrap(self, *_: float) -> tuple[float, float]:
-        return self.size, self.size
+    def wrap(self, w: float = 0, *_: float) -> tuple[float, float]:
+        self.shift = max(0, w - self.size) if mirrored() else 0  # stay away from the words beside it
+        return self.size + self.shift, self.size
 
     def draw(self) -> None:
         c, s = self.canv, self.size
+        c.translate(self.shift, 0)
         if self.filled:
             c.drawImage(_ball(True), 0, 0, s, s, mask="auto")
         else:
@@ -194,7 +201,7 @@ class Bar(Flowable):
     def __init__(self, name: str, minutes: float, most: float, active: bool) -> None:
         super().__init__()
         self.name, self.minutes, self.most, self.active = name, minutes, most, active
-        self.p = Paragraph(words(set_aside_math(name), True), _style("bar", 11, 13.5, BOLD))
+        self.p = Para(words(set_aside_math(name), True), _style("bar", 11, 13.5, BOLD))
 
     def wrap(self, w: float, h: float) -> tuple[float, float]:
         self.w = w
@@ -204,14 +211,15 @@ class Bar(Flowable):
     def draw(self) -> None:
         c, x0 = self.canv, self.w * 0.5
         mid = (max(self.ph, 14) + 11) / 2
-        self.p.drawOn(c, 0, mid - self.ph / 2)
+        flip = mirrored()
+        self.p.drawOn(c, self.w * 0.54 if flip else 0, mid - self.ph / 2)
         full = self.w - x0 - 16 * mm
         length = max(12, full * self.minutes / self.most)
         c.setFillColor(RED if self.active else HexColor("#eebcb6"))
-        c.roundRect(x0, mid - 6, length, 12, 6, stroke=0, fill=1)
+        c.roundRect(self.w - x0 - length if flip else x0, mid - 6, length, 12, 6, stroke=0, fill=1)
         c.setFillColor(INK)
         c.setFont(BOLD, 11)
-        c.drawRightString(self.w, mid - 4, f"{_minutes(self.minutes)} min")
+        (c.drawString if flip else c.drawRightString)(0 if flip else self.w, mid - 4, f"{_minutes(self.minutes)} min")
 
 
 class Dots(Flowable):
@@ -256,10 +264,17 @@ def panel(rows: list[Flowable], width: float, fill: Color = TINT, pad: float = 1
     return t
 
 
+def _across(rows: list[list[Any]], widths: list[float], **kw: Any) -> Table:
+    """A table whose first column is where reading starts: on the right for Arabic."""
+    if mirrored():
+        rows, widths = [r[::-1] for r in rows], widths[::-1]
+    return Table(rows, colWidths=widths, **kw)
+
+
 # ---------------------------------------------------------------- lesson text to flowables
 
 _OPTION = re.compile(r"\n\s*(?:[-*+]\s+)?\(?([A-Fa-f])[).]\s+")
-_ANSWER = re.compile(r"^\s*(?:the\s+)?(?:correct\s+)?" + ANSWERS.pattern + r"\s*(?:key)?\s*[:.–-]", re.I)
+_ANSWER = re.compile(r"^\s*(?:the\s+)?(?:correct\s+)?" + ANSWERS.pattern + r"\s*(?:key)?\s*[:：.–-]", re.I)
 # "Listen for" opens the answer a teacher should hear, after a question put to the class.
 _TEACHER_NOTE = re.compile(r"^\s*(?:(?:instructor|teacher|teaching)(?:[’']s)?\s+(?:note|tip)s?\b|(?:what to )?listen for\b)", re.I)
 
@@ -269,7 +284,7 @@ def _for_teacher(node: Node) -> bool:
     if _TEACHER_NOTE.match(node.text()):
         return True
     first = next((k for b in node.blocks()[:1] for k in b.kids if not isinstance(k, str) or k.strip()), None)
-    return node.tag == "blockquote" and isinstance(first, Node) and first.tag == "strong" and (first.text().strip().endswith(":") or node.text().strip()[len(first.text()) :].startswith((":", " :")))
+    return node.tag == "blockquote" and isinstance(first, Node) and first.tag == "strong" and (first.text().strip().endswith((":", "：")) or node.text().strip()[len(first.text()) :].startswith((":", " :", "：")))
 
 
 def _options(words: list) -> tuple[list, list[tuple[str, list]]]:
@@ -303,7 +318,7 @@ class Setter:
 
     def para(self, node: Node | list, style: ParagraphStyle = BODY) -> Paragraph | None:
         text = inline(node, self.cites, style.fontName == BOLD, style.fontSize).strip()
-        return Paragraph(text, style) if text else None
+        return Para(text, style) if text else None
 
     def blocks(self, nodes: list[Node], quiz: bool = False, width: float | None = None) -> list[Flowable]:
         out: list[Flowable] = []
@@ -355,20 +370,20 @@ class Setter:
             except (OSError, ValueError):
                 pass
         said = node.attrs.get("alt", "")
-        return [panel([Paragraph(words(said), NOTE)], self.w)] if said else []
+        return [panel([Para(words(said), NOTE)], self.w)] if said else []
 
     def diagram(self, source: str, w: float) -> list[Flowable]:
         drawn = media.diagram(source)
         if drawn is not None and drawn.wrap(w, 10_000)[1] < 560:
             return [drawn]
-        rows = [Paragraph(words(line), NOTE) for line in media.diagram_lines(source)]
+        rows = [Para(words(line), NOTE) for line in media.diagram_lines(source)]
         return [panel(rows, w)] if rows else []
 
     def code(self, text: str, w: float) -> Table:
         rows = []
         for line in text.expandtabs(4).rstrip("\n").split("\n"):
             lead = len(line) - len(line.lstrip(" "))
-            rows.append(Paragraph("&nbsp;" * lead + re.sub(r" {2,}", lambda m: "&nbsp;" * len(m.group()), fonts(line.strip(), mono=True)) or "&nbsp;", CODE))
+            rows.append(Para("&nbsp;" * lead + re.sub(r" {2,}", lambda m: "&nbsp;" * len(m.group()), fonts(line.strip(), mono=True)) or "&nbsp;", CODE))
         return panel(rows, w, NIGHT, 12)
 
     def table(self, n: Node, w: float) -> Table | list[Flowable] | None:
@@ -392,7 +407,7 @@ class Setter:
         data = [
             [self.para(c, CELL_HEAD if y == 0 else CELL) or "" for c in r] + [""] * (across - len(r)) for y, r in enumerate(cells)
         ]
-        t = Table(data, colWidths=widths, repeatRows=1, spaceBefore=6, spaceAfter=12)
+        t = _across(data, widths, repeatRows=1, spaceBefore=6, spaceAfter=12)
         t.setStyle([
             ("ROUNDEDCORNERS", [11] * 4), ("BACKGROUND", (0, 0), (-1, 0), RED), ("ROWBACKGROUNDS", (0, 1), (-1, -1), [BLUSH, TINT]),
             ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
@@ -435,18 +450,17 @@ class Setter:
                 body.append(p)
             if choices:
                 body.append(Spacer(1, 5))
-                rows = [[Letter(key), self.para(ws, _style("opt", 10.8, 15)) or ""] for key, ws in choices]
-                t = Table(rows, colWidths=[23, w - gutter - 23])
+                t = _across([[Letter(key), self.para(ws, _style("opt", 10.8, 15)) or ""] for key, ws in choices], [23, w - gutter - 23])
                 t.setStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)])
                 body.append(t)
             body += self.blocks(rest, quiz, w - gutter)
             if quiz and self.student and not choices:
                 body.append(Rules(3))
             if n.tag == "ol":
-                tag: Any = Paragraph(f"{number + i}", _style("num", 11, 16.2, BOLD, MID))
+                tag: Any = Para(f"{number + i}", _style("num", 11, 16.2, BOLD, MID))
             else:
                 tag = Bullet()
-            row = Table([[tag, body or ""]], colWidths=[gutter, w - gutter], spaceAfter=9 if quiz else 3)
+            row = _across([[tag, body or ""]], [gutter, w - gutter], spaceAfter=9 if quiz else 3)
             row.setStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)])
             # A Table row can't break across pages, so long items are set without one.
             if (quiz or len(whole) < 900) and not self.simple:
@@ -458,12 +472,13 @@ class Setter:
 
 
 class Bullet(Flowable):
-    def wrap(self, *_: float) -> tuple[float, float]:
-        return 8, 14
+    def wrap(self, w: float = 8, *_: float) -> tuple[float, float]:
+        self.width = w if mirrored() else 8
+        return self.width, 14
 
     def draw(self) -> None:
         self.canv.setFillColor(MID)
-        self.canv.circle(3.2, 5.4, 2.3, stroke=0, fill=1)
+        self.canv.circle(self.width - 3.2 if mirrored() else 3.2, 5.4, 2.3, stroke=0, fill=1)
 
 
 # ---------------------------------------------------------------- the lesson
@@ -510,7 +525,7 @@ def _facts(intro: str) -> tuple[dict[str, str], str]:
     found: dict[str, str] = {}
     rest = []
     for line in intro.split("\n"):
-        pieces = re.findall(r"\*\*([^*:]{2,40}):\*\*\s*([^*]+?)(?=\s*(?:[·|]\s*)?\*\*|$)", line)
+        pieces = re.findall(r"\*\*([^*:：]{2,40})[:：]\*\*\s*([^*]+?)(?=\s*(?:[·|]\s*)?\*\*|$)", line)
         if pieces and line.strip().startswith("**"):
             for k, v in pieces:
                 # The writer always gives these three lines in this order, with translated labels.
@@ -529,7 +544,7 @@ def _answers_at(tags: list[tuple[int, str]], kind: str) -> int | None:
     """
     heads = [i for i, (level, _) in enumerate(tags) if level >= 3]
     named = [i for i in heads if ANSWERS.search(tags[i][1])]
-    bold = [i for i, (level, text) in enumerate(tags) if not level and re.fullmatch(r"\s*" + ANSWERS.pattern + r"(?:\s+key)?\s*:?\s*", text, re.I)]
+    bold = [i for i, (level, text) in enumerate(tags) if not level and re.fullmatch(r"\s*" + ANSWERS.pattern + r"(?:\s+key)?\s*[:：]?\s*", text, re.I)]
     if named or bold:
         return min(named + bold)
     return heads[-1] if kind in ("check", "practice") and heads else None
@@ -546,7 +561,7 @@ def _drop_answers(nodes: list[Node], kind: str = "") -> list[Node]:
             skip = 0
         if level and ANSWERS.search(n.text()):
             skip = level
-        if not skip and not (n.tag == "p" and re.fullmatch(r"\s*" + ANSWERS.pattern + r"(?:\s+key)?\s*:?\s*", n.text(), re.I)):
+        if not skip and not (n.tag == "p" and re.fullmatch(r"\s*" + ANSWERS.pattern + r"(?:\s+key)?\s*[:：]?\s*", n.text(), re.I)):
             out.append(n)
         elif not level and not skip:
             skip = 6  # "**Answer key**" written as a bold line instead of a heading
@@ -580,7 +595,8 @@ def checked_lines(lesson: dict[str, Any]) -> list[str]:
         total = sum(counts.values()) or len(claims)
         good = counts.get("supported", 0) + counts.get("well_established", 0) if counts else sum(1 for c in claims if c["verdict"] in ("supported", "well_established"))
         line = say["claims"].format(n=total, date=_day(facts.get("ran_at"), lang), good=good)
-        out.append(line + (", " + say["flagged"].format(n=total - good) if total > good else "") + ".")
+        comma, stop = {"zh": ("，", "。"), "ar": ("، ", "."), "hi": (", ", "।")}.get(lang or "", (", ", "."))
+        out.append(line + (comma + say["flagged"].format(n=total - good) if total > good else "") + stop)
         if facts.get("content_hash") != content_hash(lesson["content"]):
             out.append(say["edited"])
     else:
@@ -610,32 +626,30 @@ class Doc(BaseDocTemplate):
         w, h = o.size
         super().__init__(out, pagesize=o.size, title=title, author="Lectern", subject=subject, creator="Lectern", lang=language)
         self.o, self.name, self.label = o, title, edition
+        side = RIGHT if mirrored() else LEFT  # the wide margin holds the bubbles, on the side where reading starts
         self.addPageTemplates([
-            PageTemplate("cover", [Frame(LEFT, FOOT, w - LEFT - RIGHT, h - FOOT - TOP, 0, 0, 0, 0)], onPage=first),
-            PageTemplate("page", [Frame(LEFT, FOOT, w - LEFT - RIGHT, h - FOOT - TOP, 0, 0, 0, 0)], onPage=self.foot),
+            PageTemplate("cover", [Frame(side, FOOT, w - LEFT - RIGHT, h - FOOT - TOP, 0, 0, 0, 0)], onPage=first),
+            PageTemplate("page", [Frame(side, FOOT, w - LEFT - RIGHT, h - FOOT - TOP, 0, 0, 0, 0)], onPage=self.foot),
         ])
 
     def foot(self, c: Any, _: Any) -> None:
-        w = self.o.size[0]
+        w, flip = self.o.size[0], mirrored()
+        at = (lambda x: w - x) if flip else (lambda x: x)
         c.saveState()
-        draw_mark(c, 16 * mm, 10.2 * mm, 13, RED)
-        c.setFillColor(SOFT)
-        c.setFont(SANS, 8.5)
+        draw_mark(c, w - 16 * mm - 13 if flip else 16 * mm, 10.2 * mm, 13, RED)
         name = self.name if len(self.name) < 70 else self.name[:68] + "…"
-        p = Paragraph(fonts(tidy(name)), _style("f", 8.5, 11, colour=SOFT))
-        p.wrap(w - LEFT - RIGHT - 60 * mm, 20)
-        p.drawOn(c, LEFT, 11 * mm)
-        c.drawRightString(w - RIGHT - 9 * mm, 11.5 * mm, self.label)
+        line_of_text(c, name, at(LEFT), 11.5 * mm, 8.5, SOFT, "right" if flip else "left", most=w - LEFT - RIGHT - 60 * mm)
+        line_of_text(c, self.label, at(w - RIGHT - 9 * mm), 11.5 * mm, 8.5, SOFT, "left" if flip else "right")
         c.setFont(BOLD, 9.5)
         c.setFillColor(RED)
-        c.drawRightString(w - RIGHT, 11.5 * mm, str(c.getPageNumber()))
+        (c.drawString if flip else c.drawRightString)(at(w - RIGHT), 11.5 * mm, str(c.getPageNumber()))
         c.restoreState()
 
 
 def _fit(text: str, width: float, height: float, colour: Color, sizes: tuple[int, ...]) -> tuple[Paragraph, float]:
-    longest = max((len(w) for w in text.split()), default=1)
+    longest = 1 if has_han(text) else max((len(w) for w in text.split()), default=1)
     for size in sizes:
-        p = Paragraph(fonts(tidy(text), True), _style("title", size, size * 1.0, BOLD, colour))
+        p = Para(fonts(tidy(text), True), _style("title", size, size * 1.0, BOLD, colour))
         _, h = p.wrap(width, 10_000)
         if h <= height and longest * size * 0.54 <= width:
             break
@@ -665,7 +679,7 @@ def _cover(lesson: dict[str, Any], parts: list[Part], o: Options, c: Any, _: Any
         named = cr > 30
         c.drawCentredString(cx, cy + (size * 0.02 if named else -size * 0.33), _minutes(p.minutes or 0))
         if named:
-            name = Paragraph(words(set_aside_math(p.title), True, 8), _style("b", min(10.5, cr * 0.16), min(12, cr * 0.185), BOLD, ink, alignment=1))
+            name = Para(words(set_aside_math(p.title), True, 8), _style("b", min(10.5, cr * 0.16), min(12, cr * 0.185), BOLD, ink, alignment=1))
             _, nh = name.wrap(cr * 1.45, 400)
             if nh < cr * 0.74:
                 name.drawOn(c, cx - cr * 0.725, cy - size * 0.18 - nh)
@@ -676,26 +690,26 @@ def _cover(lesson: dict[str, Any], parts: list[Part], o: Options, c: Any, _: Any
     c.setFillColor(white if full else RED)
     c.setFont(BOLD, 17)
     c.drawString(26 * mm, h - 21.4 * mm, "Lectern")
-    c.setFont(SANS, 11)
-    c.drawRightString(w - 18 * mm, h - 21 * mm, say["student" if o.student else "teacher"])
+    line_of_text(c, say["student" if o.student else "teacher"], w - 18 * mm, h - 21 * mm, 11, white if full else RED, "right")
 
     x, wide = 18 * mm, w - 36 * mm
     floor = 20 * mm
-    line = Paragraph(fonts(tidy(lesson["objective"])), _style("o", 14.5, 19.5, colour=tone))
+    line = Para(fonts(tidy(lesson["objective"])), _style("o", 14.5, 19.5, colour=tone))
     _, lh = line.wrap(wide * 0.86, 400)
     total = sum(p.minutes or 0 for p in timed)
     meta = ", ".join(t for t in (f"{_minutes(total)} min" if total else "", lesson.get("audience") or "") if t)
     base = floor + (22 if meta else 0)
     if meta:
-        m = Paragraph(fonts(tidy(meta), True), _style("m", 11.5, 15, BOLD, tone))
+        m = Para(fonts(tidy(meta), True), _style("m", 11.5, 15, BOLD, tone))
         m.wrap(wide, 40)
         m.drawOn(c, x, floor - 3)
-    line.drawOn(c, x, base)
+    line.drawOn(c, x + (wide * 0.14 if mirrored() else 0), base)
     title, th = _fit(lesson["title"], wide, h * (1 - top) - (base + lh + 17) - 4 * mm, tone, (62, 54, 47, 41, 36, 31, 27, 23, 19))
     title.drawOn(c, x - 1.5, base + lh + 17)
 
 
 def build(lesson: dict[str, Any], o: Options) -> bytes:
+    set_language(lesson.get("language"))
     try:
         return _build(lesson, o, simple=False)
     except LayoutError:
@@ -721,18 +735,18 @@ def _build(lesson: dict[str, Any], o: Options, simple: bool) -> bytes:
     story: list[Flowable] = [NextPageTemplate("page"), PageBreak()]
 
     timed = [p for p in parts if p.minutes]
-    story += [Paragraph(fonts(say["you_can" if o.student else "students_can"], True), H4), Paragraph(words(set_aside_math(_can(facts.get("learning objective") or lesson["objective"])), size=LEAD.fontSize), LEAD)]
+    story += [Para(fonts(say["you_can" if o.student else "students_can"], True), H4), Para(words(set_aside_math(_can(facts.get("learning objective") or lesson["objective"])), size=LEAD.fontSize), LEAD)]
     if timed:
         total = sum(p.minutes or 0 for p in timed)
-        story += [Spacer(1, 12), Paragraph(fonts(say["plan"].format(n=_minutes(total)), True), H3)]
+        story += [Spacer(1, 12), Para(fonts(say["plan"].format(n=_minutes(total)), True), H3)]
         story += [Bar(p.title, p.minutes or 0, max(q.minutes or 0 for q in timed), p.active) for p in timed]
         if any(p.active for p in timed) and not all(p.active for p in timed):
-            story.append(Paragraph(fonts(say["bars"]), SMALL))
+            story.append(Para(fonts(say["bars"]), SMALL))
     before = facts.get("before you start") or facts.get("prerequisites")
     if before:
-        story += [Spacer(1, 8), Paragraph(fonts(say["before"], True), H3), Paragraph(inline(parse(before).blocks()[0], cites), BODY)]
+        story += [Spacer(1, 8), Para(fonts(say["before"], True), H3), Para(inline(parse(before).blocks()[0], cites), BODY)]
     if not o.student:
-        rows: list[Flowable] = [Paragraph(fonts(say["checked"], True), H4)] + [Paragraph(fonts(tidy(t)), NOTE) for t in checked_lines(lesson)]
+        rows: list[Flowable] = [Para(fonts(say["checked"], True), H4)] + [Para(fonts(tidy(t)), NOTE) for t in checked_lines(lesson)]
         story += [Spacer(1, 6), panel(rows, width)]
     if intro:
         story += setter.blocks([n for n in parse(intro).blocks() if n.tag != "h1"])
@@ -747,16 +761,16 @@ def _build(lesson: dict[str, Any], o: Options, simple: bool) -> bytes:
             body = _key_panel(body, width, p.kind)
         story += body
         if o.student and p.active and not p.quiz:
-            story += [KeepTogether([Paragraph(fonts(say["work"], True), H4), Rules(9)])]
+            story += [KeepTogether([Para(fonts(say["work"], True), H4), Rules(9)])]
 
     if known:
         story += [CondPageBreak(60 * mm), SectionHead(say["sources"], None, "sources")]
         if research.get("collected_at"):
-            story.append(Paragraph(fonts(say["read_on"].format(date=_day(research["collected_at"], lang))), SMALL))
+            story.append(Para(fonts(say["read_on"].format(date=_day(research["collected_at"], lang))), SMALL))
             story.append(Spacer(1, 6))
         story += [_source(s, width, say) for s in known]
     if further:
-        story += [Paragraph(fonts(say["further"], True), H3)] + [_source(s, width, say) for s in further]
+        story += [Para(fonts(say["further"], True), H3)] + [_source(s, width, say) for s in further]
     doc.build(story)
     return out.getvalue()
 
@@ -777,7 +791,8 @@ def _key_panel(body: list[Flowable], width: float, kind: str) -> list[Flowable]:
     rest = [x for x in body[at:] if not isinstance(x, Spacer)]
     for x in rest:
         if isinstance(x, Table) and len(x._argW) == 2:
-            x._argW[1] = width - 32 - x._argW[0]
+            wide = 0 if mirrored() else 1
+            x._argW[wide] = width - 32 - x._argW[1 - wide]
     return body[:at] + [CondPageBreak(45 * mm), Spacer(1, 6), panel(rest, width, gap=2)]
 
 
@@ -791,10 +806,10 @@ def _source(s: dict[str, Any], width: float, say: dict[str, str]) -> Table:
     shown = re.sub(r"^https?://(www\.)?", "", url)
     shown = shown if len(shown) < 78 else shown[:75] + "…"
     link = f'<a href="{fonts(url)}" color="#8a0b1f"><u>{fonts(shown)}</u></a>' if re.match(r"https?://", url) and not own else ""
-    rows = [Paragraph(f'<a name="ref-{s["id"]}"/>{fonts(tidy(s["title"]), True)}', _style("st", 11, 15, BOLD)), Paragraph(fonts(tidy(". ".join(t for t in (who, kind) if t))), SMALL)]
+    rows = [Para(f'<a name="ref-{s["id"]}"/>{fonts(tidy(s["title"]), True)}', _style("st", 11, 15, BOLD)), Para(fonts(tidy(". ".join(t for t in (who, kind) if t))), SMALL)]
     if link:
-        rows.append(Paragraph(link, SMALL))
-    t = Table([[Paragraph(s["id"], _style("si", 11, 15, BOLD, MID)), rows]], colWidths=[28, width - 28], spaceAfter=9)
+        rows.append(Para(link, SMALL))
+    t = _across([[Para(s["id"], _style("si", 11, 15, BOLD, MID)), rows]], [28, width - 28], spaceAfter=9)
     t.setStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)])
     return t
 
@@ -809,6 +824,7 @@ def _plain(text: str) -> str:
 
 def report(lesson: dict[str, Any], quiz: dict[str, Any], r: dict[str, Any], o: Options) -> bytes:
     """What a class's answers showed. Counts only, and no names, because Lectern has none."""
+    set_language("en")  # the report's own words are English; the class's words are set in their own script
     flagged = [f for f in r["findings"] if f["flagged"]]
     n = len(flagged)
     title = "Too few answers to be sure" if r["small_group"] else "No wrong idea stood out" if not n else f"{['', 'One', 'Two', 'Three'][n] if n < 4 else n} idea{'s' if n > 1 else ''} didn’t land"
@@ -832,7 +848,7 @@ def report(lesson: dict[str, Any], quiz: dict[str, Any], r: dict[str, Any], o: O
         draw_mark(c, 15 * mm, h - 23 * mm, 22, white if full else RED)
         p, ph = _fit(title, w * 0.50, 36 * mm, tone, (38, 34, 30, 26, 22))
         p.drawOn(c, 18 * mm, h - band + 19 * mm)
-        s = Paragraph(fonts(tidy(lesson["title"])), _style("rs", 12, 15, colour=tone))
+        s = Para(fonts(tidy(lesson["title"])), _style("rs", 12, 15, colour=tone))
         s.wrap(w * 0.5, 40)
         s.drawOn(c, 18 * mm, h - band + 10 * mm)
         doc.foot(c, None)
@@ -842,43 +858,43 @@ def report(lesson: dict[str, Any], quiz: dict[str, Any], r: dict[str, Any], o: O
     number = {q["id"]: i for i, q in enumerate(quiz["questions"], 1)}
     story: list[Flowable] = [NextPageTemplate("page"), Spacer(1, band - TOP + 10 * mm)]
     who = f"{r['respondents']} {'student' if r['respondents'] == 1 else 'students'}, {len(quiz['questions'])} questions, {_date(quiz['created_at'])}."
-    story.append(Paragraph(who + (" With fewer than 10 students, read these as raw counts, not a pattern." if r["small_group"] else ""), BODY))
+    story.append(Para(who + (" With fewer than 10 students, read these as raw counts, not a pattern." if r["small_group"] else ""), BODY))
     if r["to_settle"]:
         k = len(r["to_settle"])
-        story.append(Paragraph(f"{k} unclear {'mark counts' if k == 1 else 'marks count'} as unanswered until settled in Lectern.", SMALL))
+        story.append(Para(f"{k} unclear {'mark counts' if k == 1 else 'marks count'} as unanswered until settled in Lectern.", SMALL))
 
     rows = {x["misconception_id"]: x for x in (r["comparison"] or {}).get("rows", [])}
     for f in r["findings"]:
         row = rows.get(f["misconception_id"])
-        block: list[Flowable] = [Spacer(1, 14), Paragraph(fonts(tidy(f"“{f['text']}”"), True), _style("idea", 17, 20, BOLD, spaceAfter=4))]
+        block: list[Flowable] = [Spacer(1, 14), Para(fonts(tidy(f"“{f['text']}”"), True), _style("idea", 17, 20, BOLD, spaceAfter=4))]
         if f["rate"] is None:
-            block.append(Paragraph("No answers to count.", BODY))
+            block.append(Para("No answers to count.", BODY))
         else:
             count = f'<font name="{BOLD}" size="24" color="#8a0b1f">{f["choices"]}</font> of {f["answers"]} answers'
             if row:
                 b = row["before"]
                 count += f'. First quiz: <font name="{BOLD}">{b["choices"]} of {b["answers"]}</font>' + (". Changed after the repair." if row["repaired"] else ".")
-            block += [Paragraph(count, _style("count", 11, 28, spaceAfter=4)), Dots(f["choices"], f["answers"]), Spacer(1, 5)]
+            block += [Para(count, _style("count", 11, 28, spaceAfter=4)), Dots(f["choices"], f["answers"]), Spacer(1, 5)]
         by = ". ".join(f"Question {number[q['question_id']]}: {q['choices']} of {q['answers']}" for q in f["questions"] if not q["excluded"] and q["question_id"] in number)
         if by:
-            block.append(Paragraph(by + ".", SMALL))
+            block.append(Para(by + ".", SMALL))
         if f["excerpt"]:
-            block.append(panel([Paragraph("Linked passage" + (" before the repair" if row and row["repaired"] else ""), H4), Paragraph(_plain(f["excerpt"]), NOTE)], width))
+            block.append(panel([Para("Linked passage" + (" before the repair" if row and row["repaired"] else ""), H4), Para(_plain(f["excerpt"]), NOTE)], width))
         story.append(KeepTogether(block))
 
     if r["comparison"] and r["comparison"]["notes"]:
-        story += [Paragraph("Reading the comparison", H3)] + [Paragraph(fonts(tidy(x)), NOTE) for x in r["comparison"]["notes"]]
+        story += [Para("Reading the comparison", H3)] + [Para(fonts(tidy(x)), NOTE) for x in r["comparison"]["notes"]]
 
-    story += [Spacer(1, 10), CondPageBreak(70 * mm), Paragraph("Question by question", _style("qq", 21, 26, BOLD, spaceAfter=6, keepWithNext=1))]
+    story += [Spacer(1, 10), CondPageBreak(70 * mm), Para("Question by question", _style("qq", 21, 26, BOLD, spaceAfter=6, keepWithNext=1))]
     for i, q in enumerate(quiz["questions"], 1):
         c = r["counts"].get(q["id"], {})
         left_out = " (left out as confusing)" if q["id"] in r["excluded"] else ""
         lines = []
         for op in q["options"]:
-            lines.append([Letter(op["key"], op["correct"]), Paragraph(fonts(tidy(op["text"]), op["correct"]), _style("rp", 10.4, 14, BOLD if op["correct"] else SANS)), Paragraph(str(c.get(op["key"], 0)), _style("rn", 11, 14, BOLD, alignment=TA_RIGHT))])
+            lines.append([Letter(op["key"], op["correct"]), Para(fonts(tidy(op["text"]), op["correct"]), _style("rp", 10.4, 14, BOLD if op["correct"] else SANS)), Para(str(c.get(op["key"], 0)), _style("rn", 11, 14, BOLD, alignment=TA_RIGHT))])
         t = Table(lines, colWidths=[24, width - 64, 40])
         t.setStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)])
-        rest: list[Flowable] = [Paragraph(f"{c['blank']} left it blank.", SMALL)] if c.get("blank") else []
-        story.append(KeepTogether([Paragraph(f"{i}. {fonts(tidy(q['text']), True)}{left_out}", _style("qh", 11.6, 16, BOLD, spaceBefore=10, spaceAfter=4)), t, *rest]))
+        rest: list[Flowable] = [Para(f"{c['blank']} left it blank.", SMALL)] if c.get("blank") else []
+        story.append(KeepTogether([Para(f"{i}. {fonts(tidy(q['text']), True)}{left_out}", _style("qh", 11.6, 16, BOLD, spaceBefore=10, spaceAfter=4)), t, *rest]))
     doc.build(story)
     return out.getvalue()

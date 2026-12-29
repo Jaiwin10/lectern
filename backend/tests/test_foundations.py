@@ -50,9 +50,8 @@ def test_ratings_work_worldwide(url, tier):
 
 
 def test_every_language_can_be_printed():
-    from reportlab.pdfbase.ttfonts import TTFont
-    glyphs = TTFont("check", str(_FONTS / "DejaVuSans.ttf")).face.charToGlyph
-    samples = {"vi": "ăâđêôơưếộữỷ", "tr": "ğışçöü", "ru": "ёжщъыэюя", "uk": "їєґі", "sw": "ng'ombe", "de": "äöüß", "fr": "œçéèêëîïôùû"}
+    from app import pdf_text
+    samples = {"vi": "ăâđêôơưếộữỷ", "tr": "ğışçöü", "ru": "ёжщъыэюя", "uk": "їєґі", "sw": "ng'ombe", "de": "äöüß", "fr": "œçéèêëîïôùû", "hi": "क्षज्ञऋढ़", "ar": "ءآأؤإئةىًٌَُِّْ", "zh": "光合作用鼹龟"}
+    assert set(samples) <= set(locale_data.LANGUAGES)
     for code, words in locale_data.LANGUAGES.items():
-        text = "".join(words.values()) + samples.get(code, "")
-        assert not {ch for ch in text if ord(ch) not in glyphs and ch != " "}, code
+        assert pdf_text.unreadable("".join(words.values()) + samples.get(code, "")) == 0, code

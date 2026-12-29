@@ -14,6 +14,7 @@ from typing import Any
 from . import arithmetic, checks, llm, prompts
 from .config import settings
 from .research import keywords
+from .scripts import count_words
 from .timing import split_sections
 
 VERDICTS = {"supported", "well_established", "unsupported", "misleading", "incorrect"}
@@ -33,7 +34,7 @@ def passages(content: str) -> list[str]:
         for part in re.split(r"(```.*?```)|\n\s*\n", body, flags=re.S):
             if not part or not part.strip():
                 continue
-            words = len(part.split())
+            words = count_words(part)
             if size and size + words > PASSAGE_WORDS:
                 pieces.append("\n\n".join(block))
                 block, size = [f"## {heading} (continued)"], 0
@@ -42,7 +43,7 @@ def passages(content: str) -> list[str]:
         pieces.append("\n\n".join(block))
     out: list[str] = []
     for piece in pieces:
-        if out and len(out[-1].split()) + len(piece.split()) <= PASSAGE_WORDS:
+        if out and count_words(out[-1]) + count_words(piece) <= PASSAGE_WORDS:
             out[-1] += "\n\n" + piece
         else:
             out.append(piece)

@@ -2,6 +2,7 @@
 
 import random
 import zipfile
+import re
 from io import BytesIO
 
 import pypdfium2 as pdfium
@@ -80,7 +81,7 @@ def test_letters_the_main_face_lacks():
     out = flat(pdf.build(lessons.lesson("## Greek (5 min)\nα → β, √2 ≤ π, Dvořák, Łódź, привет 🎉"), pdf.Options()))
     for words in ("α → β", "√2 ≤ π", "Dvořák", "Łódź", "привет"):
         assert words in out, words
-    assert "alphabet" in pdf.warnings_for(lessons.lesson("## पाठ\nयह एक पाठ है"), pdf.Options())[0]
+    assert "alphabet" in pdf.warnings_for(lessons.lesson("## পাঠ\nএটি একটি পাঠ"), pdf.Options())[0]
 
 
 NASTY = [
@@ -233,7 +234,22 @@ def test_every_language_has_every_phrase():
     assert set(WORDS) == set(LANGUAGES)
     for code, row in WORDS.items():
         out = flat(pdf.build(lessons.lesson(language=code), pdf.Options(ink="light")))
-        assert row["checked"] in out and pdf.unreadable(" ".join(row.values())) == 0, code
+        # Hindi and Arabic letters are stored by shape, so their words are checked in the test below.
+        assert (row["checked"] in out or code in ("hi", "ar")) and pdf.unreadable(" ".join(row.values())) == 0, code
+
+
+def test_joined_letters_carry_their_real_words():
+    import base64
+    import zlib
+    lesson = lessons.lesson("## प्रकाश (5 min)\nपौधे प्रकाश से भोजन बनाते हैं।", language="hi")
+    raw = pdf.build(lesson, pdf.Options(ink="light"))
+    streams = b""
+    for m in re.finditer(rb"stream\r?\n(.*?)endstream", raw, re.S):
+        try:
+            streams += zlib.decompress(base64.a85decode(b"<~" + m[1].strip(), adobe=True) if m[1].strip().endswith(b"~>") else m[1])
+        except Exception:
+            continue
+    assert "पौधे प्रकाश से भोजन बनाते हैं।".encode("utf-16-be").hex().encode() in streams
 
 
 @pytest.mark.parametrize("latex", [r"\frac{a}{b}", r"x^2 + y^2 = r^2", r"\sqrt{2} \leq \pi", r"\text{speed} = \frac{d}{t}", r"\begin{aligned} a &= b \\ c &= d \end{aligned}", r"\ce{6CO2 + 6H2O -> C6H12O6}", r"\sum_{i=1}^{n} i"])
@@ -320,3 +336,67 @@ def test_what_to_listen_for_stays_with_the_teacher(line):
 
 def pdf_text_of(content):
     return text_of(pdf.build(lessons.lesson(content), pdf.Options()))
+
+
+# ---------------------------------------------------------------- Hindi, Arabic and Chinese
+
+def glyph_order(markup, width=400, language="ar"):
+    """The pieces of each line, from left to right as printed."""
+    from app import pdf_para
+    from app.pdf import BODY
+    pdf_para.set_language(language)
+    p = pdf_para.Para(markup, BODY)
+    p.wrap(width, 1000)
+    pdf_para.set_language("en")
+    return [[(q.text, rtl) for q, rtl in p._visual(line) if q.text.strip()] for line in p.set_lines]
+
+
+def test_arabic_lines_run_right_to_left_with_latin_words_kept_in_order():
+    line = glyph_order("تمتص stomata cells الماء")[0]
+    words = [t for t, _ in line]
+    assert words[1:3] == ["stomata", "cells"] and len(words) == 4
+
+
+def test_brackets_round_numbers_and_latin_words_stay_round_them():
+    line = [t.translate({ord("("): ")", ord(")"): "("}) if rtl else t for t, rtl in glyph_order("منها 12 (29.12.2026) مدعومة (stomata) 25%")[0]]
+    text = " ".join(line)
+    assert "( 29.12.2026 )" in text and "( stomata )" in text and "25%" in text
+    assert text.index("25%") < text.index("stomata") < text.index("29.12.2026") < text.index("12", text.index("29.12.2026") + 9)
+
+
+def test_long_arabic_and_hindi_paragraphs_split_without_losing_words():
+    from app import pdf_para
+    from app.pdf import BODY
+    for language, word in (("ar", "الماء"), ("hi", "प्रकाश")):
+        pdf_para.set_language(language)
+        p = pdf_para.Para(" ".join([word] * 300), BODY)
+        _, tall = p.wrap(300, 10_000)
+        top, rest = p.split(300, tall / 2)
+        count = lambda x: sum(1 for q in x.pieces if q.kind not in "SB")  # noqa: E731
+        assert count(top) + count(rest) == 300 and top.wrap(300, 10_000)[1] <= tall / 2
+        assert p.split(300, 5) == []
+    pdf_para.set_language("en")
+
+
+@pytest.mark.parametrize("language,title,answers,secret", [("hi", "प्रकाश संश्लेषण", "उत्तर", "गुप्त"), ("ar", "التمثيل الضوئي", "الإجابات", "سر"), ("zh", "光合作用", "答案", "秘密")])
+def test_whole_lessons_in_new_scripts(language, title, answers, secret):
+    plan = {"sections": [{"title": title, "kind": "check", "minutes": 45}]}
+    content = f"# {title}\n\n## {title} (45 min)\n1. {title} CO2 (stomata)?\n   a) {title}\n   b) {title}\n\n| {title} | {title} |\n|---|---|\n| {title} | $x^2$ |\n\n> **{title}：** {secret}\n\n### {answers}\n1. {secret}"
+    lesson = lessons.lesson(content, title, title + " " + title, language=language, plan=plan)
+    assert not any("alphabet" in w for w in pdf.warnings_for(lesson, pdf.Options()))
+    sizes = [len(pdf.build(lesson, pdf.Options(edition))) for edition in ("teacher", "student")]
+    assert min(sizes) > 20_000
+    from app.pdf_text import parse
+    parts = pdf.parts_of(content, True, plan)[1]
+    kept = "".join(n.text() for n in pdf._drop_answers(parse(parts[0].body).blocks(), "check") if not pdf._for_teacher(n))
+    assert parts[0].minutes == 45 and secret not in kept
+
+
+@pytest.mark.parametrize("heading,minutes", [("光（10 分钟）", 10), ("光 (10 min)", 10), ("प्रकाश (12 मिनट)", 12), ("الضوء (8 دقائق)", 8)])
+def test_minutes_are_read_in_every_script(heading, minutes):
+    assert pdf.parts_of(f"## {heading}\ntext", False)[1][0].minutes == minutes
+
+
+def test_north_india_is_not_an_answer_key():
+    from app.pdf_words import ANSWERS
+    assert not ANSWERS.search("उत्तर भारत की नदियाँ") and ANSWERS.search("उत्तर कुंजी") and ANSWERS.search("उत्तर")

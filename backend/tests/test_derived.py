@@ -108,7 +108,8 @@ def test_slides_are_cleaned_compared_and_built(made, monkeypatch):
     deck = Presentation(BytesIO(office.pptx(made, s)))
     slides = list(deck.slides)
     assert len(slides) == 6 and slides[1].shapes.title.text == "Trees help" and slides[1].notes_slide.notes_text_frame.text == "Say this. Ask that."
-    assert [sum(sh.shape_type == 13 for sh in x.shapes) for x in slides] == [0, 1, 1, 0, 0, 0] and slides[-1].shapes.title.text == "Fuentes"
+    # Decoration has an empty description, so only the diagram and the equation count.
+    assert [sum(sh.shape_type == 13 and bool(sh._element.nvPicPr.cNvPr.get("descr")) for sh in x.shapes) for x in slides] == [0, 1, 1, 0, 0, 0] and slides[-1].shapes.title.text == "Fuentes"
     for x in slides:  # nothing runs off the slide
         for sh in x.shapes:
             assert sh.left >= 0 and sh.top >= 0 and sh.left + sh.width <= deck.slide_width and sh.top + sh.height <= deck.slide_height
@@ -163,3 +164,14 @@ def test_routes_and_staleness(made):
         assert c.get(f"{base}/derived").json()[0]["stale"]
         assert c.put(f"{base}/derived/worksheet", json={"content": "Mine"}).json()["content"] == "Mine"
         assert c.delete(f"{base}/derived/worksheet").status_code == 204
+
+
+@pytest.mark.parametrize("language,title", [("ar", "التمثيل الضوئي"), ("hi", "प्रकाश संश्लेषण"), ("zh", "光合作用")])
+def test_word_and_slides_in_new_scripts(language, title):
+    lesson = {**db.create_lesson(title, title, "", language=language), "content": f"# {title}\n\n## {title} (45 min)\n**{title}** CO2\n\n| {title} | x |\n|---|---|\n| 1 | 2 |\n"}
+    doc = Document(BytesIO(office.docx(lesson)))
+    xml = doc.element.xml
+    assert title in "".join(p.text for p in doc.paragraphs) and ("<w:rtl/>" in xml) == ("<w:bidiVisual/>" in xml) == (language == "ar")
+    deck = Presentation(BytesIO(office.pptx(lesson, [{"title": title + "؟", "bullets": [], "notes": "", "equation": "", "diagram": ""}, {"title": title, "bullets": [title], "notes": title, "equation": "", "diagram": ""}])))
+    last = list(deck.slides)[2]
+    assert last.shapes.title.text == title and ('rtl="1"' in last.shapes.title._element.xml) == (language == "ar")

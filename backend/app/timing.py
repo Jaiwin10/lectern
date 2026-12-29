@@ -19,6 +19,7 @@ import re
 from typing import Any
 
 from . import locale_data
+from .scripts import count_words
 
 WPM = 130
 SECONDS_PER_CODE_LINE = 8
@@ -28,7 +29,8 @@ SLACK = 0.11  # 45 minutes may measure 40 to 50
 ACTIVE_KINDS = {"refresher", "practice", "activity", "discussion", "check"}
 
 H2 = re.compile(r"^##\s+(?!#)(.+?)\s*$", re.M)
-MINUTES = re.compile(r"\(\s*(\d+(?:\.\d+)?)\s*(?:[-–]\s*(\d+(?:\.\d+)?)\s*)?min(?:ute)?s?\s*\)", re.I)
+# "(10 min)" is what the writer is asked for. Other brackets and words for minutes turn up too.
+MINUTES = re.compile(r"[(（]\s*(\d+(?:\.\d+)?)\s*(?:[-–]\s*(\d+(?:\.\d+)?)\s*)?(?:min(?:ute)?s?|分钟|分|मिनट|دقيقة|دقائق)\s*[)）]", re.I)
 OPTIONAL = re.compile(r"optional|not counted|after (the )?lesson|^watch|video|further reading|references", re.I)
 ACTIVE = re.compile(r"activity|exercise|^practice|try it|hands[- ]on|knowledge check|quiz|check your|discussion|\blab\b", re.I)
 CODE_BLOCK = re.compile(r"```.*?```", re.S)
@@ -53,7 +55,7 @@ def prose_words(text: str) -> int:
     text = re.sub(r"\[(?:[SBV]\d+(?:,\s*)?)+\]", " ", text)
     text = re.sub(r"\]\([^)]*\)", "]", text)
     text = re.sub(r"\$\$.+?\$\$", " ", text, flags=re.S)
-    return len(re.findall(r"[^\W_][\w'’\-]*", text))
+    return count_words(text)
 
 
 def blocks(text: str) -> int:

@@ -23,6 +23,7 @@ import pypdfium2 as pdfium
 import sqlalchemy as sa
 
 from . import db, jobs, llm
+from .scripts import SENTENCE_END, has_han, terms
 from .schema import chunks, documents
 
 log = logging.getLogger("lectern.documents")
@@ -122,7 +123,7 @@ def split(text: str, size: int = CHUNK) -> list[str]:
         if len(paragraph) <= size:
             parts.append(paragraph)
             continue
-        for sentence in re.split(r"(?<=[.!?…])\s+", paragraph):
+        for sentence in re.split(SENTENCE_END, paragraph):
             parts += [sentence[i:i + size] for i in range(0, len(sentence), size)]
     out, current = [], ""
     for part in parts:
@@ -197,7 +198,7 @@ def remove(document_id: str) -> bool:
 # ---------------------------------------------------------------- finding passages
 
 def _words(text: str) -> list[str]:
-    return [w for w in re.findall(r"[^\W_]+", text.lower()) if len(w) > 2 or w.isdigit()]
+    return [w for w in terms(text) if len(w) > 2 or w.isdigit() or has_han(w)]
 
 
 def _by_words(rows: list[dict[str, Any]], query: str) -> list[int]:

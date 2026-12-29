@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { dirOf } from '../join/words'
 import { derived as api, errorText } from '../api'
 import type { Derived, DerivedKind, Lesson } from '../types'
 import { ago } from '../util'
@@ -15,6 +16,9 @@ const KINDS: { key: DerivedKind; name: string; text: string; doing: string }[] =
   { key: 'worksheet', name: 'Worksheet', text: 'Eight to ten tasks, with the answers kept separate.', doing: 'Writing the worksheet' },
   { key: 'slides', name: 'Slides', text: 'One idea per slide, with speaker notes.', doing: 'Planning the slides' },
 ]
+
+/** A question alone fills the slide with glass, as in the PowerPoint file. */
+const asks = (s: NonNullable<Derived['slides']>[number]) => /[?？؟]\s*$/.test(s.title) && s.bullets.length < 2 && !s.equation && !s.diagram
 
 /** Five things made only from the checked lesson. */
 export function Material({ lesson, dirty, onLesson }: { lesson: Lesson; dirty: boolean; onLesson: () => Promise<unknown> }) {
@@ -92,11 +96,11 @@ function Opened({ lesson, d, name, dirty, onBack, onAgain, onSave, onRemove }: {
       {d.slides ? (
         <ol className="deck">
           {d.slides.map((s, i) => (
-            <li key={i}><div className="slide" data-ground={i === 0 ? 'red' : undefined}><h3>{s.title}</h3>{s.equation && <Markdown text={`$$${s.equation}$$`} sources={{}} />}{s.bullets.length > 0 && <ul>{s.bullets.map((b, n) => <li key={n}><Markdown text={b} sources={{}} /></li>)}</ul>}{s.diagram && <Markdown text={`\`\`\`mermaid\n${s.diagram}\n\`\`\``} sources={{}} />}<small>{i + 1}</small></div>{s.notes && <p className="muted">{s.notes}</p>}</li>
+            <li key={i}><div className={`slide ${asks(s) ? 'asks' : ''}`} dir={dirOf(lesson.language)} data-ground={asks(s) ? 'red' : undefined}><h3>{s.title}</h3>{s.equation && <Markdown text={`$$${s.equation}$$`} sources={{}} />}{s.bullets.length > 0 && <ul>{s.bullets.map((b, n) => <li key={n}><Markdown text={b} sources={{}} /></li>)}</ul>}{s.diagram && <Markdown text={`\`\`\`mermaid\n${s.diagram}\n\`\`\``} sources={{}} />}<small>{i + 1}</small></div>{s.notes && <p className="muted">{s.notes}</p>}</li>
           ))}
         </ol>
       ) : editing ? <div className="split one"><textarea aria-label={`${name} text`} value={text} onChange={(e) => setText(e.target.value)} /></div>
-        : <article className="prose made-text"><Markdown text={text} sources={sourceIndex(lesson.research)} /></article>}
+        : <article className="prose made-text" lang={lesson.language || "en"} dir={dirOf(lesson.language)}><Markdown text={text} sources={sourceIndex(lesson.research)} /></article>}
       <div className="actions made-foot"><button className="btn plain" disabled={dirty} onClick={onAgain}>Make it again</button><button className="btn plain far" onClick={onRemove}>Delete</button></div>
     </>
   )

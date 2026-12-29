@@ -1,7 +1,7 @@
 /** Read and change the "(10 min)" labels in a lesson's section headings. */
 export interface Section { heading: string; minutes: number | null; line: number }
 
-const MIN = /\(\s*(\d+(?:\.\d+)?)\s*(?:[-–]\s*(\d+(?:\.\d+)?)\s*)?min(?:ute)?s?\s*\)/i
+const MIN = /[(（]\s*(\d+(?:\.\d+)?)\s*(?:[-–]\s*(\d+(?:\.\d+)?)\s*)?(?:min(?:ute)?s?|分钟|分|मिनट|دقيقة|دقائق)\s*[)）]/i
 const EXTRA = /optional|not counted|after (the )?lesson|^watch|video|further reading|references/i
 
 /** Every "## " heading outside code blocks, in order. `minutes` is null when it does not count. */

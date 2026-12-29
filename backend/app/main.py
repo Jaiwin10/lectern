@@ -17,6 +17,7 @@ from . import (
     answers, checks, course_api, db, documents, export, library_api, llm, locale_data, loop_api, loop_db, pdf_api, phones, pipeline, student, timing,
 )
 from .config import ROOT, settings
+from .scripts import count_words, has_han
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -160,11 +161,11 @@ def create(body: NewLesson) -> dict[str, Any]:
     problems = {}
     if not title:
         problems["title"] = "Enter a lesson title."
-    elif len(title) < 3 or len(title) > 150:
+    elif len(title) < (2 if has_han(title) else 3) or len(title) > 150:
         problems["title"] = "Keep the title between 3 and 150 characters."
     if not objective:
         problems["objective"] = "Enter a learning objective."
-    elif len(objective.split()) < 4:
+    elif count_words(objective) < 4:
         problems["objective"] = "Write the objective as a full sentence, e.g. 'Explain … and distinguish …'."
     elif len(objective) > 600:
         problems["objective"] = "Keep the objective under 600 characters."

@@ -9,6 +9,7 @@ import re
 from io import BytesIO
 from typing import Any
 
+import numpy as np
 import pypdfium2 as pdfium
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -19,22 +20,30 @@ from latex2mathml.converter import convert as to_mathml
 from mathml2omml import convert as to_omml
 from pptx import Presentation
 from pptx.dml.color import RGBColor as SlideColour
-from pptx.enum.text import MSO_ANCHOR
+from PIL import Image as Pil
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Emu, Inches
 from pptx.util import Pt as SlidePt
 from reportlab.pdfgen.canvas import Canvas
 
 from .db import clean
+from . import pdf_art as art
 from .export import references_md
+from .locale_data import RIGHT_TO_LEFT
 from .pdf import _for_teacher
 from .pdf_media import diagram, diagram_lines, equation, fetch
 from .pdf_text import _MARK, CITE, Node, displayed, parse, tidy
 from .pdf_words import words
 from .scan import PDFIUM
+from .timing import estimate
 
 RED, INK, SOFT = "8A0B1F", "1B0C0F", "64505A"
 TINT, CODE_TINT = "FBE7E4", "F5EEED"
 FONT, MONO = "Calibri", "Consolas"
+# Faces that come with Word and have these letters, so nothing has to be installed.
+SCRIPT_FONTS = {"hi": "Nirmala UI", "ar": "Arial", "zh": "Microsoft YaHei"}
+_ARABIC = re.compile(r"[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufeff]")
 TEXT_WIDTH_CM = 17.0
 MATH_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 
@@ -100,7 +109,8 @@ def word_equation(latex: str) -> Any | None:
 class _Word:
     def __init__(self, title: str, lang: str, student: bool) -> None:
         self.doc = Document()
-        self.student = student
+        self.student, self.lang = student, lang
+        font = SCRIPT_FONTS.get(lang, FONT)
         self.sources: dict[str, str] = {}
         page = self.doc.sections[0]
         page.page_width, page.page_height = Cm(21), Cm(29.7)
@@ -111,12 +121,12 @@ class _Word:
             ("Normal", 11, INK, False), ("Title", 26, RED, True), ("Heading 1", 16, RED, True), ("Heading 2", 13, INK, True), ("Heading 3", 11.5, INK, True),
         ):
             style = self.doc.styles[name]
-            style.font.name, style.font.size, style.font.bold, style.font.color.rgb = FONT, Pt(size), bold, RGBColor.from_string(colour)
+            style.font.name, style.font.size, style.font.bold, style.font.color.rgb = font, Pt(size), bold, RGBColor.from_string(colour)
             fonts = style.element.get_or_add_rPr().get_or_add_rFonts()
             for key in ("w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme"):
                 fonts.attrib.pop(qn(key), None)
             for key in ("w:ascii", "w:hAnsi", "w:eastAsia", "w:cs"):
-                fonts.set(qn(key), FONT)
+                fonts.set(qn(key), font)
         normal = self.doc.styles["Normal"]
         normal.paragraph_format.space_after, normal.paragraph_format.line_spacing = Pt(7), 1.12
         language = OxmlElement("w:lang")
@@ -326,7 +336,29 @@ class _Word:
                 _shade(p._p.get_or_add_pPr(), TINT)
                 self.inline(p, k.kids)
 
+    def _right_to_left(self) -> None:
+        """Turn paragraphs, tables and Arabic words round. Words from other scripts keep their direction."""
+        p_pr = self.doc.styles["Normal"].element.get_or_add_pPr()  # every other style builds on this one
+        later = [e for e in p_pr if e.tag in {qn(f"w:{t}") for t in ("spacing", "ind", "jc", "outlineLvl")}]
+        bidi = OxmlElement("w:bidi")
+        later[0].addprevious(bidi) if later else p_pr.append(bidi)
+        for run in self.doc.element.body.iter(qn("w:r")):
+            if not _ARABIC.search("".join(t.text or "" for t in run.iter(qn("w:t")))):
+                continue
+            r_pr = run.get_or_add_rPr()
+            for plain, complex_ in (("w:b", "w:bCs"), ("w:i", "w:iCs")):
+                found = r_pr.find(qn(plain))
+                if found is not None:
+                    found.addnext(OxmlElement(complex_))
+            r_pr.append(OxmlElement("w:rtl"))
+        for table in self.doc.element.body.iter(qn("w:tblPr")):
+            style = table.find(qn("w:tblStyle"))
+            mark = OxmlElement("w:bidiVisual")
+            style.addnext(mark) if style is not None else table.insert(0, mark)
+
     def save(self) -> bytes:
+        if self.lang in RIGHT_TO_LEFT:
+            self._right_to_left()
         out = BytesIO()
         self.doc.save(out)
         return out.getvalue()
@@ -362,36 +394,114 @@ def _fit(slide: Any, png: bytes, w: float, h: float, left: int, top: int, width:
     pic._element.nvPicPr.cNvPr.set("descr", alt)
 
 
-def _title(shape: Any, text: str, size: int, colour: str) -> None:
+def _write(paragraph: Any, text: str, size: float, colour: str, lang: str, bold: bool = False) -> None:
+    """Text in a face that has its letters, from the side where the language starts."""
+    run = paragraph.add_run()
+    run.text = tidy(text)
+    font = run.font
+    font.size, font.bold, font.name, font.color.rgb = SlidePt(size), bold, SCRIPT_FONTS.get(lang, FONT), SlideColour.from_string(colour)
+    r_pr = run._r.get_or_add_rPr()
+    for tag in ("a:ea", "a:cs"):
+        face = OxmlElement(tag)
+        face.set("typeface", SCRIPT_FONTS.get(lang, FONT))
+        r_pr.append(face)
+    rtl = lang in RIGHT_TO_LEFT
+    paragraph.alignment = PP_ALIGN.RIGHT if rtl else PP_ALIGN.LEFT
+    if rtl:
+        paragraph._p.get_or_add_pPr().set("rtl", "1")
+
+
+def _title(shape: Any, text: str, size: int, colour: str, lang: str, bold: bool = True, anchor: Any = MSO_ANCHOR.MIDDLE) -> None:
     frame = shape.text_frame
-    frame.word_wrap, frame.vertical_anchor = True, MSO_ANCHOR.MIDDLE
-    frame.text = tidy(text)
-    font = frame.paragraphs[0].runs[0].font if frame.paragraphs[0].runs else frame.paragraphs[0].font
-    font.size, font.bold, font.name, font.color.rgb = SlidePt(size), True, FONT, SlideColour.from_string(colour)
-    frame.paragraphs[0].alignment = 1
+    frame.clear()
+    frame.word_wrap, frame.vertical_anchor = True, anchor
+    frame.margin_left = frame.margin_right = 0
+    _write(frame.paragraphs[0], text, size, colour, lang, bold)
+
+
+def _glass(where: list, key: str, rtl: bool) -> bytes:
+    """The site's fluted red glass, darker on the side where the words go so white text always reads."""
+    image = Pil.open(BytesIO(art.glass(1280, 720, key, where, rib=26))).convert("RGB")
+    shade = np.clip(np.linspace(0.52, 1.35, 1280), 0, 1)
+    dark = np.asarray(image, dtype=np.float32) * (shade[::-1] if rtl else shade)[None, :, None]
+    image = Pil.fromarray(dark.astype(np.uint8))
+    out = BytesIO()
+    image.save(out, "JPEG", quality=88)
+    return out.getvalue()
+
+
+def _behind(slide: Any, picture: bytes, left: int, top: int, width: int, height: int) -> None:
+    """A decorative picture under everything else, hidden from screen readers."""
+    pic = slide.shapes.add_picture(BytesIO(picture), Emu(left), Emu(top), Emu(width), Emu(height))
+    pic._element.nvPicPr.cNvPr.set("descr", "")
+    pic.name = "Background"
+    tree = slide.shapes._spTree
+    tree.remove(pic._element)
+    tree.insert(2, pic._element)
+
+
+def _bubble(slide: Any, number: int, left: int, top: int, size: int) -> None:
+    """The slide's number in a glass bubble."""
+    ball = BytesIO()
+    art.ball(220, True).save(ball, "PNG")
+    ball.seek(0)
+    slide.shapes.add_picture(ball, Emu(left), Emu(top), Emu(size), Emu(size))._element.nvPicPr.cNvPr.set("descr", "")
+    box = slide.shapes.add_textbox(Emu(left), Emu(top), Emu(size), Emu(size))
+    frame = box.text_frame
+    frame.margin_left = frame.margin_right = frame.margin_top = frame.margin_bottom = 0
+    frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+    _write(frame.paragraphs[0], str(number), 17, "FFFFFF", "en", True)
+    frame.paragraphs[0].alignment = PP_ALIGN.CENTER
+
+
+def _marker(paragraph: Any, rtl: bool) -> None:
+    """A red dot before the line, with the text hanging beside it."""
+    p_pr = paragraph._p.get_or_add_pPr()
+    indent = int(Inches(0.42))
+    p_pr.set("marR" if rtl else "marL", str(indent))
+    p_pr.set("indent", str(-indent))
+    for old in p_pr.findall(qn_a("buNone")) + p_pr.findall(qn_a("buChar")):
+        p_pr.remove(old)
+    colour = parse_xml(f'<a:buClr xmlns:a="{DRAWING}"><a:srgbClr val="{RED}"/></a:buClr>')
+    dot = parse_xml(f'<a:buChar xmlns:a="{DRAWING}" char="●"/>')
+    size = parse_xml(f'<a:buSzPct xmlns:a="{DRAWING}" val="70000"/>')
+    p_pr.extend([colour, size, dot])
+
+
+DRAWING = "http://schemas.openxmlformats.org/drawingml/2006/main"
+
+
+def qn_a(tag: str) -> str:
+    return f"{{{DRAWING}}}{tag}"
 
 
 def pptx(lesson: dict[str, Any], slides: list[dict[str, Any]]) -> bytes:
     """Slides with real title and text boxes, so they can be edited, and the teacher's words in the notes."""
     slides = clean(slides)
+    lang = lesson.get("language") or "en"
+    rtl = lang in RIGHT_TO_LEFT
     deck = Presentation()
     deck.slide_width, deck.slide_height = WIDE, TALL
     deck.core_properties.title, deck.core_properties.author = lesson["title"], "Lectern"
-    cover = deck.slides.add_slide(deck.slide_layouts[0])
-    cover.background.fill.solid()
-    cover.background.fill.fore_color.rgb = SlideColour.from_string(RED)
     inner = int(WIDE - 2 * EDGE)
-    _place(cover.shapes.title, int(EDGE), int(Inches(2.1)), inner, int(Inches(1.9)))
-    _title(cover.shapes.title, lesson["title"], 48, "FFFFFF")
-    _place(cover.placeholders[1], int(EDGE), int(Inches(4.1)), inner, int(Inches(1.6)))
-    _title(cover.placeholders[1], lesson["objective"], 22, "FBE7E4")
-    cover.placeholders[1].text_frame.paragraphs[0].runs[0].font.bold = False
-    cover.placeholders[1].text_frame.vertical_anchor = MSO_ANCHOR.TOP
 
-    for s in slides:
+    # The cover: the lesson's sections as bubbles, sized by their minutes, as on the PDF.
+    timed = [s["planned"] for s in estimate(lesson["content"], lesson.get("minutes") or 45, lesson.get("plan"))["sections"] if s["planned"]]
+    side = (40, 40, 620, 680) if rtl else (660, 40, 1240, 680)
+    where = art.pack(timed or [1], *side, lesson["title"])
+    cover = deck.slides.add_slide(deck.slide_layouts[0])
+    _behind(cover, _glass(where, lesson["title"], rtl), 0, 0, int(WIDE), int(TALL))
+    half, left = int(Inches(5.6)), int(WIDE - EDGE - Inches(5.6)) if rtl else int(EDGE)
+    _place(cover.shapes.title, left, int(Inches(1.5)), half, int(Inches(3.0)))
+    _title(cover.shapes.title, lesson["title"], 54 if len(lesson["title"]) < 26 else 44 if len(lesson["title"]) < 46 else 34, "FFFFFF", lang, anchor=MSO_ANCHOR.BOTTOM)
+    _place(cover.placeholders[1], left, int(Inches(4.75)), half, int(Inches(1.9)))
+    _title(cover.placeholders[1], lesson["objective"], 20, "FBE7E4", lang, False, MSO_ANCHOR.TOP)
+
+    calm = _glass([], lesson["title"] + "q", rtl)
+    strip = int(Inches(0.3))
+    for number, s in enumerate(slides, 1):
         slide = deck.slides.add_slide(deck.slide_layouts[1])
-        _place(slide.shapes.title, int(EDGE), int(Inches(0.55)), inner, int(Inches(1.35)))
-        _title(slide.shapes.title, s["title"], 40 if len(s["title"]) < 46 else 34, RED)
+        bullets, body = s["bullets"], slide.placeholders[1]
         visual = None
         if s.get("diagram"):
             drawn = diagram_png(s["diagram"])
@@ -399,37 +509,77 @@ def pptx(lesson: dict[str, Any], slides: list[dict[str, Any]]) -> bytes:
         elif s.get("equation"):
             made = equation(s["equation"], 30)
             visual = made and (made[0], made[1], made[2], s["equation"])
-        top, room = int(Inches(2.15)), int(Inches(4.75))
-        body = slide.placeholders[1]
-        bullets = s["bullets"]
-        # A wide picture goes under the text; a tall or square one goes beside it.
-        wide = bool(visual) and visual[1] > 2.2 * visual[2]
-        text_width = int(inner * 0.47) if visual and bullets and not wide else inner
-        text_height = int(Inches(0.62) * len(bullets) + Inches(0.2)) if wide else room
-        if bullets:
-            _place(body, int(EDGE), top, text_width, text_height)
-            frame = body.text_frame
-            frame.word_wrap = True
-            size = 32 if text_width == inner and max(map(len, bullets)) < 62 and not wide else 28 if text_width == inner else 26
-            for i, bullet in enumerate(bullets):
-                p = frame.paragraphs[0] if i == 0 else frame.add_paragraph()
-                run = p.add_run()
-                run.text = tidy(bullet)
-                run.font.size, run.font.name, run.font.color.rgb = SlidePt(size), FONT, SlideColour.from_string(INK)
-                p.space_after = SlidePt(4 if wide else 16)
+        question = s["title"].rstrip().endswith(("?", "？", "؟"))
+        bubble = int(Inches(0.72))
+        if question and not visual and len(bullets) < 2:
+            # A question gets the whole wall, so the class looks at it and not at a list.
+            _behind(slide, calm, 0, 0, int(WIDE), int(TALL))
+            _bubble(slide, number, int(EDGE) if rtl else int(WIDE - EDGE - bubble), int(Inches(0.5)), bubble)
+            across = int(inner * 0.86)
+            _place(slide.shapes.title, int(WIDE - EDGE) - across if rtl else int(EDGE), int(Inches(1.7)), across, int(Inches(3.3)))
+            _title(slide.shapes.title, s["title"], 60 if len(s["title"]) < 48 else 48, "FFFFFF", lang, anchor=MSO_ANCHOR.BOTTOM)
+            if bullets:
+                _place(body, int(WIDE - EDGE) - across if rtl else int(EDGE), int(Inches(5.25)), across, int(Inches(1.3)))
+                _title(body, bullets[0], 28, "FBE7E4", lang, False, MSO_ANCHOR.TOP)
+                p_pr = body.text_frame.paragraphs[0]._p.get_or_add_pPr()
+                p_pr.set("marL", "0")
+                p_pr.set("indent", "0")
+                p_pr.append(parse_xml(f'<a:buNone xmlns:a="{DRAWING}"/>'))
+            else:
+                body._element.getparent().remove(body._element)
         else:
-            body._element.getparent().remove(body._element)
-        if visual:
-            down = text_height + int(Inches(0.15)) if wide and bullets else 0
-            left = int(EDGE + inner * 0.53) if bullets and not wide else int(EDGE)
-            across = int(inner * 0.47) if bullets and not wide else inner
-            _fit(slide, visual[0], visual[1], visual[2], left, top + down, across, room - down, visual[3])
+            _behind(slide, calm, int(WIDE) - strip if rtl else 0, 0, strip, int(TALL))
+            slide.shapes._spTree[2].blipFill.insert(1, parse_xml(f'<a:srcRect xmlns:a="{DRAWING}" l="30000" r="66000"/>'))
+            _bubble(slide, number, int(EDGE) if rtl else int(WIDE - EDGE - bubble), int(Inches(0.62)), bubble)
+            room_for_title = inner - bubble - int(Inches(0.4))
+            _place(slide.shapes.title, int(WIDE) - int(EDGE) - room_for_title if rtl else int(EDGE), int(Inches(0.5)), room_for_title, int(Inches(1.35)))
+            _title(slide.shapes.title, s["title"], 46 if len(s["title"]) < 40 else 38 if len(s["title"]) < 66 else 32, RED, lang)
+            _content(slide, body, bullets, visual, inner, lang, not s.get("diagram"))
         if s.get("notes"):
             slide.notes_slide.notes_text_frame.text = s["notes"]
     _sources(deck, lesson, inner)
     out = BytesIO()
     deck.save(out)
     return out.getvalue()
+
+
+def _content(slide: Any, body: Any, bullets: list[str], visual: Any, inner: int, lang: str, on_tint: bool) -> None:
+    rtl = lang in RIGHT_TO_LEFT
+    top, room = int(Inches(2.2)), int(Inches(4.6))
+    # A wide picture goes under the text; a tall or square one goes beside it.
+    wide = bool(visual) and visual[1] > 2.2 * visual[2]
+    beside = bool(visual) and bool(bullets) and not wide
+    text_width = int(inner * 0.47) if beside else inner
+    text_height = int(Inches(0.7) * len(bullets) + Inches(0.2)) if wide else room
+    if bullets:
+        _place(body, int(EDGE) + (inner - text_width if rtl else 0), top, text_width, text_height)
+        frame = body.text_frame
+        frame.clear()
+        frame.word_wrap = True
+        frame.margin_left = frame.margin_right = 0
+        # Few short lines are set large, so they can be read from the back row.
+        size = 38 if not beside and not wide and max(map(len, bullets)) < 52 and len(bullets) < 5 else 30 if not beside else 28
+        for i, bullet in enumerate(bullets):
+            p = frame.paragraphs[0] if i == 0 else frame.add_paragraph()
+            _write(p, bullet, size, INK, lang)
+            _marker(p, rtl)
+            p.space_after = SlidePt(6 if wide else 22)
+    else:
+        body._element.getparent().remove(body._element)
+    if visual:
+        down = text_height + int(Inches(0.15)) if wide and bullets else 0
+        left = int(EDGE) + (int(inner * 0.53) if beside and not rtl else 0)
+        across = int(inner * 0.47) if beside else inner
+        if on_tint:
+            card = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Emu(left), Emu(top + down), Emu(across), Emu(room - down))
+            card.adjustments[0] = 0.07
+            card.fill.solid()
+            card.fill.fore_color.rgb = SlideColour.from_string("FDF3F1")
+            card.line.fill.background()
+            card.shadow.inherit = False
+            card._element.nvSpPr.cNvPr.set("descr", "")
+        pad = int(Inches(0.3)) if on_tint else 0
+        _fit(slide, visual[0], visual[1], visual[2], left + pad, top + down + pad, across - 2 * pad, room - down - 2 * pad, visual[3])
 
 
 def _sources(deck: Any, lesson: dict[str, Any], inner: int) -> None:
@@ -439,7 +589,7 @@ def _sources(deck: Any, lesson: dict[str, Any], inner: int) -> None:
         return
     slide = deck.slides.add_slide(deck.slide_layouts[1])
     _place(slide.shapes.title, int(EDGE), int(Inches(0.5)), inner, int(Inches(0.9)))
-    _title(slide.shapes.title, words(lesson.get("language"))["sources"], 28, RED)
+    _title(slide.shapes.title, words(lesson.get("language"))["sources"], 28, RED, lesson.get("language") or "en")
     _place(slide.placeholders[1], int(EDGE), int(Inches(1.5)), inner, int(Inches(5.4)))
     frame = slide.placeholders[1].text_frame
     frame.word_wrap = True

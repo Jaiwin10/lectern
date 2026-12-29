@@ -11,6 +11,7 @@ import re
 from typing import Any
 
 from . import locale_data, timing
+from .scripts import count_words
 from .research import VIDEO_ID, keywords
 from .timing import bare, kinds_from, split_sections
 
@@ -113,7 +114,7 @@ def fact_checks(markdown: str, research: dict[str, Any]) -> list[dict[str, str]]
     for heading, body in split_sections(markdown):
         if NON_FACTUAL.search(heading):
             continue
-        words = len(re.findall(r"\w+", re.sub(r"```.*?```", " ", body, flags=re.S)))
+        words = count_words(re.sub(r"```.*?```", " ", body, flags=re.S))
         if words >= 80 and not CITATION.search(body):
             uncited.append(heading)
     checks.append(_check(
@@ -200,7 +201,7 @@ def teaching_checks(lesson: dict[str, Any]) -> list[dict[str, str]]:
 
     questions, _, key = re.sub(r"^\n+", "", quiz).partition("\n### ")
     q_count = len(re.findall(r"^\s*(?:\*\*)?(?:\d+[.)]|Q\d+)", questions, re.M))
-    has_key = len(key.split()) > 3
+    has_key = count_words(key) > 3
     checks.append(_check(
         "quiz_size", "The check has enough questions with answers",
         "pass" if q_count >= 4 and has_key else "warn",

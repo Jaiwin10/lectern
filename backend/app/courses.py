@@ -15,6 +15,7 @@ import sqlalchemy as sa
 from . import classes, db, documents, jobs, llm, memory, plan_prompts
 from .config import settings as config
 from .locale_data import language, students
+from .scripts import count_words
 from .quiz import _norm
 from .schema import courses
 
@@ -63,7 +64,7 @@ def problems(entries: list[dict[str, Any]]) -> list[str]:
     for i, e in enumerate(entries):
         if not 3 <= len(e["title"]) <= 150:
             found.append(f"Lesson {i + 1} needs a title of 3 to 150 characters.")
-        if len(e["objective"].split()) < 4 or len(e["objective"]) > 600:
+        if count_words(e["objective"]) < 4 or len(e["objective"]) > 600:
             found.append(f"“{e['title']}” needs an objective written as a full sentence.")
         for need in e["needs"]:
             if need not in place:

@@ -30,8 +30,7 @@ LEVELS: dict[str, dict] = {
 }
 DEFAULT_LEVEL = "undergraduate"
 
-# Every language here can be written, searched, timed and printed. Scripts that need
-# special fonts or shaping (Hindi, Arabic, Chinese...) wait until all four work.
+# Every language here can be written, searched, timed and printed.
 LANGUAGES: dict[str, dict[str, str]] = {
     "en": {"name": "English", "fill": "Fill in one circle for each question. Leave it empty if you are not sure. Do not write your name.", "sheet": "Sheet", "answers": "Answers"},
     "es": {"name": "Spanish", "fill": "Rellena un círculo por pregunta. Déjalo vacío si no lo sabes. No escribas tu nombre.", "sheet": "Hoja", "answers": "Respuestas"},
@@ -45,7 +44,11 @@ LANGUAGES: dict[str, dict[str, str]] = {
     "sw": {"name": "Swahili", "fill": "Jaza duara moja kwa kila swali. Acha wazi kama huna uhakika. Usiandike jina lako.", "sheet": "Karatasi", "answers": "Majibu"},
     "ru": {"name": "Russian", "fill": "Закрасьте один кружок для каждого вопроса. Оставьте пустым, если не уверены. Не пишите имя.", "sheet": "Лист", "answers": "Ответы"},
     "uk": {"name": "Ukrainian", "fill": "Зафарбуйте один кружок для кожного питання. Залиште порожнім, якщо не впевнені. Не пишіть ім'я.", "sheet": "Аркуш", "answers": "Відповіді"},
+    "hi": {"name": "Hindi", "fill": "हर प्रश्न के लिए एक गोला भरें। पक्का न हो तो खाली छोड़ दें। अपना नाम न लिखें।", "sheet": "शीट", "answers": "उत्तर"},
+    "ar": {"name": "Arabic", "fill": "ظلّل دائرة واحدة لكل سؤال. اتركها فارغة إن لم تكن متأكدًا. لا تكتب اسمك.", "sheet": "ورقة", "answers": "الإجابات"},
+    "zh": {"name": "Chinese (Simplified)", "fill": "每道题涂一个圆圈。不确定就留空。不要写姓名。", "sheet": "答题纸", "answers": "答案"},
 }
+RIGHT_TO_LEFT = {"ar"}
 
 
 def level(lesson: dict) -> dict:

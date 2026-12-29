@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 
 from .config import settings
+from .scripts import bare_letters, has_han, terms
 
 # Wikimedia rejects requests that advertise br/zstd encoding, which httpx does by default.
 UA = {"User-Agent": f"LecternLessonTool/2.0 ({settings.contact or 'educational research tool'})", "Accept-Encoding": "gzip"}
@@ -28,11 +29,11 @@ class ResearchError(RuntimeError):
 
 
 def keywords(text: str) -> list[str]:
-    words = re.findall(r"[^\W_][\w+#.\-]*", text.lower())
+    words = terms(text) if has_han(text) else re.findall(r"[^\W_][\w+#.\-]*", bare_letters(text).lower())
     out: list[str] = []
     for w in words:
         w = w.strip(".-")
-        if len(w) > 2 or re.fullmatch(r"\d\w*", w):
+        if len(w) > 2 or re.fullmatch(r"\d\w*", w) or has_han(w):
             if w not in STOPWORDS and w not in out:
                 out.append(w)
     return out
@@ -84,7 +85,7 @@ def select_relevant(text: str, terms: list[str], limit: int = SOURCE_CHARS) -> s
 
 
 def _word_hits(text: str, terms: list[str]) -> int:
-    words = set(re.findall(r"[^\W_]+", text.lower()))
+    words = set(terms(text))
     stems = {w[:-1] if w.endswith("s") and len(w) > 4 else w for w in words}
     return sum(1 for t in terms if t in words or (t[:-1] if t.endswith("s") and len(t) > 4 else t) in stems)
 
