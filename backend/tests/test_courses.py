@@ -141,3 +141,68 @@ def test_deleting_a_class_frees_the_course(course):
     courses.update(course["id"], class_id=klass)
     classes.delete(klass)
     assert courses.get(course["id"])["class_id"] is None and loop_db.list_quizzes("none") == []
+
+
+def gaps(missing=(), extra=()):
+    def ai(system, prompt, **k):
+        return {"missing": list(missing), "extra": list(extra)} if "Compare this syllabus" in prompt else MAP
+    return ai
+
+
+def test_a_skipped_topic_is_asked_for_once_then_shown(monkeypatch, client):
+    asked = []
+
+    def ai(system, prompt, **k):
+        if "Compare this syllabus" in prompt:
+            return {"missing": ["Noise and safety", "Something the syllabus never said"], "extra": [4]}
+        asked.append(prompt)
+        return MAP
+    monkeypatch.setattr(llm, "complete_json", ai)
+    row = courses.create("S", f"Waves. Speed. Music. Hearing. Noise and safety. {db.new_id()}", SETTINGS, None)
+    assert courses.make_map(None, row["id"])["missing"] == 1
+    assert len(asked) == 2 and "Noise and safety" in asked[1] and "“Hearing” isn't in the syllabus" in asked[1] and "never said" not in asked[1]
+    c = courses.get(row["id"])
+    assert c["settings"]["coverage"] == {"checked": True, "missing": ["Noise and safety"], "extra": ["Hearing"]} and len(c["entries"]) == 4
+    assert "Noise and safety" in courses.as_markdown(c)
+    changed = entries(c, e0={"title": "Noise, safety and sound waves"})
+    courses.edit(c, changed)
+    assert courses.get(row["id"])["settings"]["coverage"]["checked"] is False  # it described the old map
+    monkeypatch.setattr(llm, "complete_json", gaps())
+    courses.check_again(row["id"])
+    assert courses.get(row["id"])["settings"]["coverage"] == {"checked": True, "missing": [], "extra": []}
+    lesson = courses.start_lesson(courses.get(row["id"]), c["entries"][0]["id"])  # coverage isn't a lesson setting
+    assert lesson["minutes"] == 50
+
+
+def test_an_unchecked_map_is_not_called_complete(monkeypatch):
+    def down(*a, **k):
+        raise llm.LLMError("down")
+    monkeypatch.setattr(llm, "complete_json", down)
+    assert courses.coverage("x", [])["checked"] is False
+
+
+def test_next_lesson_waits_for_what_it_needs(course):
+    a, b, c, d = course["entries"]
+    assert courses.view(course)["next"] == a["id"]
+    courses.start_lesson(course, a["id"])
+    assert courses.view(courses.get(course["id"]))["next"] == b["id"]
+
+
+def test_syllabus_from_a_file_and_the_plan_on_paper(client):
+    from tests.test_derived import words
+    text = "Unit 1 is about sound waves and how they travel through different materials. " * 5
+    doc = client.post("/api/documents", files={"file": ("syllabus.txt", text.encode(), "text/plain")}).json()
+    made = client.post("/api/courses", json={"title": "Sound", "syllabus_document": doc["id"]})
+    assert made.status_code == 202, made.text
+    cid = made.json()["id"]
+    assert "Unit 1 is about sound waves" in courses.get(cid)["syllabus"]
+    for _ in range(200):
+        if courses.get(cid)["entries"]:
+            break
+        time.sleep(0.01)
+    shown, xml = words(client.get(f"/api/courses/{cid}/docx").content)
+    assert "4 lessons of 45 minutes, about 3 hours" in shown and "Speed of sound" in xml
+    assert client.post("/api/courses", json={"title": "Sound"}).status_code == 422
+    assert client.post("/api/courses", json={"title": "Sound", "syllabus_document": "nope"}).status_code == 422
+    big = client.post("/api/documents", files={"file": ("book.txt", (text * 80).encode(), "text/plain")}).json()
+    assert "longer than a syllabus" in client.post("/api/courses", json={"title": "Sound", "syllabus_document": big["id"]}).json()["detail"]

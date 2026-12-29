@@ -163,3 +163,105 @@ def test_routes_and_staleness(made):
         assert c.get(f"{base}/derived").json()[0]["stale"]
         assert c.put(f"{base}/derived/worksheet", json={"content": "Mine"}).json()["content"] == "Mine"
         assert c.delete(f"{base}/derived/worksheet").status_code == 204
+
+
+# ---------------------------------------------------------------- the rules each kind must meet
+
+CLASS = {"content": "# T\n\n## One (5 min)\n" + "This sentence has exactly ten words in it for testing purposes. " * 6 + "\n\n```mermaid\nflowchart TD\nA --> B\n```\n\n## Two (10 min)\nMore.\n\n## Watch next\nx",
+         "language": "en", "level": "upper_secondary", "title": "T", "objective": "o", "audience": ""}
+DIAGRAM = "\n```mermaid\nflowchart TD\nA --> B\n```\n"
+
+
+def test_versions_must_keep_every_section_and_be_easier():
+    short = "Short words here. They help you. Read on now. "
+    good = f"## Key words\n- a: b\n\n## One (5 min)\n{short * 4}{DIAGRAM}\n## Two (10 min)\n{short}"
+    assert derived.rules(CLASS, "support", good) == []
+    assert "sections of the lesson are missing: Two (10 min)" in derived.rules(CLASS, "support", good.replace("## Two (10 min)", "Two"))[0]
+    assert "diagram" in derived.rules(CLASS, "stretch", good.replace(DIAGRAM, ""))[0]
+    swapped = f"## Two (10 min)\n{short}\n## One (5 min)\n{short}{DIAGRAM}"
+    assert derived.rules(CLASS, "support", swapped) == ["The sections aren't in the lesson's order."]
+    long = {**CLASS, "content": CLASS["content"].replace("purposes.", "purposes and for a good many other reasons that we could go on to list.")}
+    assert "isn't much easier" in derived.rules(long, "support", long["content"])[0]
+
+
+def test_reworded_headings_are_restored():
+    assert derived.restore_headings("## one\nx\n## Two - (9 min)\ny\n## New\nz", CLASS) == "## One (5 min)\nx\n## Two (10 min)\ny\n## New\nz"
+
+
+def test_citations_are_thinned_without_losing_a_source():
+    text = "## H (5 min)\nA one [S1].\nB two [S1].\nC three [S2]. D four [S1].\n\n- item [S1]\n- other [S1]\n\n```\nx [S1].\ny [S1].\n```\n| a [S1] | b [S1] |\n\nLast [S1][S2]. End [S1]."
+    out = derived.thin_citations(text)
+    assert "A one. B two [S1]. C three [S2]. D four [S1]." in out
+    assert "- item [S1]\n- other [S1]" in out and "x [S1].\ny [S1]." in out and "Last [S1][S2]. End [S1]." in out and out.startswith("## H (5 min)\n")
+
+
+def test_worksheet_numbering_and_space(made):
+    derived.make(made["id"], "worksheet")
+    text = derived.get(made, "worksheet")["content"]
+    assert "____" not in text and derived.rules(made, "worksheet", text) == []
+    assert "Task 8 has no answer." in derived.rules(made, "worksheet", text.replace("8. Answer 8", "Answer 8"))
+    assert "Number the tasks" in derived.rules(made, "worksheet", text.replace("3. Task", "7. Task"))[0]
+    longer = text.replace("Answer 2, because", "Answer 2, because " + "of many more words " * 12)
+    space = derived.answer_space(longer, made)
+    assert space[1] == 2 and space[2] == 5 and set(space) == set(range(1, 9))
+    xml = words(office.docx(made, derived.without_answers(longer, made), student=True, sources=False, space=space))[1]
+    assert xml.count('w:bottom w:val="single" w:sz="4"') == sum(space.values())
+
+
+def test_a_poor_first_try_is_retried_and_what_remains_is_reported(made, monkeypatch):
+    asked = []
+    bad = WORKSHEET.replace("8. Answer 8", "Answer 8")
+
+    def write(system, prompt, **k):
+        asked.append(prompt)
+        return bad
+    monkeypatch.setattr(llm, "complete", write)
+    derived.make(made["id"], "worksheet")
+    assert len(asked) == 2 and "Task 8 has no answer." in asked[1]
+    assert {"excerpt": "", "note": "Task 8 has no answer."} in derived.get(made, "worksheet")["notes"]
+    monkeypatch.setattr(llm, "complete", lambda s, p, **k: WORKSHEET if "last attempt" in p else bad)
+    derived.make(made["id"], "worksheet")
+    assert derived.get(made, "worksheet")["notes"] == []
+
+
+def test_question_slides(made):
+    def one(**kw):
+        return {"kind": "question", "title": "Which?", "bullets": ["A. first", "b) second", "third"], "answer": 2, "notes": "n", **kw}
+    rows = [one(), one(answer=9), one(bullets=["x", "y"]), one(answer="3"), {"kind": "activity", "title": "Do", "bullets": ["a"], "minutes": "12"}, {"kind": "poem", "title": "T"}]
+    s = derived.read_slides({"slides": rows}, made)
+    assert [(x["kind"], x["answer"], x["minutes"]) for x in s] == [("question", 2, 0), ("idea", 0, 0), ("idea", 0, 0), ("question", 3, 0), ("activity", 0, 12), ("idea", 0, 0)]
+    assert s[0]["bullets"] == ["first", "second", "third"]
+    deck = Presentation(BytesIO(office.pptx(made, s)))
+    slides = list(deck.slides)
+    # cover, a question and its answer twice, two plain, the activity, the last idea, sources
+    assert len(slides) == 1 + 2 + 1 + 1 + 2 + 1 + 1 + 1
+    before, after = ([sh.text_frame.text for sh in x.shapes if sh.name.startswith("Option")] for x in slides[1:3])
+    assert before == ["A.  first", "B.  second", "C.  third"] and after[1].startswith("✓") and not any("✓" in t for t in before)
+    assert any(sh.name == "Time" and sh.text_frame.text == "12 min" for sh in slides[7].shapes)
+    for x in slides:
+        for sh in x.shapes:
+            assert sh.left >= 0 and sh.top >= 0 and sh.left + sh.width <= deck.slide_width and sh.top + sh.height <= deck.slide_height
+
+
+def test_removing_an_option_never_moves_the_right_answer(made):
+    slides = derived.read_slides({"slides": [{"kind": "question", "title": f"Q{i}", "bullets": ["one", "two", "three"], "answer": 3, "notes": "n"} for i in range(4)]}, made)
+    text = derived._slides_text(slides).replace("@0.b0 one", "@0.b0 ").replace("@1.b1 two", "@1.b1 2")
+    back = derived._slides_from(text, slides)
+    assert back[0]["bullets"] == ["one", "two", "three"] and back[1]["bullets"] == ["one", "2", "three"] and back[0]["answer"] == 3
+    assert "Option 3 is marked as the right answer" in text
+
+
+def test_slides_use_only_the_lessons_pictures(made, monkeypatch):
+    from PIL import Image
+    png = BytesIO()
+    Image.new("RGBA", (300, 200), "red").save(png, "PNG")
+    lesson = {**made, "content": made["content"] + "\n![A leaf](https://upload.wikimedia.org/a.png)\n\n*A leaf. Picture: Ann, CC BY 4.0, [Wikimedia Commons](https://commons.wikimedia.org/a).*\n"}
+    rows = [{"kind": "idea", "title": f"T{i}", "bullets": ["b"], "picture": i, "notes": "n"} for i in range(4)]
+    s = derived.read_slides({"slides": rows}, lesson)
+    assert [bool(x["picture"]) for x in s] == [False, True, False, False]
+    assert s[1]["picture"]["credit"] == "A leaf. Picture: Ann, CC BY 4.0, Wikimedia Commons."
+    monkeypatch.setattr(office, "fetch", lambda url: png.getvalue())
+    slide = list(Presentation(BytesIO(office.pptx(lesson, s))).slides)[2]
+    assert any(sh.shape_type == 13 for sh in slide.shapes) and any("CC BY 4.0" in sh.text_frame.text for sh in slide.shapes if sh.has_text_frame)
+    monkeypatch.setattr(office, "fetch", lambda url: None)  # offline: no picture, but still a slide
+    assert office.pptx(lesson, s)

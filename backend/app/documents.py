@@ -189,6 +189,19 @@ def page_text(document_id: str, page: int) -> str | None:
     return "\n\n".join(rows) or None
 
 
+def full_text(document_id: str, most: int) -> str:
+    """The start of a file, up to `most` characters."""
+    c = chunks.c
+    out, size = [], 0
+    with db.read() as conn:
+        for text in conn.execute(sa.select(c.text).where(c.document_id == document_id).order_by(c.id)).scalars():
+            out.append(text)
+            size += len(text) + 2
+            if size > most:
+                break
+    return "\n\n".join(out)[:most]
+
+
 def remove(document_id: str) -> bool:
     with db.write() as conn:
         return conn.execute(documents.delete().where(documents.c.id == document_id)).rowcount == 1
