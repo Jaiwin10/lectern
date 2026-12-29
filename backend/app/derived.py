@@ -52,7 +52,9 @@ PROMPTS = {
 - Keep the same ## headings and minutes, in the same order, so the whole class works together.
 - Sentences of at most 15 words. One idea per sentence. Everyday words, but keep the subject's key terms.
 - Start with "## " and the word for Key words in {language}: 5 to 8 terms, each with a plain meaning.
-- Break every worked example into smaller steps, and say what is happening at each step.
+- Break every calculation and procedure into smaller steps, and say what is happening at each step. Don't number the steps of a story or an
+  explanation.
+- Keep all the lesson's content. It should be about as long as the lesson: shorter sentences, but more of them.
 - Group sentences into short paragraphs of 2 to 4. Don't put each sentence on its own line.
 - In activities and checks, start each task with help on its own line: "**Hint:**", a sentence starter, or a partly finished example. Don't
   give away the answers.
@@ -60,8 +62,11 @@ PROMPTS = {
 Return only the Markdown.""",
     "stretch": """Rewrite this lesson for students in the same class who are ready for more. They must reach the same objective and go deeper.
 - Keep the same ## headings and minutes, in the same order, so the whole class works together.
-- Shorten explanations they will find easy. Use the time for harder thinking about the same ideas: combining two ideas, finding the
-  limits of a rule, judging a flawed argument, or explaining a result in another way.
+- Keep it about as long as the lesson. Say easy things once, and use the space for harder thinking about the same ideas: combining two
+  ideas, finding the limits of a rule, judging a flawed argument, or explaining a result in another way.
+- Write the explanations as explanations, never as orders such as "Analyze the limits:" or "Evaluate the cause:". Put what students must do
+  only in activities and checks.
+- Don't make a claim stronger than the lesson does. One example doesn't prove a general rule.
 - Make activities and checks more open and demanding, with full answers that follow from the lesson.
 - Go deeper, not wider: no new facts or topics.
 - Keep citations such as [S1] on the facts they support, the equations, the diagrams and the teacher notes.

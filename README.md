@@ -50,7 +50,9 @@ Open **http://localhost:8420**. Click **Try an example: HTTP requests**, then **
 
 - **Classes.** Choose a class beside the quiz steps and its answers stay together. **Classes** shows which wrong ideas came back over time, says when to check again, and writes a review quiz on the most overdue ones. A class is only a name: no students are listed.
 - **Material.** From a checked lesson, make an easier version, a harder version, study notes, a worksheet or slides. They use only what the lesson says, and anything that differs from it is listed before you use it. Download as Word or PowerPoint.
-- **Courses.** Paste a syllabus to get a map of lessons and what each one builds on. If a class still shows a wrong idea, the next lesson that depends on it opens with a reminder.
+  - *Slides* mix ideas with multiple-choice questions for the class and timed activities. Each question comes as two slides, so you can pause before showing the answer. What to say is in the notes.
+  - *Worksheets* print with ruled lines sized to each answer. Your copy has the answers.
+- **Courses.** Paste or upload a syllabus to get a map of lessons and what each one builds on. Lectern then compares the map with the syllabus and lists anything left out. Download the plan as Word. If a class still shows a wrong idea, the next lesson that depends on it opens with a reminder.
 
 ### Quizzes on phones
 
@@ -163,6 +165,7 @@ Each issue quotes the exact passage and proposes replacement text, so **Apply ch
 | **Memory** | Bookkeeping, not AI. After a clear check, the next one is due in 7, then 21, then 56 days; after a poor one, in 3. An idea that returns is shown as "came back" |
 | **Courses** | Every link points to an earlier lesson, so a course can't contain a loop. Weak ideas are followed through the whole chain of prerequisites |
 | **From one lesson** | An easier and a harder version, study notes, a worksheet with answers, and slides. Each is compared with the checked lesson, and marked out of date when the lesson changes |
+| **Rules in plain code** | Every version keeps the lesson's sections, order, diagrams and at least 70% of its length, and an easier one must have clearly shorter sentences. Every worksheet task needs an answer with the same number. Slides need questions with one right option. Lost accents are restored from the lesson. A draft that breaks a rule is written once more, and anything still wrong is shown to the teacher |
 | **Word and PowerPoint** | Editable files with teacher notes, credits and alt text. Simple equations stay editable. Those LibreOffice would misread, such as P(A\|B), become pictures |
 
 ## Design decisions
