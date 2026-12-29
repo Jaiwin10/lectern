@@ -181,3 +181,23 @@ def test_frozen_quiz_cannot_change(written):
     assert loop_db.get_quiz(qid)["version_id"] == frozen["version_id"]
     with pytest.raises(quiz.QuizError, match="already been used"):
         quiz.edit(frozen, SECOND)
+
+
+def test_a_true_statement_is_never_kept_as_a_wrong_idea(written, monkeypatch):
+    ideas = ["POST is encrypted", "Independent events do not affect each other", "GET deletes data", "It depends on the server", "A 404 is a crash"]
+
+    def ai(system, prompt, **k):
+        if "collected as wrong ideas" in prompt:
+            assert "2. Independent events" in prompt
+            return {"statements": [{"id": i, "verdict": v} for i, v in enumerate(["false", "true", "false", "off_topic", "false"], 1)]}
+        assert "exactly 5 NEW" in prompt
+        return {"misconceptions": [{"text": t} for t in ideas]}
+    monkeypatch.setattr(llm, "complete_json", ai)
+    quiz.suggest_misconceptions(written["id"])
+    assert [m["text"] for m in loop_db.list_misconceptions(written["id"])] == [ideas[0], ideas[2], ideas[4]]
+
+
+def test_teachers_own_ideas_are_not_second_guessed(written, monkeypatch):
+    quiz.save_misconceptions(written, [{"text": f"My idea number {i}"} for i in range(3)])
+    monkeypatch.setattr(llm, "complete_json", lambda s, p, **k: {"links": []} if "collected as" not in p else pytest.fail("checked the teacher"))
+    assert quiz.suggest_misconceptions(written["id"]) == {"added": 0}

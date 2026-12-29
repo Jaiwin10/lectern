@@ -11,7 +11,7 @@ import httpx
 from . import checks, documents, jobs, llm, locale_data, loop_db, plan_prompts, providers
 from .config import settings
 from .plan_prompts import FORMS, KINDS
-from .quiz import TARGETS, _norm
+from .quiz import SPARE, TARGETS, _norm, really_false
 from .timing import ACTIVE_KINDS, bare
 
 log = logging.getLogger("lectern.planner")
@@ -157,11 +157,13 @@ def find_ideas(lesson: dict[str, Any], plan: dict[str, Any]) -> list[dict[str, A
     except (httpx.HTTPError, ValueError, KeyError) as exc:
         log.warning("ERIC search failed: %s", exc)
         studies = []
-    data = llm.complete_json(plan_prompts.PLANNER_SYSTEM, plan_prompts.ideas_prompt(lesson, kept, studies, need), model=settings.qc_model, temperature=0.3)
+    data = llm.complete_json(plan_prompts.PLANNER_SYSTEM, plan_prompts.ideas_prompt(lesson, kept, studies, need + SPARE), model=settings.qc_model, temperature=0.3)
     by_id = {s["id"]: s for s in studies}
     seen, used = {_norm(m["text"]) for m in kept}, []
-    for idea in data.get("ideas") or []:
-        text = " ".join(str(idea.get("text") or "").split()) if isinstance(idea, dict) else ""
+    offered = [i for i in data.get("ideas") or [] if isinstance(i, dict)]
+    wrong = really_false(lesson, [str(i.get("text") or "") for i in offered])
+    for idea in (i for i, bad in zip(offered, wrong) if bad):
+        text = " ".join(str(idea.get("text") or "").split())
         if len(kept) >= TARGETS or not 5 <= len(text) <= 300 or _norm(text) in seen:
             continue
         seen.add(_norm(text))

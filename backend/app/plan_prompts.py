@@ -73,7 +73,7 @@ STUDENTS: {students}
 PUBLISHED STUDIES ABOUT STUDENTS' MISUNDERSTANDINGS (some may be about other topics; ignore those):
 {studies}
 
-Return exactly {need} wrong ideas, in {language}.
+Return exactly {need} wrong ideas, in {language}, the most important first.
 - "text": the idea as a student would say it, one clearly false statement. Not a topic or a missing skill.
 - It must matter for this objective, and be something a multiple-choice option could reveal.
 - Prefer ideas that a study above reports. Then give "study" and copy into "quote" the exact words (at least 5) from its

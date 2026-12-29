@@ -12,6 +12,7 @@ from . import checks, db, jobs, llm, loop_db, loop_prompts
 from .config import settings
 
 TARGETS = 3
+SPARE = 2  # extra ideas to ask for, because some turn out to be true
 QUESTIONS = 5
 ATTEMPTS = 3
 KEYS = ("A", "B", "C", "D")
@@ -140,6 +141,21 @@ def save_misconceptions(lesson: dict[str, Any], items: list[dict[str, Any]]) -> 
     loop_db.replace_misconceptions(lesson["id"], rows)
 
 
+def really_false(lesson: dict[str, Any], texts: list[str]) -> list[bool]:
+    """Whether each supposed wrong idea is wrong. A true one would have the lesson "correct" something right."""
+    if not texts:
+        return []
+    try:
+        data = llm.complete_json(
+            loop_prompts.CHECK_SYSTEM, loop_prompts.false_prompt(lesson, texts), model=settings.qc_model, temperature=0.1,
+            reason=True, list_key="statements",
+        )
+    except llm.LLMError:
+        return [True] * len(texts)  # the teacher still sees and edits the list
+    said = {str(s.get("id")): s.get("verdict") for s in data.get("statements") or [] if isinstance(s, dict)}
+    return [said.get(str(i), "false") == "false" for i in range(1, len(texts) + 1)]
+
+
 @jobs.handler("misconceptions")
 def suggest_misconceptions(lesson_id: str) -> dict[str, Any]:
     """Keep what the teacher listed, fill up to three, and link each to a passage."""
@@ -149,7 +165,7 @@ def suggest_misconceptions(lesson_id: str) -> dict[str, Any]:
     if need <= 0 and all(m["excerpt"] for m in kept):
         return {"added": 0}
     data = llm.complete_json(
-        loop_prompts.DESIGNER_SYSTEM, loop_prompts.misconceptions_prompt(lesson, kept, max(need, 0)), temperature=0.3
+        loop_prompts.DESIGNER_SYSTEM, loop_prompts.misconceptions_prompt(lesson, kept, need + SPARE if need > 0 else 0), temperature=0.3
     )
     links = {str(x.get("id")): x for x in data.get("links") or [] if isinstance(x, dict)}
     for m in kept:
@@ -158,9 +174,11 @@ def suggest_misconceptions(lesson_id: str) -> dict[str, Any]:
     seen = {_norm(m["text"]) for m in kept}
     sources = {s["id"]: s.get("content") or "" for s in (lesson["research"] or {}).get("web", [])}
     added = 0
-    for item in data.get("misconceptions") or []:
-        if added >= need or not isinstance(item, dict):
-            continue
+    offered = [i for i in data.get("misconceptions") or [] if isinstance(i, dict)] if need > 0 else []
+    wrong = really_false(lesson, [str(i.get("text") or "") for i in offered])
+    for item in (i for i, bad in zip(offered, wrong) if bad):
+        if added >= need:
+            break
         text = " ".join(str(item.get("text") or "").split())
         if len(text) < 5 or _norm(text) in seen:
             continue

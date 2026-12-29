@@ -42,6 +42,24 @@ Return exactly {need} NEW wrong ideas{and_given}.
 Return JSON only:
 {{"misconceptions": [{{"text": "...", "heading": "...", "excerpt": "...", "source_id": "", "source_quote": ""}}]{links_shape}}}"""
 
+FALSE_PROMPT = """These statements were collected as wrong ideas that students hold. A lesson will tell students they are wrong, so a
+statement that is actually true would do harm.
+
+SUBJECT: {title}
+WHAT THE LESSON TEACHES: {objective}
+STUDENTS: {audience}
+
+STATEMENTS:
+{statements}
+
+For each, decide exactly as worded:
+- "false": a specialist would call it wrong, and could say why in one sentence.
+- "true": it is correct, or correct at this level.
+- "off_topic": it may be wrong, but it isn't about what this lesson teaches.
+- "unclear": it is debatable, depends on interpretation, or is too vague to be wrong.
+
+Return JSON only: {{"statements": [{{"id": 1, "verdict": "false", "why": "..."}}]}}"""
+
 QUIZ_PROMPT = """Write a 5-question exit quiz that shows which wrong ideas students still hold after this lesson.
 
 LESSON TITLE: {title}
@@ -170,6 +188,12 @@ def misconceptions_prompt(lesson: dict[str, Any], kept: list[dict[str, Any]], ne
             ". Also find the passage that corrects each of these: " + ", ".join(m["id"] for m in unlinked)
         ) if unlinked else "",
         links_shape=', "links": [{"id": "...", "heading": "...", "excerpt": "..."}]' if unlinked else "",
+    )
+
+
+def false_prompt(lesson: dict[str, Any], texts: list[str]) -> str:
+    return FALSE_PROMPT.format(
+        title=lesson["title"], objective=lesson["objective"], audience=students(lesson), statements="\n".join(f"{i}. {t}" for i, t in enumerate(texts, 1)),
     )
 
 

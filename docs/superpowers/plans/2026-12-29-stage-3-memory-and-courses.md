@@ -34,3 +34,12 @@
 - [x] **4. Word and PowerPoint.** `office.py`: `docx(lesson, text) -> bytes`, `pptx(lesson, slides) -> bytes`. Equations and diagrams as pictures, citations and credits kept, teacher notes in the speaker notes.
 - [x] **5. Courses.** `courses` table, `lessons.course_id`; `courses.py` turns a syllabus into linked lessons. A new lesson knows what was taught before, and opens with a refresher when memory shows a needed idea is still weak.
 - [ ] **6. Live run** on the production stack, documentation, push, and a hand-over to the front-end chat.
+
+## Outcome
+
+- Tasks 1 to 5 are done. 317 tests pass, and the new storage also passes on Postgres.
+- **Seen live:** a four-line syllabus became 14 lessons with sensible prerequisites. After 26 of 60 answers in one class confused P(A|B) with P(B|A), the plan for the next lesson opened with a 5-minute refresher on exactly that. A worksheet, slides, notes and an easier version were made from a real lesson.
+- **Fixed after looking at real output:** LibreOffice read P(A|B) as "A or B", so equations it can't hold are pictures. One supposed misunderstanding was true and another off topic, so each is now checked before a lesson uses it.
+- **Not seen live yet**, because the free allowances ran out: a review quiz, a harder version, and the new check on misunderstandings. They are covered by tests with a scripted AI.
+- Comparing derived material with the lesson hasn't been benchmarked.
+- **Open:** the benchmark has seven of 13 lessons left to measure. Files were viewed in LibreOffice, not in Microsoft Office.
