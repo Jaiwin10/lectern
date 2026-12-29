@@ -13,7 +13,7 @@ import re
 import time
 from typing import Any
 
-from . import checks, db, jobs, llm, prompts
+from . import checks, db, jobs, llm, loop_db, prompts
 from .config import settings
 from .research import ResearchError, run_research
 from .timing import MINUTES, estimate
@@ -308,6 +308,8 @@ def apply_issue(lesson_id: str, layer: str, issue_id: str, use_ai: bool) -> None
         raise FixError("Lesson not found.")
     report, issue = _find_issue(lesson, layer, issue_id)
     content = lesson["content"]
+    if (issue.get("check") or {}).get("ok") is False:
+        raise FixError(f"This repair didn't pass its fact check: {issue['check']['note']} Edit the passage by hand instead.")
     if use_ai:
         revised = llm.complete(prompts.REVISE_SYSTEM, prompts.revise_prompt(content, issue), temperature=0.2)
         revised = normalise_citations(clean_markdown(revised))
@@ -322,7 +324,9 @@ def apply_issue(lesson_id: str, layer: str, issue_id: str, use_ai: bool) -> None
                 "or this recommendation has no direct fix. Try 'Apply with AI' or edit by hand."
             )
         how = "directly"
-    label = "Fact check" if layer == "qc_facts" else "Teaching review"
-    db.save_content(lesson_id, revised, f"{label} {issue_id} applied {how}: {issue['problem'][:80]}", "qc")
+    label = {"qc_facts": "Fact check", "qc_teaching": "Teaching review"}.get(layer, "Classroom repair")
+    version_id = db.save_content(lesson_id, revised, f"{label} {issue_id} applied {how}: {issue['problem'][:80]}", "qc")
     issue["status"] = "applied"
+    if layer == "qc_class" and loop_db.get_quiz(report["quiz_id"]):
+        loop_db.add_repair(report["quiz_id"], issue["misconception_id"], version_id)
     db.update_lesson(lesson_id, **{layer: report})

@@ -1,0 +1,332 @@
+"""HTTP routes for the learning loop."""
+
+from __future__ import annotations
+
+import re
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, HTTPException, Query, UploadFile
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+
+from . import db, export, jobs, llm, loop_db, quiz, repair, results, scan, sheets
+from .config import settings
+
+router = APIRouter(prefix="/api")
+
+MAX_FILES = 100
+MAX_BYTES = 20 * 1024 * 1024
+Key = Literal["A", "B", "C", "D"]
+
+
+# ---------------------------------------------------------------- bodies
+
+class Misconception(BaseModel):
+    id: str | None = None
+    text: str = Field(max_length=2000)
+    excerpt: str | None = Field(None, max_length=10_000)
+
+
+class Misconceptions(BaseModel):
+    items: list[Misconception]
+
+
+class NewQuiz(BaseModel):
+    parent_id: str | None = None
+
+
+class Option(BaseModel):
+    key: Key
+    text: str = Field(max_length=500)
+    correct: bool = False
+    misconception_id: str | None = None
+
+
+class Question(BaseModel):
+    text: str = Field(max_length=2000)
+    options: list[Option]
+    explanation: str = Field("", max_length=2000)
+
+
+class Questions(BaseModel):
+    questions: list[Question]
+
+
+class Totals(BaseModel):
+    totals: dict[str, dict[Literal["A", "B", "C", "D", "blank"], Annotated[int, Field(ge=0, le=5000)]]]
+
+
+class QuizSettings(BaseModel):
+    excluded: list[str] | None = None
+    same_group: bool | None = None
+
+
+class Settle(BaseModel):
+    question_id: str
+    answer: Key | None
+
+
+class Duplicate(BaseModel):
+    keep: bool
+
+
+# ---------------------------------------------------------------- helpers
+
+def _lesson(lesson_id: str) -> dict[str, Any]:
+    lesson = db.get_lesson(lesson_id)
+    if lesson is None:
+        raise HTTPException(404, "Lesson not found.")
+    return lesson
+
+
+def _quiz(quiz_id: str, used: bool = False) -> dict[str, Any]:
+    found = loop_db.get_quiz(quiz_id)
+    if found is None:
+        raise HTTPException(404, "Quiz not found.")
+    if used and not found["frozen_at"]:
+        raise HTTPException(409, "Print or start this quiz before adding answers.")
+    return found
+
+
+def _submit(kind: str, lesson_id: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
+    if not llm.is_configured():
+        raise HTTPException(503, f"No API key is set for {settings.llm_provider}. Add it to .env and restart.")
+    try:
+        return _job(jobs.submit(kind, lesson_id, args))
+    except jobs.Busy as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+def _job(job: dict[str, Any]) -> dict[str, Any]:
+    return {k: job[k] for k in ("id", "lesson_id", "kind", "status", "error", "result")}
+
+
+def _misconceptions(lesson: dict[str, Any]) -> list[dict[str, Any]]:
+    out = []
+    for m in loop_db.list_misconceptions(lesson["id"]):
+        heading, excerpt = quiz.locate(lesson["content"], m["excerpt"])
+        out.append({
+            **{k: m[k] for k in ("id", "text", "origin", "source_id", "excerpt")},
+            "heading": heading or m["heading"], "linked": bool(excerpt),
+        })
+    return out
+
+
+# ---------------------------------------------------------------- jobs and misunderstandings
+
+@router.get("/jobs/{job_id}")
+def job(job_id: str) -> dict[str, Any]:
+    found = jobs.get(job_id)
+    if found is None:
+        raise HTTPException(404, "Job not found.")
+    return _job(found)
+
+
+@router.get("/lessons/{lesson_id}/loop")
+def overview(lesson_id: str) -> dict[str, Any]:
+    lesson = _lesson(lesson_id)
+    return {"misconceptions": _misconceptions(lesson), "quizzes": loop_db.list_quizzes(lesson_id)}
+
+
+@router.put("/lessons/{lesson_id}/misconceptions")
+def save_misconceptions(lesson_id: str, body: Misconceptions) -> list[dict[str, Any]]:
+    lesson = _lesson(lesson_id)
+    if db.is_claimed(lesson_id):
+        raise HTTPException(409, "Wait for the current step to finish.")
+    try:
+        quiz.save_misconceptions(lesson, [i.model_dump() for i in body.items])
+    except quiz.QuizError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return _misconceptions(lesson)
+
+
+@router.post("/lessons/{lesson_id}/misconceptions/suggest", status_code=202)
+def suggest(lesson_id: str) -> dict[str, Any]:
+    _lesson(lesson_id)
+    return _submit("misconceptions", lesson_id)
+
+
+# ---------------------------------------------------------------- quizzes
+
+@router.post("/lessons/{lesson_id}/quizzes", status_code=202)
+def new_quiz(lesson_id: str, body: NewQuiz) -> dict[str, Any]:
+    _lesson(lesson_id)
+    return _submit("quiz", lesson_id, {"parent_id": body.parent_id})
+
+
+@router.get("/quizzes/{quiz_id}")
+def read_quiz(quiz_id: str) -> dict[str, Any]:
+    return _quiz(quiz_id)
+
+
+@router.put("/quizzes/{quiz_id}")
+def edit_quiz(quiz_id: str, body: Questions) -> dict[str, Any]:
+    found = _quiz(quiz_id)
+    if found["frozen_at"]:
+        raise HTTPException(409, "This quiz has already been used, so it can't change. Make a new one instead.")
+    try:
+        quiz.edit(found, [q.model_dump() for q in body.questions])
+    except quiz.QuizError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return _quiz(quiz_id)
+
+
+@router.delete("/quizzes/{quiz_id}", status_code=204)
+def delete_quiz(quiz_id: str) -> Response:
+    _quiz(quiz_id)
+    loop_db.delete_quiz(quiz_id)
+    return Response(status_code=204)
+
+
+@router.post("/quizzes/{quiz_id}/freeze")
+def freeze(quiz_id: str) -> dict[str, Any]:
+    quiz.freeze(_quiz(quiz_id))
+    return _quiz(quiz_id)
+
+
+@router.post("/quizzes/{quiz_id}/sheets")
+def print_sheets(quiz_id: str, count: int = Query(30, ge=1, le=sheets.MAX_SHEETS)) -> Response:
+    """Answer sheets as a PDF. Printing locks the quiz."""
+    quiz.freeze(_quiz(quiz_id))
+    found = _quiz(quiz_id)  # read after locking, so the paper matches what is stored
+    title = _lesson(found["lesson_id"])["title"]
+    return Response(
+        sheets.build_pdf(title, found, count), media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{export.slug(title)}-quiz.pdf"'},
+    )
+
+
+@router.put("/quizzes/{quiz_id}/settings")
+def change_settings(quiz_id: str, body: QuizSettings) -> dict[str, Any]:
+    found = _quiz(quiz_id)
+    fields = body.model_dump(exclude_none=True)
+    if "excluded" in fields:
+        known = {q["id"] for q in found["questions"]}
+        if not set(fields["excluded"]) <= known:
+            raise HTTPException(422, "Unknown question.")
+        fields["excluded"] = sorted(set(fields["excluded"]))
+    if fields:
+        loop_db.update_quiz(quiz_id, **fields)
+    return read_results(quiz_id)
+
+
+# ---------------------------------------------------------------- answers
+
+@router.post("/quizzes/{quiz_id}/scans")
+def upload_scans(quiz_id: str, files: list[UploadFile]) -> dict[str, Any]:
+    """Read photos or scanned PDFs. The files are read in memory and never saved."""
+    _quiz(quiz_id, used=True)
+    if len(files) > MAX_FILES:
+        raise HTTPException(413, f"Upload at most {MAX_FILES} files at a time.")
+    outcomes = []
+    for upload in files:
+        name = upload.filename or "photo"
+        data = upload.file.read(MAX_BYTES + 1)
+        if len(data) > MAX_BYTES:
+            outcomes.append({"file": name, "status": "failed", "message": "This file is over 20 MB."})
+            continue
+        try:
+            images = scan.images_from(name, data)
+        except scan.ScanError as exc:
+            outcomes.append({"file": name, "status": "failed", "message": str(exc)})
+            continue
+        for page, image in enumerate(images, 1):
+            label = f"{name}, page {page}" if len(images) > 1 else name
+            outcomes.append({"file": label, **_store(quiz_id, image)})
+    return {"files": outcomes, "results": read_results(quiz_id)}
+
+
+def _store(quiz_id: str, image: Any) -> dict[str, Any]:
+    try:
+        sheet = scan.read_sheet(image)
+    except scan.ScanError as exc:
+        return {"status": "failed", "message": str(exc)}
+    if sheet.quiz_id != quiz_id:
+        return {"status": "failed", "message": "This sheet belongs to a different quiz, so it wasn't counted."}
+    if not re.fullmatch(r"\d{6}", sheet.sheet_no):
+        return {"status": "failed", "message": "The sheet number couldn't be read. Retake the photo."}
+    row = loop_db.add_response(quiz_id, sheet.sheet_no, sheet.answers, sheet.review)
+    if row["status"] == "duplicate":
+        message = f"Sheet {sheet.sheet_no} was already added. Tell us if it's a repeat photo or a photocopied sheet."
+    elif sheet.review:
+        message = f"{len(sheet.review)} unclear answer(s) to check."
+    else:
+        message = ""
+    return {"status": "duplicate" if row["status"] == "duplicate" else "check" if sheet.review else "read", "message": message}
+
+
+@router.put("/quizzes/{quiz_id}/totals")
+def save_totals(quiz_id: str, body: Totals) -> dict[str, Any]:
+    """Typed counts, for answers that weren't photographed. They add to the scanned sheets."""
+    found = _quiz(quiz_id, used=True)
+    if not set(body.totals) <= {q["id"] for q in found["questions"]}:
+        raise HTTPException(422, "Unknown question.")
+    loop_db.update_quiz(quiz_id, totals=body.totals)
+    return read_results(quiz_id)
+
+
+@router.post("/quizzes/{quiz_id}/responses/{response_id}/settle")
+def settle(quiz_id: str, response_id: str, body: Settle) -> dict[str, Any]:
+    if not loop_db.settle(response_id, quiz_id, body.question_id, body.answer):
+        raise HTTPException(404, "That answer is already settled.")
+    return read_results(quiz_id)
+
+
+@router.post("/quizzes/{quiz_id}/responses/{response_id}/duplicate")
+def decide_duplicate(quiz_id: str, response_id: str, body: Duplicate) -> dict[str, Any]:
+    """keep=true: a photocopied sheet from another student. keep=false: the same sheet twice."""
+    if not loop_db.decide_duplicate(response_id, quiz_id, body.keep):
+        raise HTTPException(404, "That sheet is already decided.")
+    return read_results(quiz_id)
+
+
+@router.delete("/quizzes/{quiz_id}/responses/{response_id}")
+def remove_response(quiz_id: str, response_id: str) -> dict[str, Any]:
+    if not loop_db.delete_response(response_id, quiz_id):
+        raise HTTPException(404, "Sheet not found.")
+    return read_results(quiz_id)
+
+
+# ---------------------------------------------------------------- results
+
+@router.get("/quizzes/{quiz_id}/results")
+def read_results(quiz_id: str) -> dict[str, Any]:
+    found = _quiz(quiz_id)
+    lesson = _lesson(found["lesson_id"])
+    responses = loop_db.list_responses(quiz_id)
+    analysis = results.analyse(found, results.tally(found, responses, found["totals"]))
+    live = {m["id"]: m for m in loop_db.list_misconceptions(lesson["id"])}
+    for f in analysis["findings"]:
+        heading, excerpt = repair.current_link(lesson["content"], f, live)
+        f.update(linked=bool(excerpt), heading=heading or f["heading"], excerpt=excerpt or f["excerpt"])
+    comparison = None
+    if found["parent_id"]:
+        first = _quiz(found["parent_id"])
+        comparison = results.compare(
+            repair.current_results(first), analysis, loop_db.repaired_ids(first["id"]), found["same_group"]
+        )
+    counted = [r for r in responses if r["status"] == "counted"]
+    return {
+        "quiz_id": quiz_id,
+        **analysis,
+        "sheets": len(counted),
+        "totals": found["totals"],
+        "excluded": found["excluded"],
+        "to_settle": [
+            {"response_id": r["id"], "sheet_no": r["sheet_no"], "question_id": qid, **item}
+            for r in counted for qid, item in sorted(r["review"].items())
+        ],
+        "duplicates": [
+            {"response_id": r["id"], "sheet_no": r["sheet_no"], "answers": r["answers"]}
+            for r in responses if r["status"] == "duplicate"
+        ],
+        "comparison": comparison,
+    }
+
+
+@router.post("/quizzes/{quiz_id}/repair", status_code=202)
+def start_repair(quiz_id: str) -> dict[str, Any]:
+    found = _quiz(quiz_id, used=True)
+    if not any(f["flagged"] for f in repair.current_results(found)["findings"]):
+        raise HTTPException(422, "No misunderstanding was common enough to need a repair.")
+    return _submit("repair", found["lesson_id"], {"quiz_id": quiz_id})
