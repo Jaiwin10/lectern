@@ -11,6 +11,7 @@ import hashlib
 import logging
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from . import agent, checks, db, jobs, llm, loop_db, planner, prompts, timing, verify
@@ -207,13 +208,7 @@ def _draft(lesson: dict[str, Any]) -> None:
     # Models often write short. Expand only the thin sections, once.
     measured = timing.of(lesson, text)
     if measured["estimated_total"] < lesson["minutes"] * (1 - timing.SLACK) and prompts.thin_sections(measured):
-        try:
-            longer = expand_sections(lesson, text, measured)
-        except llm.LLMError as exc:
-            log.warning("length pass failed, keeping first draft: %s", exc)
-            longer = None
-        if longer and timing.of(lesson, longer)["words"] > measured["words"]:
-            text = longer
+        text = expand_sections(lesson, text, measured)
     text = place_pictures(text, research.get("images") or [])
     note = "AI draft" if not lesson["content"] else "AI draft (regenerated; earlier text kept in history)"
     db.save_content(lesson["id"], text, note, "ai")
@@ -241,22 +236,31 @@ def section_bodies(text: str) -> dict[str, tuple[str, str]]:
     return out
 
 
-def expand_sections(lesson: dict[str, Any], text: str, measured: dict[str, Any]) -> str | None:
+def expand_sections(lesson: dict[str, Any], text: str, measured: dict[str, Any]) -> str:
+    """Rewrite each thin section on its own. Models follow a length for one section far better than for several."""
     bodies = section_bodies(text)
-    data = llm.complete_json(prompts.WRITER_SYSTEM, prompts.expand_prompt(lesson, text, measured, bodies), temperature=0.4)
-    by_line = {line.lower(): clean for clean, (line, _) in bodies.items()}
-    changed = text
-    for item in data.get("sections", []):
-        if not isinstance(item, dict):
-            continue
-        heading = re.sub(r"^#+\s*", "", str(item.get("heading", ""))).strip().lower()
-        clean = by_line.get(heading) or next((c for c in bodies if c.lower() in heading), None)
-        body = repair_tables(normalise_citations(str(item.get("body", "")))).strip()
-        if not clean or len(body) < len(bodies[clean][1].strip()):
-            continue  # unknown section, or the rewrite is shorter: keep the original
+
+    def rewrite(section: dict[str, Any]) -> tuple[str, str] | None:
+        clean = section["heading"]
         line, old = bodies[clean]
-        changed = changed.replace(f"## {line}{old}", f"## {line}\n{body}\n\n", 1)
-    return changed if changed != text else None
+        try:
+            answer = llm.complete(prompts.WRITER_SYSTEM, prompts.expand_prompt(lesson, section, line, old, measured), temperature=0.4)
+        except llm.LLMError as exc:
+            log.warning("could not expand %r, keeping it: %s", clean, exc)
+            return None
+        found = section_bodies("\n" + repair_tables(normalise_citations(answer.strip())))
+        body = (found.get(clean) or next(iter(found.values()), ("", "")))[1].strip()
+        # Keep the original if the rewrite is no longer, or runs far past its time.
+        if len(found) > 1 or not len(old.strip()) < len(body) or timing.estimate(f"## x\n{body}", wpm=measured["wpm"])["estimated_total"] > section["planned"] * 1.4 + 1:
+            return None
+        return clean, body
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        done = [r for r in pool.map(rewrite, prompts.thin_sections(measured)) if r]
+    for clean, body in done:
+        line, old = bodies[clean]
+        text = text.replace(f"## {line}{old}", f"## {line}\n{body}\n\n", 1)
+    return text
 
 
 def _normalise_issues(raw: list[Any], prefix: str) -> list[dict[str, Any]]:

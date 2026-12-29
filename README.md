@@ -21,15 +21,15 @@ cp .env.example .env        # then paste your key into GEMINI_API_KEY
 ./start.sh                  # installs dependencies, builds the UI, starts the server
 ```
 
-Open **http://localhost:8420**. Click **Try an example: HTTP requests**, then **Research and write**. A full run takes about one to two minutes.
+Open **http://localhost:8420**. Click **Try an example: HTTP requests**, then **Research and write**. A full run takes a few minutes. Most of it is careful searching and checking.
 
 | Setting in `.env` | Needed? | What it does |
 |---|---|---|
 | `GEMINI_API_KEY` (or `OPENAI_API_KEY`) | **Yes**, one of them | Writer and reviewers. Set `LLM_PROVIDER` to match. `ollama` runs fully locally. |
-| `TAVILY_API_KEY` | Recommended (free tier) | Full web search. Without it, research uses MDN Web Docs and Wikipedia only. |
+| `TAVILY_API_KEY` | Recommended (free tier) | Searches the open web as well as the built-in free sources. |
 | `GOOGLE_API_KEY` | Optional | YouTube Data API (durations, views) and Google Books. Without it, YouTube search with oEmbed checks and Open Library are used. |
 | `QC_MODEL` | Optional | A different model for the two reviewers than for the writer. |
-| `LLM_REQUESTS_PER_MINUTE` | Optional | Pace requests to stay inside free-tier limits (5 for free Gemini). |
+| `LLM_REQUESTS_PER_MINUTE` | Optional | Pace requests to stay inside free-tier limits (about 10 for free Gemini). |
 
 To run the tests: `cd backend && .venv/bin/python -m pytest`. Set `TEST_DATABASE_URL` to run them on Postgres.
 
@@ -42,33 +42,49 @@ To develop the frontend with hot reload: run `./start.sh`, then `cd frontend && 
 ## How it works
 
 ```
- title + objective
-        │
+ title + objective + level + length + language      your textbook or notes (optional)
+        │                                                     │
+        ▼                                                     │
+ 1. Plan        sections and minutes, content forms, questions that need evidence,
+        │       wrong ideas students hold (from published studies where possible)
+        ▼                                                     │
+ 2. Research    search ─► judge what is covered ─► search again only for gaps ◄┘
+        │       at most 3 rounds; stops if reliable evidence is too thin
         ▼
- ┌─────────────┐   Tavily ─or─ MDN + Wikipedia        (web pages, rated by publisher tier)
- │ 1. Research │   Google Books ─or─ Open Library     (books)
- └─────────────┘   YouTube API ─or─ search page  ──►  oEmbed check (the video must exist)
-        │
-        ▼
- ┌─────────────┐   One LLM call writes the lesson from the sources, citing [S1] [B1] [V1].
- │ 2. Draft    │   If it measures under 40 min, only the thin sections are expanded (one more call).
- └─────────────┘
-        │
+ 3. Draft       written from the plan and evidence; every claim checked and
+        │       corrected before you see it (the first version stays in History)
         ├──────────────────────────────┐
         ▼                              ▼
- ┌──────────────────┐        ┌──────────────────────┐
- │ 3. QC 1: facts   │        │ 4. QC 2: teaching    │   Separate prompts and roles.
- │ sees the sources │        │ never sees sources   │   Neither sees the other's report.
- │ + 7 automated    │        │ + 9 automated checks │
- │   checks         │        │   (timing, quiz …)   │
- └──────────────────┘        └──────────────────────┘
-        │                              │
+ 4. Fact check                  5. Teaching review
+    every claim, section           never sees the sources
+    by section
         └──────────────┬───────────────┘
                        ▼
-     Review · edit · apply/dismiss fixes · preview · export (.zip / .md / .html)
+     Review · edit · export · exit quiz · results · repair
 ```
 
-Each step stores its own result in the database. If a step fails, it shows the error and a **Retry this step** button, and nothing before it is lost.
+Each step stores its own result in the database. If a step fails, it shows the error and can be retried, and nothing before it is lost.
+
+### Any subject, level and country
+
+- **Subject.** The plan picks what an expert teacher would use: equations, worked steps, code, diagrams, timelines, original documents, cases, data, experiments, debates or credited pictures.
+- **Level.** Six levels described by age, not grade. Each sets the reading pace, sentence style and how much time goes to reading instead of doing.
+- **Length.** 20 to 120 minutes, and the text is measured against it.
+- **Language.** 12 languages that can be written, searched, timed and printed. More follow when all four work.
+- **Country.** If the right answer depends on the country, as in law, Lectern asks.
+
+### Where facts come from
+
+| Source | Used for |
+|---|---|
+| **Your upload** (PDF, Word, PowerPoint, text) | First choice, cited by page. Private, and only its text is kept |
+| **OpenAlex** | Published research. Retracted papers are excluded |
+| **ERIC** | Studies of what students misunderstand |
+| **Wikipedia**, in the lesson's language | Background and definitions |
+| **MDN** | Web development |
+| **Tavily** (optional key) | Official and educational pages on the open web |
+
+Ratings come from a fixed, readable list that recognises government and university addresses worldwide. The AI never sets a rating.
 
 ### The two QC layers
 
@@ -76,8 +92,8 @@ Each step stores its own result in the database. If a step fails, it shows the e
 |---|---|---|
 | **Role in the prompt** | Skeptical fact-checker who did not write the lesson | Senior instructional designer reviewing a colleague's lesson |
 | **Input** | Lesson + full source excerpts | Lesson + objective + measured timing (no sources) |
-| **LLM judges** | 10–15 key claims, each as *supported / well established / unsupported / misleading / incorrect*, with source IDs. Also relevance and reliability of each source, and gaps and inconsistencies | Coverage of each part of the objective and whether learners *practise* it. 8-point rubric (1–5). Strengths |
-| **Automated checks** | Every citation exists. Breadth of sources. Weak sources cited. Explanation sections without citations. Unverified links. YouTube links verified | Planned time adds up to 45. Measured time within 40–50. Activity, quiz and recap present. Quiz size and answer key. Every objective term covered. Readability (Flesch) |
+| **LLM judges** | Every factual claim, section by section, each as *supported / well established / unsupported / misleading / incorrect*, with source IDs. Also relevance and reliability of each source, and gaps and inconsistencies | Coverage of each part of the objective and whether learners *practise* it. 8-point rubric (1–5). Strengths |
+| **Automated checks** | Every citation exists. Breadth of sources. Weak sources cited. Explanation sections without citations. Unverified links. YouTube links verified | Planned time adds up to the lesson length. Measured time is within 11% of it. Student work, check and recap present. Quiz size and answer key. Every objective term covered. Readability for the level (English) |
 | **Output** | Separate report with issues and ready-to-apply fixes | Separate report with issues and ready-to-apply fixes |
 
 Each issue quotes the exact passage and proposes replacement text, so **Apply change** is a direct text replacement with no extra AI call. If the instructor has since edited that passage, **Apply with AI** makes the change with one targeted call. Every applied fix, edit and draft is saved as a version, and any version can be restored.
@@ -102,10 +118,10 @@ Each issue quotes the exact passage and proposes replacement text, so **Apply ch
 - **Real research, not model memory.** The writer only sees text that was actually fetched, and must cite it by ID. This lets QC 1 check claims against evidence instead of asking the model whether its own text sounds right.
 - **Source reliability uses a fixed list, not the LLM.** Publisher tiers (standards and official docs → established references → tutorials → unrated → blogs) live in `backend/app/sources.py`. Anyone can read why a source got its rating, and the result is the same on every run. QC 1 then adds its own judgement on top.
 - **Videos are verified.** A video is only offered to the writer if YouTube's oEmbed endpoint confirms it exists. Videos labelled as another language are filtered out. QC 1 fails any YouTube link in the lesson that research did not verify.
-- **The 45 minutes are measured, not just claimed.** `timing.py` reads each `## Section (N min)` heading and estimates real time: 130 wpm study reading, 8 s per code line, 30 s per code block or table, with activities counted at their planned time. In testing, the writer often produced lessons that measured about 35 minutes. That is why the draft step includes a length pass that rewrites only the thin sections.
+- **Time is measured, not just claimed.** `timing.py` reads each `## Section (N min)` heading and estimates real time at the level's reading pace, plus time for code, tables, equations and pictures. Student work counts at its planned time.
 - **Two independent reviewers.** Different roles, different inputs, no access to each other's output, and optionally a different model (`QC_MODEL`). This keeps the reviews from being the writer marking its own work.
 - **Fixes that apply without AI.** Reviewers must quote the exact passage. The tool finds it even if whitespace or quote styles differ, and replaces it. This is fast, uses no extra AI calls, and is reproducible.
-- **Low call count.** A lesson takes 3–4 LLM calls (draft, an optional length pass, QC 1, QC 2). Research uses no LLM calls. This keeps the tool usable on free API tiers.
+- **Each model has a job.** The strongest model writes. A fast one plans, judges sources and checks claims, about 15 to 20 short calls per lesson. Workers share one queue so they stay inside provider limits.
 - **Nothing is lost.** Every draft, save, applied fix and restore is a row in `versions`. Unsaved editor text is also kept in the browser and offered back after a refresh. Steps that were cut off by a server restart are marked as failed and can be retried.
 
 ## Error handling
@@ -114,7 +130,7 @@ Each issue quotes the exact passage and proposes replacement text, so **Apply ch
 |---|---|
 | Empty or too-short title or objective | Checked in the form and again on the server, with a message next to the field |
 | No API key | The form explains which key is missing. Nothing is queued |
-| Rate limit, 5xx error or timeout from the LLM | Up to 4 attempts with backoff (respects `Retry-After`), then a readable error and **Retry** |
+| Rate limit, 5xx error or timeout from the LLM | Up to 7 attempts with growing waits (respects `Retry-After`), then a readable error and **Retry** |
 | Truncated, empty or non-JSON model output | Rejected with a clear message. JSON gets one automatic repair attempt |
 | A research provider fails | Falls back to the next provider and records a note on the Sources tab |
 | Server stopped mid-run | Interrupted steps become *failed: retry this step* on the next start |
@@ -125,12 +141,17 @@ Each issue quotes the exact passage and proposes replacement text, so **Apply ch
 ```
 backend/app/
   main.py        API routes, health check, serves the built UI
-  pipeline.py    the four steps, retries, length pass, applying fixes
-  research.py    Tavily / MDN / Wikipedia / Google Books / Open Library / YouTube
-  sources.py     publisher reliability tiers
+  planner.py     the topic plan (plan_prompts.py)
+  agent.py       the research agent
+  providers.py   Wikipedia, OpenAlex, ERIC, Commons pictures
+  research.py    MDN, Tavily, books, YouTube
+  documents.py   uploads and passage search (library_api.py)
+  verify.py      checks every claim
+  pipeline.py    runs the steps, retries, applies fixes
+  sources.py     source ratings; locale_data.py has levels and languages
   prompts.py     writer, QC 1, QC 2 and revision prompts
   checks.py      automated QC checks and exact-passage matching
-  timing.py      45-minute budget measurement
+  timing.py      measures lessons against their planned time
   export.py      Markdown, HTML and ZIP exports
   llm.py         Gemini / OpenAI / Ollama over plain HTTP
   loop_api.py    routes for the learning loop
@@ -142,6 +163,7 @@ backend/app/
   jobs.py        background jobs on threads or Celery (worker.py)
   schema.py      tables; db.py and loop_db.py read and write them
 backend/migrations/  database changes, applied on start
+backend/evals/   benchmark for the fact checker
 backend/tests/   offline tests
 frontend/src/    React + TypeScript UI
 docs/            fact-verification notes and demo script
@@ -156,11 +178,12 @@ See [docs/FACT_VERIFICATION.md](docs/FACT_VERIFICATION.md) for the key facts in 
 
 ## Known limitations
 
-- Without a Tavily key, research is limited to MDN and Wikipedia. That works well for web topics and less well for others. For example, the Git lesson could not reach git-scm.com, and QC 1 correctly flagged citations whose source did not contain the cited detail.
+- Without a Tavily key, research uses encyclopedias and paper abstracts, not the open web. Uploading your own material gives the best results.
+- Free Gemini keys may allow only about 20 requests a day to the stronger models.
 - Reviewers are LLMs and can be wrong. Their findings are recommendations for the instructor, not automatic edits.
 - Timing is an estimate based on reading speed. Instructor-led delivery will vary.
 
 ## Acknowledgements
 
 Open-source libraries: FastAPI, Uvicorn, SQLAlchemy, Alembic, Celery, OpenCV, ReportLab, pypdfium2, Pillow, httpx, python-dotenv, Python-Markdown, pytest, React, React Router, react-markdown, remark-gfm, Vite, and the Source Serif 4, IBM Plex Sans and IBM Plex Mono typefaces (via Fontsource, SIL Open Font License) and DejaVu Sans.
-Data sources: Tavily, MDN Web Docs (CC-BY-SA), Wikipedia (CC BY-SA), Google Books, Open Library, YouTube.
+Data sources: Tavily, MDN Web Docs (CC-BY-SA), Wikipedia (CC BY-SA), OpenAlex (CC0), ERIC, Wikimedia Commons (credited per picture), Google Books, Open Library, YouTube.

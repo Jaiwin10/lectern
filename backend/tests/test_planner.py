@@ -14,7 +14,7 @@ RAW = {
         {"title": "Comprueba", "kind": "check", "minutes": 5, "covers": "d"},
         {"title": "Resumen", "kind": "recap", "minutes": 2, "covers": "e"},
     ],
-    "needs": [{"question": "Where?", "queries": ["cloroplasto"]}, {"question": "Why?", "queries": []}], "country_matters": True, "country_note": "Exam boards differ.",
+    "needs": [{"question": "Where?", "queries": ["cloroplasto"]}, {"question": "Why?", "queries": []}, {"question": "What limits it?", "queries": ["a"]}, {"question": "What does it make?", "queries": ["b"]}], "country_matters": True, "country_note": "Exam boards differ.",
 }
 
 
@@ -29,7 +29,7 @@ def test_minutes_always_add_up(minutes, share):
     fitted = planner.fit_minutes(copy.deepcopy(RAW["sections"]), minutes, share)
     assert sum(s["minutes"] for s in fitted) == minutes and min(s["minutes"] for s in fitted) >= 1
     reading = sum(s["minutes"] for s in fitted if s["kind"] in ("hook", "explain", "recap"))
-    assert reading <= round(minutes * (share + 0.08)) + 1  # reading never crowds out doing
+    assert reading <= round(minutes * (share + 0.05)) + 1  # reading never crowds out doing
 
 
 def test_plan_is_cleaned(school, monkeypatch):

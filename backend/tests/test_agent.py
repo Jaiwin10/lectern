@@ -66,15 +66,25 @@ def test_searches_again_only_for_gaps(world):
 
 
 def test_stops_at_the_budget(world):
-    gap = {"id": "N2", "sources": [], "status": "none", "missing": "x"}
+    gap = {"id": "N2", "sources": ["K1"], "status": "partial", "missing": "x"}
     world.verdicts = [[full("N1", "K1", "K2", "K3"), {**gap, "queries": [f"new {i}"]}] for i in range(9)]
     r = agent.run(LESSON, PLAN)
-    assert len(r["trace"]) == agent.MAX_ROUNDS and r["coverage"][1]["status"] == "none"
+    assert len(r["trace"]) == agent.MAX_ROUNDS and r["coverage"][1]["status"] == "partial"
 
 
 def test_made_up_source_keys_are_ignored(world):
-    world.verdicts = [[full("N1", "K1", "K2", "K3"), full("N2", "K99")]] + [[full("N1", "K1", "K2", "K3"), full("N2", "K99")]]
-    assert agent.run(LESSON, PLAN)["coverage"][1]["status"] == "none"
+    world.verdicts = [[full("N1", "K1", "K2", "K3"), full("N2", "K99")]]
+    with pytest.raises(agent.ThinEvidence, match="1 of the 2 questions.*What limits the rate") as stopped:
+        agent.run(LESSON, PLAN)
+    assert stopped.value.found["coverage"][1]["status"] == "none"
+
+
+def test_spare_searches_are_used_before_giving_up(world):
+    plan = {**PLAN, "needs": [PLAN["needs"][0], {**PLAN["needs"][1], "queries": ["nothing", "limiting factors"]}]}
+    world.pages["chloroplast"].append(page("E"))
+    world.verdicts = [[full("N1", "K1", "K2", "K3"), full("N2")], [full("N1", "K1", "K2", "K3"), full("N2", "K4")]]
+    agent.run(LESSON, plan)
+    assert world.asked == ["chloroplast", "nothing", "limiting factors"]
 
 
 def test_thin_evidence_stops_unless_accepted_or_uploaded(world, monkeypatch):
@@ -129,3 +139,11 @@ Smith."""
     text = providers._plain(raw)
     assert "Integration uses the rule for products." in text and "$\\int u\\,dv$" in text and "Formula" in text
     assert not any(x in text for x in ("Smith", "thumb", "hidden", "cell", "{{"))
+
+
+def test_long_articles_are_read_quickly():
+    import time
+    raw = "'''Plants''' use [[light|sunlight]]<ref>x</ref> in <math>E</math> and [[File:a.png|thumb|a [[b]] c]] more.\n\n" * 1500
+    started = time.monotonic()
+    text = providers._plain(raw)
+    assert time.monotonic() - started < 3 and text.count("use sunlight in $E$ and") == 1500 and "thumb" not in text

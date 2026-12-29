@@ -32,6 +32,7 @@ class _Retryable(Exception):
         self.retry_after = retry_after
 
 
+ATTEMPTS = 7  # about 3 minutes of patience: overloaded models usually recover, and jobs run in the background
 _RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
 def _throttle(model: str) -> None:
     """Space out requests to a model. Provider limits are per model."""
@@ -180,7 +181,7 @@ def complete(
         raise LLMError(f"No API key is set for {provider}. Add it to .env and restart the server.")
     model = model or settings.llm_model
     last: Exception | None = None
-    for attempt in range(4):
+    for attempt in range(ATTEMPTS):
         _throttle(model)
         try:
             started = time.monotonic()
@@ -193,9 +194,17 @@ def complete(
         except _Retryable as exc:
             last = exc
             log.warning("%s failed, attempt %d: %s", model, attempt + 1, exc)
-            if attempt < 3:
+            if attempt < ATTEMPTS - 1:
                 time.sleep(min(exc.retry_after or 4 * (attempt + 1) ** 2, 45))
-    raise LLMError(f"{provider} kept failing after 4 attempts ({last}). Wait a minute and retry.")
+    raise LLMError(f"{provider} kept failing after {ATTEMPTS} attempts ({last}). The model may be overloaded. Retry in a few minutes.")
+
+
+# LaTeX commands whose first letter also makes a JSON escape: \\frac would otherwise become a form feed + "rac".
+_LATEX = re.compile(
+    r"(?<!\\)\\(?=(?:frac|forall|flat|times|theta|tan|text\w*|to|tfrac|tau|triangle\w*|top|beta|bar|begin|binom|bmod|boxed|big\w*|bullet|"
+    r"nabla|neq|notin|rho|right\w*|rangle|rm|rfloor|rceil|bf|bot|backslash)(?![a-z]))"
+)
+_BAD_ESCAPE = re.compile(r'(?<!\\)((?:\\\\)*)\\(?!["\\/bfnrtu])')
 
 
 def parse_json(text: str) -> dict[str, Any]:
@@ -204,7 +213,7 @@ def parse_json(text: str) -> dict[str, Any]:
         if not candidate:
             continue
         try:
-            value = json.loads(candidate)
+            value = json.loads(_BAD_ESCAPE.sub(r"\1\\\\", _LATEX.sub(r"\\\\", candidate)), strict=False)
         except ValueError:
             continue
         if isinstance(value, dict):

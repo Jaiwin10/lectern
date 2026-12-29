@@ -82,7 +82,7 @@ class Script:
         if "wrong ideas students most often hold" in prompt:
             return {"ideas": [{"text": f"Idea falsa {i}", "study": "", "quote": ""} for i in range(3)]}
         if "Decide what they can support" in prompt:
-            return {"needs": [{"id": n, "sources": ["K1", "K2", "K3"], "status": "full"} for n in ("N1", "N2")]}
+            return {"needs": [{"id": n, "sources": ["K1", "K2", "K3"], "status": "full"} for n in ("N1", "N2", "N3", "N4")]}
         if "Check EVERY factual claim" in prompt:
             self.checks += 1
             claims = [("ok", "supported", GOOD, "")] if GOOD in prompt.split("PASSAGE:")[1] else []
@@ -91,11 +91,11 @@ class Script:
             return reply(*claims)
         if "as a whole" in prompt:
             return {"summary": "Fine.", "source_review": [], "gaps": []}
-        if "sections" in prompt and "FULL LESSON FOR CONTEXT" in prompt:
-            return {"sections": []}
         return {"summary": "Good.", "coverage": [], "rubric": [{"dimension": "Clarity", "score": 4}], "strengths": [], "issues": []}
 
     def text(self, system, prompt, **_):
+        if "One section of your lesson" in prompt:
+            return f"## {SECTIONS[1]} (14 min)\nMás corto."
         assert "in Spanish" in prompt and "Idea falsa 1" in prompt and "sources S1" in prompt
         body = f"{GOOD} {BAD} " + "La planta usa la luz para hacer glucosa. " * 60
         return "# Fotosíntesis\n\n" + "\n\n".join(f"## {t}\n{body}" for t in SECTIONS)
@@ -159,3 +159,26 @@ def test_upload_and_read_a_page(client):
     assert r.headers["content-type"].startswith("text/plain") and "glucose" in r.text
     assert client.post("/api/documents", files={"file": ("a.exe", b"MZ")}).status_code == 422
     assert client.delete(f"/api/documents/{doc['id']}").status_code == 204
+
+
+def test_thin_sections_are_expanded_with_code_and_equations_intact(monkeypatch):
+    text = "# T\n\n## A (10 min)\nShort.\n\n## B (5 min)\nKeep me.\n"
+    longer = "Here you go:\n\n## A (10 min)\nLonger $\\frac{1}{2}$ text.\n\n```py\nprint(\"a\\n\")\n```"
+    asked = []
+
+    def write(system, prompt, **k):
+        asked.append(prompt)
+        return longer if "## A (10 min)" in prompt else "## B (5 min)\nNo."
+    monkeypatch.setattr(llm, "complete", write)
+    lesson = {**LESSON, "content": text, "minutes": 15, "plan": None, "level": ""}
+    out = pipeline.expand_sections(lesson, text, pipeline.timing.of(lesson))
+    assert "\\frac{1}{2}" in out and 'print("a\\n")' in out and "Keep me." in out and "Here you go" not in out
+    assert len(asked) == 2 and "about 1235 words" in " ".join(asked)
+    longer = "## A (10 min)\n" + "far too long " * 1500
+    assert pipeline.expand_sections(lesson, text, pipeline.timing.of(lesson)) == text
+
+
+def test_json_keeps_latex_and_raw_newlines():
+    raw = '{"fix": "Use $\\frac{a}{b} \\times \\sin x$ and\nnew line\\nescaped, \\\\alpha", "ok": "tab\\tend"}'
+    data = llm.parse_json(raw)
+    assert data["fix"] == "Use $\\frac{a}{b} \\times \\sin x$ and\nnew line\nescaped, \\alpha" and data["ok"] == "tab\tend"

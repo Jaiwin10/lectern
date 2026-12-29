@@ -4,27 +4,27 @@ from __future__ import annotations
 
 LEVELS: dict[str, dict] = {
     "primary": {
-        "label": "Primary (ages 8 to 11)", "wpm": 80, "reading_share": 0.35, "ease": 70,
+        "label": "Primary (ages 8 to 11)", "wpm": 80, "reading_share": 0.3, "ease": 70,
         "style": "Very short sentences and everyday words. One idea at a time. Examples from home, school, food, animals and games.",
     },
     "lower_secondary": {
-        "label": "Lower secondary (ages 11 to 14)", "wpm": 100, "reading_share": 0.4, "ease": 60,
+        "label": "Lower secondary (ages 11 to 14)", "wpm": 100, "reading_share": 0.33, "ease": 60,
         "style": "Short sentences. Introduce each technical word with a plain meaning and an everyday example.",
     },
     "upper_secondary": {
-        "label": "Upper secondary (ages 15 to 18)", "wpm": 115, "reading_share": 0.45, "ease": 50,
+        "label": "Upper secondary (ages 15 to 18)", "wpm": 115, "reading_share": 0.38, "ease": 50,
         "style": "Clear, direct explanations with correct subject vocabulary. Show the reasoning, not only the result.",
     },
     "undergraduate": {
-        "label": "Undergraduate", "wpm": 130, "reading_share": 0.55, "ease": 40,
+        "label": "Undergraduate", "wpm": 130, "reading_share": 0.45, "ease": 40,
         "style": "Precise subject vocabulary, defined once. State assumptions, conditions and limits of each claim.",
     },
     "postgraduate": {
-        "label": "Postgraduate", "wpm": 140, "reading_share": 0.55, "ease": 25,
+        "label": "Postgraduate", "wpm": 140, "reading_share": 0.5, "ease": 25,
         "style": "Assume undergraduate knowledge. Discuss evidence, method and points where experts disagree.",
     },
     "adult": {
-        "label": "Adult or professional learners", "wpm": 130, "reading_share": 0.45, "ease": 45,
+        "label": "Adult or professional learners", "wpm": 130, "reading_share": 0.38, "ease": 45,
         "style": "Practical and respectful. Start from tasks learners face at work or in daily life.",
     },
 }

@@ -81,9 +81,12 @@ Before the first section write "# {title}", then three lines, with these labels 
 **Before you start:** <what students need to know or have>
 
 What each kind of section contains:
+- Correct wrong ideas in natural, varied sentences. Don't announce them with a stock phrase such as "Some students think".
+- A diagram must show at least three connected steps or parts, and only if it makes something clearer than words do.
 - hook: a concrete situation, puzzle or surprising fact that makes the question matter. End with the question the lesson answers.
 - explain: the idea, why it is so, at least one concrete example, and how it differs from what it is confused with.
-- example: one realistic worked example, step by step, with the reason for each step.
+- example: one realistic worked example, step by step, with the reason for each step. Choose one that needs every step of
+  the method, never a lucky case that ends early. Recheck each value.
 - practice: 3 to 5 tasks of rising difficulty, then "### " and the word for Answers, with every answer worked out.
 - activity: numbered steps students follow, what they need, what they should notice, and how they check it. They must DO what
   the objective says. Include a version for a class with no computers or equipment.
@@ -102,31 +105,32 @@ Return only the Markdown lesson."""
 
 # ---------------------------------------------------------------- length pass
 
-EXPAND_PROMPT = """You wrote the lesson below. Some sections have too little material for their planned time.
-Rewrite ONLY the sections listed, in {language}.
+EXPAND_PROMPT = """One section of your lesson has too little material for its {planned:g} minutes. Rewrite it in {language}.
 
-LESSON TITLE: {title}
-LEARNING OBJECTIVE: {objective}
+LESSON: {title}
+OBJECTIVE: {objective}
+STUDENTS: {audience}
 
-SECTIONS TO EXPAND (current text included):
-{sections}
+THE SECTION NOW ({words} words):
+<<<
+## {heading}
+{body}
+>>>
 
-How to expand each section:
-- Keep what is there and add depth that suits the subject: another concrete example, the reasoning
-  behind a step, a comparison, a common mistake and how to spot it, or a case where the idea stops applying.
-- Reach the target word count given for each section. Do not pad or repeat yourself.
-- Cite the sources below the same way ([S1]). Add nothing the sources or standard knowledge
-  do not support. Do not add new ## headings.
+Write a fuller version of about {target} words. Keep what is good and add depth a teacher would value:
+- a second concrete example that differs from the first in an instructive way,
+- the reasoning behind a step or rule, not only the step,
+- a comparison with what it is easily confused with, or a case where the idea stops applying,
+- a question to put to the class, with the answer to listen for.
+Don't pad, repeat yourself, or repeat other sections. Recheck every value and calculation.
+Cite the sources the same way ([S1]) and only for what they say. Add nothing the sources or standard knowledge don't support.
+
+THE LESSON'S SECTIONS: {outline}
 
 SOURCES:
 {sources}
 
-FULL LESSON FOR CONTEXT (do not return it):
-<<<LESSON
-{lesson}
-LESSON>>>
-
-Return JSON only: {{"sections": [{{"heading": "<the exact ## heading line>", "body": "<new Markdown body without the heading>"}}]}}"""
+Return only the section in Markdown, starting with its exact ## heading line."""
 
 
 def thin_sections(timing: dict[str, Any]) -> list[dict[str, Any]]:
@@ -136,22 +140,14 @@ def thin_sections(timing: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-def expand_prompt(lesson: dict[str, Any], content: str, timing: dict[str, Any], bodies: dict[str, tuple[str, str]]) -> str:
-    blocks = []
-    for s in thin_sections(timing):
-        heading_line, body = bodies[s["heading"]]
-        target = int(s["planned"] * timing["wpm"] * 0.9)
-        blocks.append(
-            f"### {heading_line}\nPlanned {s['planned']:g} min, now about {s['words']} words. "
-            f"Target: about {target} words.\n<<<\n{body.strip()}\n>>>"
-        )
+def expand_prompt(lesson: dict[str, Any], section: dict[str, Any], heading: str, body: str, timing: dict[str, Any]) -> str:
+    # Time already filled by code, tables and pictures doesn't need words as well.
+    other = section["reading"] - section["words"] / timing["wpm"]
     return EXPAND_PROMPT.format(
-        language=language(lesson)["name"],
-        title=lesson["title"],
-        objective=lesson["objective"],
-        sections="\n\n".join(blocks),
-        sources=source_pack(lesson["research"]),
-        lesson=content,
+        title=lesson["title"], objective=lesson["objective"], audience=students(lesson), language=language(lesson)["name"],
+        planned=section["planned"], words=section["words"], heading=heading, body=body.strip(),
+        target=max(int((section["planned"] - other) * timing["wpm"] * 0.95), section["words"] + 80),
+        outline="; ".join(s["heading"] for s in timing["sections"]), sources=source_pack(lesson["research"], 2500),
     )
 
 

@@ -45,7 +45,7 @@ def fit_minutes(sections: list[dict[str, Any]], minutes: int, reading_share: flo
     total = sum(wanted)
     read = round(minutes * sum(wanted[i] for i in reading) / total) if active else minutes
     if active and reading:
-        read = min(max(read, 2 * len(reading)), max(round(minutes * (reading_share + 0.08)), 2 * len(reading)), minutes - 2 * len(active))
+        read = min(max(read, 2 * len(reading)), max(round(minutes * (reading_share + 0.05)), 2 * len(reading)), minutes - 2 * len(active))
     fitted = [0] * len(sections)
     for group, amount in ((reading, read), (active, minutes - read)):
         for i, m in zip(group, _share([wanted[i] for i in group], amount) if group else []):
@@ -108,6 +108,8 @@ def make(lesson: dict[str, Any]) -> dict[str, Any]:
         data = llm.complete_json(plan_prompts.PLANNER_SYSTEM, prompt + extra, model=settings.qc_model, temperature=0.4)
         plan = _read(data, lesson)
         wrong = problems(plan, lesson["minutes"])
+        if len(plan["needs"]) < 4:
+            wrong.append(f"Give 4 to 7 evidence questions; you gave {len(plan['needs'])}.")
         if not wrong:
             return plan
     raise PlanError("The AI couldn't make a workable plan. " + wrong[0] + " Try again, or make the objective more specific.")

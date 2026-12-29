@@ -20,7 +20,7 @@ from .research import UA, _html_text, keywords
 from .sources import RESEARCH, UPLOAD
 
 Page = dict[str, Any]
-TRIES = 4
+TRIES = 6
 
 
 def _get(url: str, params: dict[str, Any], timeout: float = 20, turn: tuple[str, float] | None = None) -> Any:
@@ -32,7 +32,7 @@ def _get(url: str, params: dict[str, Any], timeout: float = 20, turn: tuple[str,
         if resp.status_code not in (429, 503) or attempt == TRIES - 1:
             break
         wait = resp.headers.get("retry-after", "")
-        time.sleep(min(float(wait) if wait.isdigit() else 2.0, 8.0) + 2 * attempt)
+        time.sleep(min(float(wait) if wait.isdigit() else 2.0, 8.0) + attempt)
     resp.raise_for_status()
     return resp.json()
 
@@ -43,26 +43,50 @@ def _wiki_api(host: str, params: dict[str, Any]) -> dict[str, Any]:
     return _get(f"https://{host}/w/api.php", {**params, "format": "json", "formatversion": 2, "maxlag": 5}, turn=("wikimedia", 1.5))
 
 
+_NOISE = re.compile(
+    r"<!--.*?-->|<ref[^>/]*/>|<ref[^>]*>.*?</ref>|<(gallery|timeline)[^>]*>.*?</\1>|^\{\|.*?^\|\}", re.S | re.M | re.I
+)
+_FILE_LINK = re.compile(r"\[\[\s*:?[^\[\]|:]{2,20}:")
+_END_MATTER = re.compile(
+    r"\n\s*(?:See also|References|External links|Further reading|Notes|Véase también|Referencias|Voir aussi|Références|"
+    r"Siehe auch|Einzelnachweise|Ver também|Referências|Voci correlate|Note)\s*\n"
+)
+
+
+def _without_file_links(text: str) -> str:
+    """Remove [[File:...]] and similar, whose captions may contain links of their own."""
+    out, at = [], 0
+    for m in _FILE_LINK.finditer(text):
+        if m.start() < at:
+            continue
+        depth, i = 0, m.start()
+        while i < len(text):
+            pair = text[i:i + 2]
+            if pair in ("[[", "]]"):
+                depth += 1 if pair == "[[" else -1
+                i += 2
+                if depth == 0:
+                    break
+            else:
+                i += 1
+        out.append(text[at:m.start()])
+        at = i
+    return "".join(out) + text[at:]
+
+
 def _plain(wikitext: str) -> str:
     """Readable text from wiki markup, keeping headings, paragraphs and formulas."""
-    code = mwparserfromhell.parse(re.sub(r"<!--.*?-->", "", wikitext, flags=re.S))
-    for node in code.filter_tags(matches=lambda t: str(t.tag).lower() in ("ref", "table", "gallery", "timeline")):
-        _drop(code, node)
-    for node in code.filter_tags(matches=lambda t: str(t.tag).lower() == "math"):
-        _drop(code, node, f"${' '.join(str(node.contents).split())}$")
-    for link in code.filter_wikilinks():
-        if re.match(r"\s*:?[^|\]]{2,20}:", str(link.title)):  # files, images and categories, in any language
-            _drop(code, link)
-    text = code.strip_code(normalize=True, collapse=True)
-    text = re.split(r"\n\s*(?:See also|References|External links|Further reading|Notes|Véase también|Referencias|Voir aussi|Références|Siehe auch|Einzelnachweise)\s*\n", text)[0]
-    return re.sub(r"\n{3,}", "\n\n", text).strip()
+    formulas: list[str] = []
 
+    def keep(m: re.Match[str]) -> str:
+        formulas.append(" ".join(m.group(1).split()))
+        return f"FORMULA{len(formulas) - 1}X"
 
-def _drop(code: Any, node: Any, instead: str = "") -> None:
-    try:
-        code.replace(node, instead)
-    except ValueError:  # already gone, inside something else that was removed
-        pass
+    text = re.sub(r"<math[^>]*>(.*?)</math>", keep, wikitext, flags=re.S | re.I)
+    text = _without_file_links(_NOISE.sub("", text))
+    text = mwparserfromhell.parse(text).strip_code(normalize=True, collapse=True)
+    text = re.sub(r"FORMULA(\d+)X", lambda m: f"${formulas[int(m.group(1))]}$", text)
+    return re.sub(r"\n{3,}", "\n\n", _END_MATTER.split(text)[0]).strip()
 
 
 def wikipedia(query: str, lang: str = "en") -> list[Page]:

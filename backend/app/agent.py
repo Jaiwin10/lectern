@@ -35,9 +35,13 @@ class ThinEvidence(jobs.JobError):
     """Too little reliable evidence to write from. The research found so far is attached."""
 
     def __init__(self, found: dict[str, Any], reliable: int):
+        gaps = [c["question"] for c in found["coverage"] if c["status"] == "none"]
+        why = (
+            f"Only {reliable} reliable source(s) were found for this topic." if reliable < ENOUGH
+            else f"No good source was found for {len(gaps)} of the {len(found['coverage'])} questions this lesson depends on, such as “{gaps[0]}”"
+        )
         super().__init__(
-            f"Only {reliable} reliable source(s) were found for this topic. Add your own material, make the title or "
-            "objective more specific, or choose to continue with a warning on the lesson."
+            f"{why} Add your own material, make the title or objective more specific, or choose to continue with a warning on the lesson."
         )
         self.found = found
 
@@ -85,9 +89,7 @@ def _search(tools: dict, wanted: list[tuple[dict, str]], evidence: _Evidence, no
     def run(item: tuple[str, Callable]) -> tuple[str, list, list[str]]:
         name, tool = item
         found, failures = [], 0
-        # One good article per question is enough from Wikipedia, and it asks callers to go easy.
-        turns = list({need["id"]: (need, query) for need, query in reversed(wanted)}.values())[::-1] if name == "Wikipedia" else wanted
-        for need, query in turns:
+        for need, query in wanted:
             try:
                 found += [(need, query, p) for p in tool(query)]
             except (httpx.HTTPError, ValueError, KeyError) as exc:
@@ -132,7 +134,7 @@ def run(lesson: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any]:
     notes: list[str] = []
     trace: list[dict[str, Any]] = []
     asked: list[str] = []
-    wanted = [(n, q) for n in needs for q in n["queries"][:2]]
+    wanted = [(n, n["queries"][0]) for n in needs]
     verdicts: dict[str, dict[str, Any]] = {}
     for round_no in range(1, MAX_ROUNDS + 1):
         asked += [q for _, q in wanted]
@@ -145,7 +147,11 @@ def run(lesson: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any]:
         verdicts = _judge(lesson, needs, evidence)
         gaps = [n for n in needs if verdicts[n["id"]]["status"] != "full"]
         trace[-1].update(covered=len(needs) - len(gaps), questions=len(needs), missing=[verdicts[n["id"]]["missing"] or n["question"] for n in gaps])
-        wanted = [(n, q) for n in gaps for q in verdicts[n["id"]]["queries"] if q not in asked]
+        # The judge knows what is missing, so its searches come first. The plan's spare ones are the backup.
+        wanted = []
+        for n in gaps:
+            fresh = [q for q in verdicts[n["id"]]["queries"] + n["queries"] if q not in asked]
+            wanted += [(n, q) for q in fresh[:1 if verdicts[n["id"]]["status"] == "partial" else 2]]
         if not wanted:
             break
     return _result(lesson, plan, evidence, verdicts, notes, trace, asked, tools)
@@ -190,7 +196,9 @@ def _result(lesson, plan, evidence, verdicts, notes, trace, asked, tools) -> dic
             log.warning("picture search failed: %s", exc)
             notes.append("Pictures couldn't be searched.")
     reliable = sum(1 for s in web if s["tier"] in RELIABLE)
-    thin = reliable < ENOUGH and not any(s["kind"] == "upload" for s in web)
+    uncovered = sum(1 for c in coverage if c["status"] == "none")
+    # Many sources that miss the point are as risky as too few.
+    thin = (reliable < ENOUGH and not any(s["kind"] == "upload" for s in web)) or uncovered * 3 > len(needs)
     found = {
         "queries": list(dict.fromkeys(asked)), "web": web,
         "books": [{"id": f"B{i}", "kind": "book", **b} for i, b in enumerate(books, 1)],
