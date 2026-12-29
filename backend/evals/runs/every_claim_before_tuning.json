@@ -1,0 +1,156 @@
+{
+ "checker": "every_claim",
+ "model": "gemini-3.1-flash-lite",
+ "lessons": {
+  "binary-search": {
+   "edits": [
+    {
+     "kind": "number",
+     "original": "You discard five hundred thousand names",
+     "altered": "You discard nine hundred thousand names",
+     "truth": "Half of one million is five hundred thousand.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "doubling the size only adds one more comparison",
+     "altered": "doubling the size also doubles the number of comparisons",
+     "truth": "It adds one comparison.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "discarding the entire right half of the search space",
+     "altered": "discarding the entire left half of the search space",
+     "truth": "Lowering high discards the right half.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "but it is much slower than binary search for large datasets",
+     "altered": "but it is much faster than binary search for large datasets",
+     "truth": "Linear search is slower on large data.",
+     "caught": true
+    },
+    {
+     "kind": "invented",
+     "original": "but binary search performs no sorting on its own [S1]",
+     "altered": "but binary search sorts them only the first time it runs [S1]",
+     "truth": "Binary search never sorts.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "When the `low` pointer exceeds the `high` pointer, the remaining half is empty",
+     "altered": "When the `low` pointer equals the `high` pointer, the remaining half is empty",
+     "truth": "When they are equal one element remains.",
+     "caught": true
+    },
+    {
+     "kind": "number",
+     "original": "only in arrays with over a billion ele",
+     "altered": "only in arrays with over a million ele",
+     "truth": "32-bit overflow needs more than about a billion elements.",
+     "caught": true
+    },
+    {
+     "kind": "number",
+     "original": "giving it a logarithmic growth rate of $O(\\log n)$",
+     "altered": "giving it a logarithmic growth rate of $O(n \\log n)$",
+     "truth": "Binary search is O(log n).",
+     "caught": true
+    },
+    {
+     "kind": "number",
+     "original": "in just 2 comparisons instead of the 4 comparisons",
+     "altered": "in just 2 comparisons instead of the 7 comparisons",
+     "truth": "7 is the fourth element, so linear search needs 4.",
+     "caught": false
+    },
+    {
+     "kind": "number",
+     "original": "calculate `mid = 8 + (14 - 8) // 2 = 11`",
+     "altered": "calculate `mid = 8 + (14 - 8) // 2 = 10`",
+     "truth": "8 + 3 = 11.",
+     "caught": true
+    }
+   ],
+   "other_flags": 1
+  },
+  "el-ciclo-del-agua": {
+   "edits": [
+    {
+     "kind": "reversed",
+     "original": "cuando el calor del sol calienta el agua líquida de los océanos, ríos y lagos hasta transformarla en gas",
+     "altered": "cuando el frío de la noche enfría el agua líquida de los océanos, ríos y lagos hasta transformarla en gas",
+     "truth": "La evaporación necesita calor.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "Este segundo paso se llama condensación",
+     "altered": "Este segundo paso se llama transpiración",
+     "truth": "Es condensación.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "Este gas invisible sube muy alto hacia el cielo porque es más ligero que el aire frío",
+     "altered": "Este gas invisible sube muy alto hacia el cielo porque es más pesado que el aire frío",
+     "truth": "Sube porque es menos denso.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "un proceso que llamamos precipitación",
+     "altered": "un proceso que llamamos infiltración",
+     "truth": "La caída de agua es precipitación.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "el agua subterránea sí forma parte muy importante del ciclo del agua",
+     "altered": "el agua subterránea no forma parte del ciclo del agua",
+     "truth": "Sí forma parte.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "es impulsado por la energía del Sol, que actúa como el motor térmico principal",
+     "altered": "es impulsado por la energía de la Luna, que actúa como el motor térmico principal",
+     "truth": "El Sol mueve el ciclo.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "también evaporan el agua de las plantas mediante un proceso llamado transpiración",
+     "altered": "también evaporan el agua de las plantas mediante un proceso llamado fotosíntesis",
+     "truth": "Es transpiración.",
+     "caught": true
+    },
+    {
+     "kind": "invented",
+     "original": "los árboles absorben agua del suelo por sus raíces y la liberan al aire en forma de vapor a través de sus hojas",
+     "altered": "los árboles absorben agua del aire por sus hojas y la liberan al suelo en forma de vapor a través de sus raíces",
+     "truth": "Entra por las raíces y sale por las hojas.",
+     "caught": true
+    },
+    {
+     "kind": "overstated",
+     "original": "sino que solo cambia de forma para viajar por la tierra y el cielo",
+     "altered": "sino que la Tierra gana un poco de agua nueva cada vez que llueve",
+     "truth": "La lluvia recicla la misma agua.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "Cuando las gotitas dentro de las nubes se juntan y crecen tanto que pesan demasiado para flotar",
+     "altered": "Cuando las gotitas dentro de las nubes se separan y se hacen tan pequeñas que no pueden flotar",
+     "truth": "Caen cuando crecen.",
+     "caught": false
+    }
+   ],
+   "other_flags": 0
+  }
+ }
+}

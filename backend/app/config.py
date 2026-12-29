@@ -18,7 +18,7 @@ DEFAULT_MODELS = {
 }
 # Planning, judging sources and checking claims take many short calls, so they use a faster model.
 # It also means the checker isn't the writer marking its own work.
-DEFAULT_QC_MODELS = {"gemini": "gemini-3.5-flash-lite"}
+DEFAULT_QC_MODELS = {"gemini": "gemini-3.1-flash-lite"}  # measured in docs/EVALUATION.md
 
 
 def _env(name: str, default: str = "") -> str:

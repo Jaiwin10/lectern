@@ -1,4 +1,7 @@
-"""Celery worker. Start with: celery -A app.worker worker"""
+"""Celery worker. Start with: celery -A app.worker worker -Q lessons,quick
+
+In production run one worker per queue, as docker-compose.yml does.
+"""
 
 from __future__ import annotations
 

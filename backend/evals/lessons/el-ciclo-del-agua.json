@@ -1,0 +1,131 @@
+{
+ "title": "El ciclo del agua",
+ "objective": "Describir las etapas del ciclo del agua y explicar qué lo mueve.",
+ "audience": "",
+ "level": "primary",
+ "minutes": 40,
+ "language": "es",
+ "country": "México",
+ "content": "# El ciclo del agua\n\n**Objetivo de aprendizaje:** Describir las etapas del ciclo del agua y explicar qué lo mueve.\n\n**Tiempo:** 40 min\n\n**Antes de empezar:** Cuaderno, lápices de colores y un plato con un poco de agua.\n\n## El misterio de los charcos que desaparecen (3 min)\nPiensa en un charco de agua en el patio de tu escuela después de una fuerte lluvia. Si sale el sol y calienta el suelo, al día siguiente miras el mismo lugar y el charco ya no está. ¿A dónde se fue el agua si nadie la limpió con un recogedor? El agua del ciclo no desaparece mágicamente ni se destruye para siempre cuando se seca, sino que solo cambia de forma para viajar por la tierra y el cielo. Vamos a descubrir este viaje continuo paso a paso.\n\nPara entender este cambio, imagina un segundo ejemplo diferente: cuando cuelgas una camisa mojada en el tendedero un día caluroso. Al cabo de unas horas, la camisa está seca porque el agua que tenía dentro pasó al aire en forma invisible. Este proceso ocurre todos los días en la naturaleza, donde la Tierra está cubierta de agua que es esencial para la vida [S1]. \n\nA veces pensamos erróneamente que el agua desaparece por completo o que solo existe en las nubes, los ríos y los mares, olvidando que se mueve constantemente entre diferentes lugares [S2][S5]. Este movimiento actúa como un sistema de reciclaje natural que conecta todo nuestro planeta [S1]. \n\nAntes de avanzar, detente a pensar: ¿qué crees que le pasa al agua de un río cuando no llueve durante muchos meses? Escucha con atención las ideas de tus compañeros y descubre cómo el agua subterránea y los acuíferos que almacenan agua dulce mantienen el flujo constante [S1].\n\n## Evaporación y condensación (3 min)\nLa primera etapa es la evaporación, que ocurre cuando el calor del sol calienta el agua líquida de los océanos, ríos y lagos hasta transformarla en gas, llamado vapor de agua [S1]. Este gas invisible sube muy alto hacia el cielo porque es más ligero que el aire frío [S1]. Cuando el vapor sube y llega a zonas de la atmósfera donde hace mucho frío, se enfría y se junta en pequeñas gotitas de agua líquida o cristales de hielo para formar las nubes. Este segundo paso se llama condensación [S1]. A veces pensamos que la lluvia ocurre simplemente porque las nubes se vuelven muy pesadas y caen por su propio peso, pero la lluvia en realidad no pasa solo por eso, sino porque el vapor frío se condensa y forma las gotas dentro de la nube.\n\n```mermaid\nflowchart TD\n    A[\"Agua líquida en océanos y lagos\"] -->|Calor del sol| B[\"Vapor de agua sube al cielo\"]\n    B -->|Enfriamiento en la atmósfera| C[\"Formación de nubes por condensación\"]\n```\n\n## Precipitación y colección (3 min)\nCuando las gotitas dentro de las nubes se juntan y crecen tanto que pesan demasiado para flotar, caen hacia la tierra en forma de lluvia, nieve o granizo, un proceso que llamamos precipitación [S1]. Por ejemplo, en una tormenta de invierno en la cordillera de los Andes, el agua cae como nieve pesada sobre las cumbres, mientras que en un campo agrícola cercano en el valle, la misma tormenta se convierte en lluvia líquida.\n\nEsa agua que cae llega a las montañas, los campos y las ciudades. Parte de esa agua se acumula en la superficie formando ríos, lagos y océanos, mientras que otra parte se infiltra profundamente en el suelo para alimentar los acuíferos subterráneos [S1]. A diferencia de lo que algunos piensan, el agua subterránea sí forma parte muy importante del ciclo del agua [S2], ya que viaja bajo nuestros pies y mantiene con vida a las plantas y manantiales.\n\nPara entender este almacenamiento oculto, imagina una esponja de cocina seca sobre la mesa. Si viertes agua encima, una parte corre rápido por los lados como un arroyo superficial, pero otra parte se queda dentro de los agujeros de la esponja. El suelo actúa exactamente igual, reteniendo el agua que abastece pozos y manantiales mucho después de que la lluvia ha terminado.\n\nPregúntale a la clase: Si el agua subterránea no se ve a simple vista en un dibujo de la lluvia, ¿significa que no está viajando por el planeta? Escucha respuestas que confirmen que el agua sigue moviéndose bajo tierra aunque los diagramas escolares a menudo la omitan [S2].\n\n## El motor del ciclo: El Sol (3 min)\nTodo este movimiento gigante no ocurre por casualidad, sino que es impulsado por la energía del Sol, que actúa como el motor térmico principal de todo el ciclo hidrológico [S1][S4]. La luz y el calor del sol calientan la Tierra, evaporan el agua de los lagos y océanos, y también evaporan el agua de las plantas mediante un proceso llamado transpiración [S1]. \n\nPara ver cómo funciona este calor en la naturaleza, piensa en dos ejemplos diferentes. Primero, imagina un charco grande en el patio del colegio en un día de verano: los rayos del sol calientan el agua líquida hasta convertirla en vapor invisible que sube a la atmósfera. Segundo, piensa en un bosque alto: los árboles absorben agua del suelo por sus raíces y la liberan al aire en forma de vapor a través de sus hojas. Sin esta energía solar constante que llega a nuestro planeta, el agua se quedaría quieta en los océanos y la vida en la Tierra no podría existir [S1][S4]. \n\nPuedes hacer una pregunta a la clase para comprobar si han entendido esta idea central: \"¿Qué pasaría con el agua de los ríos y los océanos si el Sol se apagara repentinamente?\". Debes escuchar respuestas que indiquen que el agua dejaría de evaporarse, el ciclo se detendría por completo y el agua se quedaría inmóvil sin subir a la atmósfera.\n\n## Creando nuestro ciclo en miniatura (18 min)\nVamos a representar el ciclo del agua en equipos usando una bolsa de plástico con cierre. \n\n1. Toma una bolsa Ziploc de plástico transparente y dibuja una nube y un sol en la parte de afuera con un rotulador permanente.\n2. Añade un chorrito de agua dentro de la bolsa y unas cuantas gotas de colorante azul para que el agua se vea bien.\n3. Cierra muy bien la bolsa para que no se escape el aire y pégala con cinta adhesiva transparente directamente sobre el cristal de una ventana soleada del salón.\n4. Observa lo que pasa durante los siguientes minutos y días. Verás cómo el agua del fondo se calienta, se convierte en vapor, sube, se condensa en las paredes formando gotitas y finalmente cae como lluvia en miniatura.\n\nSi no tienes bolsas de plástico o ventanas soleadas, puedes hacer una versión alternativa usando un vaso de vidrio con un poco de agua tibia, tapado con un plato pequeño que tenga cubitos de hielo encima. Notarás cómo el vapor sube del agua tibia, choca con el plato frío y caen gotas simulando la lluvia dentro del vaso.\n\n## Comprobando el viaje del agua (8 min)\n1. Dibuja en tu cuaderno el Sol brillando sobre el mar, una nube, la lluvia cayendo y el agua subterránea debajo de la tierra.\n2. Escribe el nombre de la evaporación junto al mar.\n3. Escribe el nombre de la condensación junto a la nube.\n4. Escribe el nombre de la precipitación junto a la lluvia que cae.\n5. Escribe el nombre de la colección junto al río y el suelo.\n\n### Clave de respuestas\n1. El dibujo debe mostrar el paisaje completo con el sol, el mar, la nube, la lluvia y la tierra.\n2. La evaporación se sitúa donde el calor del sol convierte el agua líquida en vapor que sube [S1].\n3. La condensación se sitúa en la nube, donde el vapor frío se junta en gotas [S1].\n4. La precipitación se sitúa en la lluvia que cae desde la nube hacia el suelo [S1].\n5. La colección se sitúa en los ríos, lagos, océanos y el agua subterránea que almacena la tierra [S1][S2].\n\n## Lo que aprendimos hoy (2 min)\nEl agua de la Tierra viaja continuamente entre el suelo y el cielo sin perderse jamás [S1]. Este movimiento funciona como un sistema natural de reciclaje [S1]. Sin embargo, los modelos sencillos a veces simplifican demasiado el proceso al mostrar solo nubes, ríos y mares, y suelen olvidar las aguas subterráneas [S2]. Por ejemplo, el agua de lluvia que cae sobre el patio de tu colegio no solo forma charcos superficiales, sino que también se filtra hacia el suelo para reponer los acuíferos subterráneos que almacenan agua dulce [S1]. \n\nEl calor del Sol es la fuerza que impulsa todo este sistema al evaporar el agua de los océanos y los lagos [S1][S4]. La condensación ocurre cuando el vapor sube a la atmósfera y las temperaturas más frías lo transforman en nubes [S1]. Esta circulación del agua previene los extremos climáticos y ayuda a mantener la vida [S1][S4]. \n\nPara comprobar lo que aprendimos, pregúntale a la clase: ¿Qué pasaría con el ciclo del agua si el Sol dejara de calentar la Tierra? Escucha una respuesta que mencione que el agua dejaría de evaporarse y el ciclo se detendría por completo.\n\n## Para ver después\n- [El ciclo del agua para niños - ¿Qué es el ciclo del agua? - ¿Por qué llueve? - Ciencias para niños](https://www.youtube.com/watch?v=3QVj99UGk3Q), Channel: Smile and Learn - Español [V1]\n- [El Ciclo del Agua | Videos Educativos para Niños](https://www.youtube.com/watch?v=QDCohXW6blg), Channel: Happy Learning Español [V2]",
+ "research": {
+  "web": [
+   {
+    "id": "S1",
+    "kind": "web",
+    "title": "Water cycle (Routledge eBooks, 2016)",
+    "url": "https://doi.org/10.4324/9781315683997-33",
+    "domain": "doi.org",
+    "tier": "good",
+    "tier_label": "Published research (abstract)",
+    "content": "Children study a poster of the water cycle and use their understanding to model the processes involved in the school grounds on a large scale. In particular, they identify which state of matter they are modelling at any time using movement and a colour-coded object. Earth is covered with water, which is essential for life. The water cycle acts as a natural recycling system and it is driven by the heat energy from the Sun. Water evaporates from lakes, oceans, etc. and is transpired from plants. The water vapour rises into the atmosphere where cooler temperatures cause it to condense into clouds. Precipitation may fall as rain, snow or hail. Some groundwater runs off and flows into rivers; much of it soaks into the ground and replenishes aquifers, which store freshwater. Humans intervene in the natural water cycle to provide the public water supply. Children study how water has been represented by various artists, e.g. Monet, Hokusai, Turner, Hockney, and Escher."
+   },
+   {
+    "id": "S2",
+    "kind": "web",
+    "title": "El ciclo del agua en una garrafa (Enseñanza de las ciencias de la tierra, 2007)",
+    "url": "https://openalex.org/W1516783056",
+    "domain": "openalex.org",
+    "tier": "good",
+    "tier_label": "Published research (abstract)",
+    "content": "INTRODUCCIÓN El ciclo del agua es uno de los procesos más estudiados y uno de los menos comprendidos en profundidad. Estas dificultades no son nuevas, ya que si realizamos una revisión histórica de la evolución del concepto, constataremos que perduran desde los pensadores griegos hasta los científicos de mediados del siglo XVIII (Bach y Brusi, 1988). Los niños pequeños ya estudian lo que le pasa a una gota de agua, es decir el camino que sigue una gota desde un determinado punto de inicio, en el ciclo, hasta que vuelve a donde empezó la historia. Pero este camino no es tan directo y perfecto. La idea de ciclo aparece frecuentemente en la descripción de muchos procesos naturales, pero aunque se trata de una aproximación útil no explica de manera precisa y profunda lo que ocurre. Es importante que cuando se estudia el ciclo del agua se destaque que se trata de un modelo simplificado que nos permite reflexionar sobre el proceso (Bach y Brusi, 1990). Otro de los problemas asociados al estudio del ciclo del agua es que tanto en las historias que se cuentan a los niños como en los esquemas que aparecen en los libros, y algunos de los que podemos encontrar en internet, casi siempre falta un aspecto fundamental: no aparecen las aguas subterráneas. También es frecuente encontrar esquemas del ciclo del agua en los que sólo se muestra la parte superficial. La no visualización de determinadas partes del ciclo o su estudio puramente descriptivo son condicionantes que impiden una comprensión profunda de los fenómenos naturales implicados. (Bach y Brusi, 1988)."
+   },
+   {
+    "id": "S3",
+    "kind": "web",
+    "title": "Agua (Wikipedia)",
+    "url": "https://es.wikipedia.org/wiki/Agua",
+    "domain": "es.wikipedia.org",
+    "tier": "good",
+    "tier_label": "Established reference or educational publisher",
+    "content": "El agua (del latín aqua) es un compuesto inorgánico cuya molécula está constituida por dos átomos de hidrógeno y uno de oxígeno (H2O) unidos por un enlace covalente. El término agua, generalmente, se refiere a la sustancia en su estado líquido, aunque esta puede hallarse en su forma sólida, llamada hielo, y en su forma gaseosa, denominada vapor. Es una sustancia bastante común en la Tierra y el sistema solar, donde se encuentra principalmente en forma de vapor o de hielo. Es indispensable para el origen y sustento de la vida.\n\nLos puentes de hidrógeno entre las moléculas de agua también son responsables de los elevados puntos de fusión y ebullición comparados con los de otros compuestos de anfígeno e hidrógeno, como el sulfuro de hidrógeno. Asimismo, explican los altos valores de la capacidad calorífica —4,2J/g/K, valor solo superado por el amoníaco—, el calor latente y la conductividad térmica —entre 0,561 y 0,679W/m/K—. Estas propiedades le dan al agua un papel importante en la regulación del clima de la Tierra, mediante el almacenamiento del calor y su transporte entre la atmósfera y los océanos.\n\nDistribución del agua en la naturaleza \n El agua en el Universo\n\nEl agua es un compuesto bastante común en nuestro sistema solar, y en el universo, donde se encuentra principalmente en forma de hielo y de vapor. Constituye una gran parte del material que compone los cometas y en 2016 se ha hallado «» proveniente del interior de la Luna en pequeños granos minerales en la superficie lunar. Algunos satélites de Júpiter y de Saturno, como Europa y Encélado, presentan posiblemente agua líquida bajo su gruesa capa de hielo.\n\nSe ha detectado agua en nubes interestelares dentro de nuestra galaxia, la Vía Láctea. Estas nubes interestelares pueden condensarse a veces en forma de una nebulosa solar. Además, se piensa que el agua puede ser abundante en otras galaxias, dado que sus componentes (hidrógeno y oxígeno) están entre los más comunes del universo. En la primera década del  se encontró agua en exoplanetas, como HD 189733 b y HD 209458 b.\n\nEl agua desempeña un papel biológico importante y todas las formas de vida conocidas dependen del agua a nivel molecular. Sus propiedades como disolvente posibilitan las diversas reacciones químicas de los compuestos orgánicos cruciales para todas las funciones vitales, el transporte de moléculas a través de las membranas y para disolver los productos de excreción. También es un agente activo esencial en muchos de los procesos metabólicos de los seres vivos. La extracción de agua de moléculas —mediante reacciones químicas enzimáticas que consumen energía— permite la síntesis de macromoléculas complejas, como los triglicéridos o las proteínas; el agua actúa asimismo como agente catabólico sobre los enlaces entre átomos, reduciendo el tamaño de moléculas como glucosas, ácidos grasos y aminoácidos, y produciendo energía en el proceso. Es un compuesto esencial para la fotosíntesis. En este proceso, las células fotosintéticas utilizan la energía del sol para separar el oxígeno y el hidrógeno presentes en la molécula de agua; el hidrógeno se combina con CO2 —absorbido del aire o del agua— para formar glucosa, liberando oxígeno en el proceso. El agua, por su carácter anfiprótico es también el eje de las funciones enzimáticas y la neutralidad respecto a ácidos y bases. La bioquímica en muchos medios intracelulares funciona de manera ideal alrededor de un valor pH de alrededor de 7,0 hasta 7,2."
+   },
+   {
+    "id": "S4",
+    "kind": "web",
+    "title": "The Role of Vegetation in Water Cycling and Energy Dissipation (journal, 2006)",
+    "url": "https://openalex.org/W2501472877",
+    "domain": "openalex.org",
+    "tier": "good",
+    "tier_label": "Published research (abstract)",
+    "content": "This paper deals with the distribution of solar energy in the landscape. It focuses on the man’s role in steering the solar energy fluxes by managing water and influencing vegetation. The key role of landscape managers in mitigating the local climate extremes and influencing water regime is stressed. The role of water and vegetation in the greenhouse effect and global change is discussed. The omitting of water as a stable part in the global change theory is criticised. The complexity of dynamic processes of energy dissipation in water cycle does not allow us to forget the importance of water in preventing the climatic extremes and the aging of landscape. Methods of measurements and monitoring of energy and water fluxes are shown. The paper has been presented on Natural Sequence Farming (NSF) Conference in Bungendora New South Wales (October 2006) therefore data from the Czech Republic and Australia are presented and compared. Solar energy flux between Sun and Earth The Sun provides us with 180 000 TW, with ca. 1.4 kW of solar energy approaching every square meter of the insolated Earth’s atmosphere. The humankind uses at the beginning of the third millennium in its economy energy of ca. 14TW. The solar energy runs all the natural processes: warms the Earth of about 290 K to the convenient temperature for life, drives the water cycle, provides the processes of photosynthesis with energy, and enables the evolution of life on Earth. The Sun as a blackbody with the surface temperature of 5900 K emits maximum of the radiation in the visible range (400-700nm). The surface of the Earth with its temperature ca. 300K emits maximum radiation in the IR art of the spectrum at about 10μm. The wavelength at which the blackbody emits maximum radiation is given by"
+   },
+   {
+    "id": "S5",
+    "kind": "web",
+    "title": "Desarrollo de motivación intrínseca durante el aprendizaje del ciclo del agua (UAM Institutional Repository (Universidad Autonoma de Manizales), 2019)",
+    "url": "https://openalex.org/W2529115335",
+    "domain": "openalex.org",
+    "tier": "good",
+    "tier_label": "Published research (abstract)",
+    "content": "El objetivo del presente proyecto fue identificar actividades que promuevan el desarrollo de motivación intrínseca en los estudiantes durante el aprendizaje del ciclo del agua, para lo cual se desarrolló una metodología cualitativa de corte interpretativo, con el diseño y aplicación de una Unidad didáctica en la cual se llevaron a cabo actividades que promueven la motivación intrínseca desde la conceptualización y transferencia de conocimientos a la práctica, determinando los resultados conseguidos a través de la aplicación del proyecto y el momento cuatro evalúa lo aprendido, qué es lo que el estudiante cambia en su concepción teórica y práctica en cuanto a la descripción del ciclo del agua en el plan de estudios, donde éste tiende a simplificar en exceso el movimiento real de las moléculas de agua con compartimentos de agua limitados principalmente las nubes, los ríos y los mares. Y se obtuvo los resultados como promover el desarrollo de la motivación intrínseca en los estudiantes durante el ciclo del agua implica realizar actividades dentro de una unidad didáctica que esté diseñada a partir de conceptos básicos en el que interactúen los estudiantes de manera que su cotidianidad del aula se transforme en clases divertidas con experimentos, representaciones graficas en carteleras, videos e imágenes que logren los aprendizajes esperados y sus conclusiones fueron, el desarrollo de la investigación motivación intrínseca en el aprendizaje del ciclo del agua los estudiantes del grado séptimo de la Institución Educativa La Estancia del Municipio de San Pedro de Cartago (Nariño), se logró identificar que los estudiantes presentan algunos vacíos con respecto a los conceptos como los estados del agua entre otros. Con el fin de orientar a los niños de la escuela con una comprensión básica del ciclo del agua para que sean ciudadanos social y ambientalmente responsables, el papel de los docentes se hace más prominente en el uso de la estrategia pedagógica efectiva para direccionar campañas sobre la educación del agua. El ciclo del agua en las ciencias naturales de la escuela primaria continúa limitando la concepción del ciclo del agua por parte de los docentes en servicio."
+   },
+   {
+    "id": "S6",
+    "kind": "study",
+    "title": "Primary and Secondary Students&apos; Understanding of the Rainfall Phenomenon and Related Water Systems: A Comparative Study of Two Methodological Approaches (ERIC, 2021)",
+    "url": "https://eric.ed.gov/?id=EJ1315534",
+    "domain": "eric.ed.gov",
+    "tier": "good",
+    "tier_label": "Published research (abstract)",
+    "content": "Rainfall is a key process in the water cycle, the most structured scientific knowledge about water movement on Earth. Nevertheless, despite being a common topic covered in school science, it entails several cognitive difficulties for young children. This study uses a pictorial task and semi-opened questions to examine primary (11/12 years old) and secondary (12/13 years old) students' understanding of the elements and processes involved in the hydrologic cycle and how they are integrated into their explanations regarding the rainfall phenomenon. Overall, we have found that the studied children's (n = 246) conceptual knowledge increases with age. However, they have an incomplete perception of the mechanism of rainfall and its integration into the water cycle. In fact, not all the students have a cyclic notion of water dynamics; they also miss the inclusion and role of groundwater in water systems and present misconceptions regarding key processes, such as condensation and evaporation. Regarding the two diagnostic tools (drawings and questionnaires) used to study children's understanding, although questionnaires seem more appropriate for assessing lower conceptual levels, each methodological approach is useful for detecting different key concepts and misconceptions related to the rainfall phenomenon and related water cycle. Consequently, a mixed research design using different methods is advised for a comprehensive study of students' conceptions."
+   }
+  ],
+  "books": [
+   {
+    "id": "B1",
+    "url": "https://openlibrary.org/works/OL24409896W",
+    "kind": "book",
+    "year": "2019",
+    "title": "Ciclo del agua",
+    "authors": [
+     "Cristina Quental",
+     "Mariana Magalhães",
+     "Sandra Serra"
+    ],
+    "provider": "Open Library",
+    "publisher": "Cometa Roja Books & Gifts",
+    "description": ""
+   },
+   {
+    "id": "B2",
+    "url": "https://openlibrary.org/works/OL25378889W",
+    "kind": "book",
+    "year": "2012",
+    "title": "Maravilloso Ciclo Del Agua",
+    "authors": [
+     "Kimberly Hutmacher"
+    ],
+    "provider": "Open Library",
+    "publisher": "Rourke Educational Media",
+    "description": ""
+   },
+   {
+    "id": "B3",
+    "url": "https://openlibrary.org/works/OL28385336W",
+    "kind": "book",
+    "year": "2017",
+    "title": "¿Qué Es el Ciclo del Agua?",
+    "authors": [
+     "Ava Beasley"
+    ],
+    "provider": "Open Library",
+    "publisher": "Rosen Publishing Group",
+    "description": ""
+   },
+   {
+    "id": "B4",
+    "url": "https://openlibrary.org/works/OL28388936W",
+    "kind": "book",
+    "year": "2019",
+    "title": "Ciclo Del Agua (the Water Cycle)",
+    "authors": [
+     "Santana Hunt"
+    ],
+    "provider": "Open Library",
+    "publisher": "Stevens Publishing LLLP, Gareth",
+    "description": ""
+   }
+  ],
+  "videos": []
+ }
+}

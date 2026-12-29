@@ -36,7 +36,8 @@ def score(content: str, edits: list[dict], flagged: list[str]) -> dict:
         overlap = [s for s in spans if at and s[0] < at[1] and at[0] < s[1]]
         hit.update(overlap)
         results.append({**e, "caught": bool(overlap)})
-    return {"edits": results, "other_flags": len(set(spans) - hit)}
+    return {"edits": results, "other_flags": len(set(spans) - hit),
+            "other_passages": [content[a:b] for a, b in sorted(set(spans) - hit)]}
 
 
 def main(name: str, checker: str, model: str) -> None:

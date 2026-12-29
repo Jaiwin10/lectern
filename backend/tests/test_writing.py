@@ -182,3 +182,12 @@ def test_json_keeps_latex_and_raw_newlines():
     raw = '{"fix": "Use $\\frac{a}{b} \\times \\sin x$ and\nnew line\\nescaped, \\\\alpha", "ok": "tab\\tend"}'
     data = llm.parse_json(raw)
     assert data["fix"] == "Use $\\frac{a}{b} \\times \\sin x$ and\nnew line\nescaped, \\alpha" and data["ok"] == "tab\tend"
+
+
+def test_checker_gets_the_sources_that_matter():
+    web = [{"id": f"S{i}", "content": f"unrelated topic number {i} about trains"} for i in range(1, 12)]
+    web[8]["content"] = "chlorophyll absorbs light in leaves"
+    kept = [s["id"] for s in verify.relevant({"web": web}, "Chlorophyll absorbs light [S3]. More [S11].", most=3)["web"]]
+    assert kept == ["S3", "S9", "S11"]
+    many = "".join(f"[S{i}]" for i in range(1, 10))
+    assert len(verify.relevant({"web": web}, many, most=3)["web"]) == 9  # a cited source is never left out

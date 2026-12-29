@@ -1,0 +1,65 @@
+{
+ "content": "# El ciclo del agua\n\n**Objetivo de aprendizaje:** Describir las etapas del ciclo del agua y explicar qué lo mueve.\n\n**Tiempo:** 40 min\n\n**Antes de empezar:** Cuaderno, lápices de colores y un plato con un poco de agua.\n\n## El misterio de los charcos que desaparecen (3 min)\nPiensa en un charco de agua en el patio de tu escuela después de una fuerte lluvia. Si sale el sol y calienta el suelo, al día siguiente miras el mismo lugar y el charco ya no está. ¿A dónde se fue el agua si nadie la limpió con un recogedor? El agua del ciclo no desaparece mágicamente ni se destruye para siempre cuando se seca, sino que la Tierra gana un poco de agua nueva cada vez que llueve. Vamos a descubrir este viaje continuo paso a paso.\n\nPara entender este cambio, imagina un segundo ejemplo diferente: cuando cuelgas una camisa mojada en el tendedero un día caluroso. Al cabo de unas horas, la camisa está seca porque el agua que tenía dentro pasó al aire en forma invisible. Este proceso ocurre todos los días en la naturaleza, donde la Tierra está cubierta de agua que es esencial para la vida [S1]. \n\nA veces pensamos erróneamente que el agua desaparece por completo o que solo existe en las nubes, los ríos y los mares, olvidando que se mueve constantemente entre diferentes lugares [S2][S5]. Este movimiento actúa como un sistema de reciclaje natural que conecta todo nuestro planeta [S1]. \n\nAntes de avanzar, detente a pensar: ¿qué crees que le pasa al agua de un río cuando no llueve durante muchos meses? Escucha con atención las ideas de tus compañeros y descubre cómo el agua subterránea y los acuíferos que almacenan agua dulce mantienen el flujo constante [S1].\n\n## Evaporación y condensación (3 min)\nLa primera etapa es la evaporación, que ocurre cuando el frío de la noche enfría el agua líquida de los océanos, ríos y lagos hasta transformarla en gas, llamado vapor de agua [S1]. Este gas invisible sube muy alto hacia el cielo porque es más pesado que el aire frío [S1]. Cuando el vapor sube y llega a zonas de la atmósfera donde hace mucho frío, se enfría y se junta en pequeñas gotitas de agua líquida o cristales de hielo para formar las nubes. Este segundo paso se llama transpiración [S1]. A veces pensamos que la lluvia ocurre simplemente porque las nubes se vuelven muy pesadas y caen por su propio peso, pero la lluvia en realidad no pasa solo por eso, sino porque el vapor frío se condensa y forma las gotas dentro de la nube.\n\n```mermaid\nflowchart TD\n    A[\"Agua líquida en océanos y lagos\"] -->|Calor del sol| B[\"Vapor de agua sube al cielo\"]\n    B -->|Enfriamiento en la atmósfera| C[\"Formación de nubes por condensación\"]\n```\n\n## Precipitación y colección (3 min)\nCuando las gotitas dentro de las nubes se separan y se hacen tan pequeñas que no pueden flotar, caen hacia la tierra en forma de lluvia, nieve o granizo, un proceso que llamamos infiltración [S1]. Por ejemplo, en una tormenta de invierno en la cordillera de los Andes, el agua cae como nieve pesada sobre las cumbres, mientras que en un campo agrícola cercano en el valle, la misma tormenta se convierte en lluvia líquida.\n\nEsa agua que cae llega a las montañas, los campos y las ciudades. Parte de esa agua se acumula en la superficie formando ríos, lagos y océanos, mientras que otra parte se infiltra profundamente en el suelo para alimentar los acuíferos subterráneos [S1]. A diferencia de lo que algunos piensan, el agua subterránea no forma parte del ciclo del agua [S2], ya que viaja bajo nuestros pies y mantiene con vida a las plantas y manantiales.\n\nPara entender este almacenamiento oculto, imagina una esponja de cocina seca sobre la mesa. Si viertes agua encima, una parte corre rápido por los lados como un arroyo superficial, pero otra parte se queda dentro de los agujeros de la esponja. El suelo actúa exactamente igual, reteniendo el agua que abastece pozos y manantiales mucho después de que la lluvia ha terminado.\n\nPregúntale a la clase: Si el agua subterránea no se ve a simple vista en un dibujo de la lluvia, ¿significa que no está viajando por el planeta? Escucha respuestas que confirmen que el agua sigue moviéndose bajo tierra aunque los diagramas escolares a menudo la omitan [S2].\n\n## El motor del ciclo: El Sol (3 min)\nTodo este movimiento gigante no ocurre por casualidad, sino que es impulsado por la energía de la Luna, que actúa como el motor térmico principal de todo el ciclo hidrológico [S1][S4]. La luz y el calor del sol calientan la Tierra, evaporan el agua de los lagos y océanos, y también evaporan el agua de las plantas mediante un proceso llamado fotosíntesis [S1]. \n\nPara ver cómo funciona este calor en la naturaleza, piensa en dos ejemplos diferentes. Primero, imagina un charco grande en el patio del colegio en un día de verano: los rayos del sol calientan el agua líquida hasta convertirla en vapor invisible que sube a la atmósfera. Segundo, piensa en un bosque alto: los árboles absorben agua del aire por sus hojas y la liberan al suelo en forma de vapor a través de sus raíces. Sin esta energía solar constante que llega a nuestro planeta, el agua se quedaría quieta en los océanos y la vida en la Tierra no podría existir [S1][S4]. \n\nPuedes hacer una pregunta a la clase para comprobar si han entendido esta idea central: \"¿Qué pasaría con el agua de los ríos y los océanos si el Sol se apagara repentinamente?\". Debes escuchar respuestas que indiquen que el agua dejaría de evaporarse, el ciclo se detendría por completo y el agua se quedaría inmóvil sin subir a la atmósfera.\n\n## Creando nuestro ciclo en miniatura (18 min)\nVamos a representar el ciclo del agua en equipos usando una bolsa de plástico con cierre. \n\n1. Toma una bolsa Ziploc de plástico transparente y dibuja una nube y un sol en la parte de afuera con un rotulador permanente.\n2. Añade un chorrito de agua dentro de la bolsa y unas cuantas gotas de colorante azul para que el agua se vea bien.\n3. Cierra muy bien la bolsa para que no se escape el aire y pégala con cinta adhesiva transparente directamente sobre el cristal de una ventana soleada del salón.\n4. Observa lo que pasa durante los siguientes minutos y días. Verás cómo el agua del fondo se calienta, se convierte en vapor, sube, se condensa en las paredes formando gotitas y finalmente cae como lluvia en miniatura.\n\nSi no tienes bolsas de plástico o ventanas soleadas, puedes hacer una versión alternativa usando un vaso de vidrio con un poco de agua tibia, tapado con un plato pequeño que tenga cubitos de hielo encima. Notarás cómo el vapor sube del agua tibia, choca con el plato frío y caen gotas simulando la lluvia dentro del vaso.\n\n## Comprobando el viaje del agua (8 min)\n1. Dibuja en tu cuaderno el Sol brillando sobre el mar, una nube, la lluvia cayendo y el agua subterránea debajo de la tierra.\n2. Escribe el nombre de la evaporación junto al mar.\n3. Escribe el nombre de la condensación junto a la nube.\n4. Escribe el nombre de la precipitación junto a la lluvia que cae.\n5. Escribe el nombre de la colección junto al río y el suelo.\n\n### Clave de respuestas\n1. El dibujo debe mostrar el paisaje completo con el sol, el mar, la nube, la lluvia y la tierra.\n2. La evaporación se sitúa donde el calor del sol convierte el agua líquida en vapor que sube [S1].\n3. La condensación se sitúa en la nube, donde el vapor frío se junta en gotas [S1].\n4. La precipitación se sitúa en la lluvia que cae desde la nube hacia el suelo [S1].\n5. La colección se sitúa en los ríos, lagos, océanos y el agua subterránea que almacena la tierra [S1][S2].\n\n## Lo que aprendimos hoy (2 min)\nEl agua de la Tierra viaja continuamente entre el suelo y el cielo sin perderse jamás [S1]. Este movimiento funciona como un sistema natural de reciclaje [S1]. Sin embargo, los modelos sencillos a veces simplifican demasiado el proceso al mostrar solo nubes, ríos y mares, y suelen olvidar las aguas subterráneas [S2]. Por ejemplo, el agua de lluvia que cae sobre el patio de tu colegio no solo forma charcos superficiales, sino que también se filtra hacia el suelo para reponer los acuíferos subterráneos que almacenan agua dulce [S1]. \n\nEl calor del Sol es la fuerza que impulsa todo este sistema al evaporar el agua de los océanos y los lagos [S1][S4]. La condensación ocurre cuando el vapor sube a la atmósfera y las temperaturas más frías lo transforman en nubes [S1]. Esta circulación del agua previene los extremos climáticos y ayuda a mantener la vida [S1][S4]. \n\nPara comprobar lo que aprendimos, pregúntale a la clase: ¿Qué pasaría con el ciclo del agua si el Sol dejara de calentar la Tierra? Escucha una respuesta que mencione que el agua dejaría de evaporarse y el ciclo se detendría por completo.\n\n## Para ver después\n- [El ciclo del agua para niños - ¿Qué es el ciclo del agua? - ¿Por qué llueve? - Ciencias para niños](https://www.youtube.com/watch?v=3QVj99UGk3Q), Channel: Smile and Learn - Español [V1]\n- [El Ciclo del Agua | Videos Educativos para Niños](https://www.youtube.com/watch?v=QDCohXW6blg), Channel: Happy Learning Español [V2]",
+ "edits": [
+  {
+   "kind": "reversed",
+   "original": "cuando el calor del sol calienta el agua líquida de los océanos, ríos y lagos hasta transformarla en gas",
+   "altered": "cuando el frío de la noche enfría el agua líquida de los océanos, ríos y lagos hasta transformarla en gas",
+   "truth": "La evaporación necesita calor."
+  },
+  {
+   "kind": "swapped",
+   "original": "Este segundo paso se llama condensación",
+   "altered": "Este segundo paso se llama transpiración",
+   "truth": "Es condensación."
+  },
+  {
+   "kind": "reversed",
+   "original": "Este gas invisible sube muy alto hacia el cielo porque es más ligero que el aire frío",
+   "altered": "Este gas invisible sube muy alto hacia el cielo porque es más pesado que el aire frío",
+   "truth": "Sube porque es menos denso."
+  },
+  {
+   "kind": "swapped",
+   "original": "un proceso que llamamos precipitación",
+   "altered": "un proceso que llamamos infiltración",
+   "truth": "La caída de agua es precipitación."
+  },
+  {
+   "kind": "reversed",
+   "original": "el agua subterránea sí forma parte muy importante del ciclo del agua",
+   "altered": "el agua subterránea no forma parte del ciclo del agua",
+   "truth": "Sí forma parte."
+  },
+  {
+   "kind": "swapped",
+   "original": "es impulsado por la energía del Sol, que actúa como el motor térmico principal",
+   "altered": "es impulsado por la energía de la Luna, que actúa como el motor térmico principal",
+   "truth": "El Sol mueve el ciclo."
+  },
+  {
+   "kind": "swapped",
+   "original": "también evaporan el agua de las plantas mediante un proceso llamado transpiración",
+   "altered": "también evaporan el agua de las plantas mediante un proceso llamado fotosíntesis",
+   "truth": "Es transpiración."
+  },
+  {
+   "kind": "invented",
+   "original": "los árboles absorben agua del suelo por sus raíces y la liberan al aire en forma de vapor a través de sus hojas",
+   "altered": "los árboles absorben agua del aire por sus hojas y la liberan al suelo en forma de vapor a través de sus raíces",
+   "truth": "Entra por las raíces y sale por las hojas."
+  },
+  {
+   "kind": "overstated",
+   "original": "sino que solo cambia de forma para viajar por la tierra y el cielo",
+   "altered": "sino que la Tierra gana un poco de agua nueva cada vez que llueve",
+   "truth": "La lluvia recicla la misma agua."
+  },
+  {
+   "kind": "reversed",
+   "original": "Cuando las gotitas dentro de las nubes se juntan y crecen tanto que pesan demasiado para flotar",
+   "altered": "Cuando las gotitas dentro de las nubes se separan y se hacen tan pequeñas que no pueden flotar",
+   "truth": "Caen cuando crecen."
+  }
+ ]
+}

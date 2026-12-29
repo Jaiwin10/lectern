@@ -11,14 +11,16 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from . import checks, llm, prompts
+from . import arithmetic, checks, llm, prompts
 from .config import settings
+from .research import keywords
 from .timing import split_sections
 
 VERDICTS = {"supported", "well_established", "unsupported", "misleading", "incorrect"}
 SOUND = {"supported", "well_established"}
 SEVERITY = {"incorrect": "high", "misleading": "medium", "unsupported": "medium"}
 PASSAGE_WORDS = 550
+REASON = True  # chosen by measurement, see docs/EVALUATION.md
 
 
 def passages(content: str) -> list[str]:
@@ -47,8 +49,23 @@ def passages(content: str) -> list[str]:
     return out
 
 
+def relevant(research: dict[str, Any], passage: str, most: int = 6) -> dict[str, Any]:
+    """The sources a passage cites, then those that share the most words with it."""
+    cited, words = set(checks.cited_ids(passage)), set(keywords(passage))
+
+    def closeness(source: dict[str, Any]) -> float:
+        own = set(keywords(source.get("content") or source.get("description") or ""))
+        return len(words & own) / (len(own) ** 0.5 + 1)
+
+    pool = research.get("web", []) + research.get("books", [])
+    ranked = sorted(pool, key=lambda s: (s["id"] not in cited, -closeness(s)))
+    keep = {s["id"] for s in ranked[: max(most, sum(s["id"] in cited for s in pool))]}
+    return {kind: [s for s in research.get(kind, []) if s["id"] in keep] for kind in ("web", "books")}
+
+
 def _check(lesson: dict[str, Any], content: str, passage: str, model: str) -> list[dict[str, Any]]:
-    data = llm.complete_json(prompts.FACTS_SYSTEM, prompts.claims_prompt(lesson, passage), model=model, temperature=0.1)
+    focused = {**lesson, "research": relevant(lesson["research"] or {}, passage)}
+    data = llm.complete_json(prompts.FACTS_SYSTEM, prompts.claims_prompt(focused, passage), model=model, temperature=0.1, reason=REASON)
     out = []
     for c in data.get("claims") or []:
         if not isinstance(c, dict) or not str(c.get("claim") or "").strip():
@@ -63,10 +80,24 @@ def _check(lesson: dict[str, Any], content: str, passage: str, model: str) -> li
     return out
 
 
+def _sums(content: str) -> list[dict[str, Any]]:
+    out = []
+    for s in arithmetic.wrong_sums(content):
+        text = content[s["start"]:s["end"]]
+        at = text.rfind(s["written"])
+        out.append({
+            "claim": s["text"], "verdict": "incorrect", "sources": [], "excerpt": text,
+            "note": f"This works out to {s['value']}, not {s['written']}. Checked by calculation.",
+            "fix": f"{text[:at]}{s['value']}{text[at + len(s['written']):]}" if text.count("=") == 1 else "", "_at": s["start"],
+        })
+    return out
+
+
 def claims(lesson: dict[str, Any], content: str, model: str | None = None) -> list[dict[str, Any]]:
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         groups = list(pool.map(lambda p: _check(lesson, content, p, model or settings.qc_model), passages(content)))
-    found = sorted((c for g in groups for c in g), key=lambda c: c["_at"])
+    found = [c for g in groups for c in g] + _sums(content)
+    found.sort(key=lambda c: c["_at"])
     return [{k: v for k, v in c.items() if k != "_at"} for c in found]
 
 

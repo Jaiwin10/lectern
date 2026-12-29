@@ -60,7 +60,7 @@ def submit(kind: str, lesson_id: str | None, args: dict[str, Any] | None = None,
             db.release(lesson_id)
         raise
     try:
-        _dispatch(job_id)
+        _dispatch(job_id, kind)
     except Exception:
         log.exception("could not queue job %s", job_id)
         _finish(job_id, "failed", error="The job queue could not be reached. Try again shortly.")
@@ -71,10 +71,11 @@ def submit(kind: str, lesson_id: str | None, args: dict[str, Any] | None = None,
     return get(job_id)  # type: ignore[return-value]
 
 
-def _dispatch(job_id: str) -> None:
+def _dispatch(job_id: str, kind: str) -> None:
     if settings.job_backend == "celery":
         from .worker import run_job
-        run_job.apply_async(args=[job_id], retry=False)
+        # Whole lessons take minutes. Everything else gets its own queue, so nobody waits behind them.
+        run_job.apply_async(args=[job_id], queue="lessons" if kind == "pipeline" else "quick", retry=False)
     else:
         threading.Thread(target=run, args=(job_id,), daemon=True).start()
 

@@ -2,13 +2,15 @@
 
 Lectern researches a topic, writes a cited lesson and has it checked by independent reviewers. Then it finds out what the class misunderstood, points to the passage linked to it, and helps repair it.
 
-1. **Write.** A lesson from real sources, with a citation on each fact and two separate reviews.
+1. **Write.** A lesson on any subject, level and length, from real sources or your own textbook, with every claim checked and two separate reviews.
 2. **Ask.** A 5-question exit quiz where wrong options reveal specific misunderstandings. A second AI call answers the quiz without seeing the key and flags any disagreement.
 3. **Snap.** Students answer on paper. Photograph the sheets and Lectern reads them with image processing. Photos are never stored or sent to an AI service.
 4. **Repair.** For each common misunderstanding: a fact-checked fix for the linked passage and a 5-minute starter for the next class.
 5. **Compare.** A second quiz with new questions shows what changed.
 
-> **Status:** the learning loop works through the API and its tests. Its screens are being built. The [design](docs/superpowers/specs/2026-12-29-lectern-learning-loop-design.md) covers what comes next.
+> **How well does it check facts?** In a small benchmark, the first version caught 13 of 40 planted errors and the current one catches 39. See [how it was measured and its limits](docs/EVALUATION.md).
+>
+> **Status:** any-topic lessons and the learning loop work through the API and its tests. Their screens are being built. The [design](docs/superpowers/specs/2026-12-29-lectern-learning-loop-design.md) covers what comes next.
 
 ---
 

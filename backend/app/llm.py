@@ -95,8 +95,10 @@ def _error_text(resp: httpx.Response) -> str:
         return resp.text[:300]
 
 
-def _gemini(system: str, prompt: str, model: str, json_mode: bool, max_tokens: int, temperature: float) -> str:
+def _gemini(system: str, prompt: str, model: str, json_mode: bool, max_tokens: int, temperature: float, reason: bool = False) -> str:
     config: dict[str, Any] = {"maxOutputTokens": max_tokens}
+    if reason and re.match(r"gemini-[3-9]", model):
+        config["thinkingConfig"] = {"thinkingLevel": "high"}
     # Google advises leaving Gemini 3 at its default temperature.
     if not model.startswith("gemini-3"):
         config["temperature"] = temperature
@@ -123,7 +125,7 @@ def _gemini(system: str, prompt: str, model: str, json_mode: bool, max_tokens: i
     return "".join(p.get("text", "") for p in parts if not p.get("thought"))
 
 
-def _openai(system: str, prompt: str, model: str, json_mode: bool, max_tokens: int, temperature: float) -> str:
+def _openai(system: str, prompt: str, model: str, json_mode: bool, max_tokens: int, temperature: float, reason: bool = False) -> str:
     payload: dict[str, Any] = {
         "model": model,
         "max_completion_tokens": max_tokens,
@@ -143,11 +145,11 @@ def _openai(system: str, prompt: str, model: str, json_mode: bool, max_tokens: i
     return (choice.get("message") or {}).get("content") or ""
 
 
-def _ollama(system: str, prompt: str, model: str, json_mode: bool, max_tokens: int, temperature: float) -> str:
+def _ollama(system: str, prompt: str, model: str, json_mode: bool, max_tokens: int, temperature: float, reason: bool = False) -> str:
     payload: dict[str, Any] = {
         "model": model,
         "stream": False,
-        "think": False,
+        "think": reason,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
         "options": {"temperature": temperature, "num_ctx": 32768, "num_predict": max_tokens},
     }
@@ -172,7 +174,9 @@ def complete(
     model: str | None = None,
     max_tokens: int = 32000,
     temperature: float = 0.3,
+    reason: bool = False,
 ) -> str:
+    """`reason` lets the model think before answering. Slower, but it catches more when checking facts."""
     provider = settings.llm_provider
     caller = _CALLERS.get(provider)
     if caller is None:
@@ -185,7 +189,7 @@ def complete(
         _throttle(model)
         try:
             started = time.monotonic()
-            text = caller(system, prompt, model, json_mode, max_tokens, temperature)
+            text = caller(system, prompt, model, json_mode, max_tokens, temperature, reason)
             log.info("%s answered in %.0fs (%d characters in, %d out)", model, time.monotonic() - started, len(system) + len(prompt), len(text))
             text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
             if not text:

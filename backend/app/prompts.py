@@ -180,7 +180,14 @@ PASSAGE:
 PASSAGE>>>
 
 List every statement presented as true: definitions, numbers, dates, names, causes, comparisons, rules, worked steps,
-calculations, code behaviour, quotations and quiz answers. Redo every calculation. Go sentence by sentence and don't sample. Skip instructions to students,
+calculations, code behaviour, quotations and quiz answers. Go sentence by sentence and don't sample.
+Before you judge a claim, test it:
+- Number, date, index or amount: work it out again from the surrounding text, or compare it with the source digit by digit.
+- Direction or order (more/less, before/after, left/right, causes/caused by, increases/decreases): say the opposite to
+  yourself and check which one is true.
+- Name, term, law section, category or step: ask whether it belongs to something else with a similar name.
+- Every step of a worked example or trace must follow from the step before it.
+A sentence can sound right and carry a citation and still be wrong. Skip instructions to students,
 opinions, invented scenarios, and wrong ideas that the text clearly labels as wrong.
 
 Judge each claim exactly as worded, including "always", "never", "only", "first", "all" and cause-and-effect words:

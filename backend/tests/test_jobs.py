@@ -48,7 +48,7 @@ def test_busy_lesson_refuses_a_second_job(lesson):
 
 
 def test_queue_outage_fails_cleanly(lesson, monkeypatch):
-    def down(_):
+    def down(*_):
         raise ConnectionError
     monkeypatch.setattr(jobs, "_dispatch", down)
     job = jobs.submit("test.ok", lesson["id"], {"n": 1}, before=lambda: db.set_step(lesson["id"], "draft", "pending"))
