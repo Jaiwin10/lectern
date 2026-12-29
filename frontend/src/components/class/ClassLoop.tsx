@@ -171,6 +171,7 @@ export function ClassLoop({ lesson, dirty, onLesson, onIssue }: {
               results={results}
               locked={scanning > 0}
               scanning={scanning}
+              onGuessed={() => run(null, async () => swapQuiz(await loop.quiz(quiz.id)))}
               phones={
                 <Phones
                   key={quiz.id}

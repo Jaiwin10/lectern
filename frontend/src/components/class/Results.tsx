@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Quiz, QuizResults, Rate } from '../../types'
+import type { ResultExtras } from '../../phones'
 import { Pill } from '../Pill'
 import { Pit } from '../Pit'
 import { Roll } from '../Roll'
@@ -32,6 +33,12 @@ export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel
   const [open, setOpen] = useState<string | null>(null)
   const flagged = r.findings.filter((f) => f.flagged)
   const cmp = r.comparison
+  const { guess, swap } = r as QuizResults & ResultExtras
+  const pct = (x: number) => Math.round(x * 100)
+  // The idea the teacher misjudged most, if by enough to matter.
+  const surprise = guess && !r.small_group
+    ? r.findings.filter((f) => f.rate !== null && guess[f.misconception_id] !== undefined).map((f) => ({ f, was: pct(f.rate!), said: guess[f.misconception_id] })).sort((a, b) => Math.abs(b.was - b.said) - Math.abs(a.was - a.said))[0]
+    : undefined
   const nums = ['No', 'One', 'Two', 'Three']
   const title = r.small_group
     ? 'Too few answers to be sure'
@@ -44,6 +51,9 @@ export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel
         <h2 className="mega">{title}</h2>
         <div className="results-say">
           <p>{r.respondents} {r.respondents === 1 ? 'student' : 'students'}, {quiz.questions.length} questions.{r.small_group && ' With fewer than 10, read these as raw counts, not a pattern.'}</p>
+          {surprise && (Math.abs(surprise.was - surprise.said) >= 15
+            ? <p>The surprise: you expected “{surprise.f.text}” in {surprise.said}% of answers. It was {surprise.was}%.</p>
+            : <p>You know this class. Every guess was within {Math.max(1, Math.abs(surprise.was - surprise.said))} points.</p>)}
           {sample && <p className="sample-note">Made-up numbers, to show what a real class looks like here.</p>}
           {r.to_settle.length > 0 && <p className="sample-note">{r.to_settle.length} unclear {r.to_settle.length === 1 ? 'mark counts' : 'marks count'} as unanswered until you settle {r.to_settle.length === 1 ? 'it' : 'them'}.</p>}
         </div>
@@ -72,6 +82,8 @@ export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel
             <p className="idea-n">
               {show.rate === null ? <b className="none">–</b> : <b><Roll value={show.choices} /></b>} {show.rate === null ? 'No answers to count' : `of ${show.answers} answers`}
               <span>{row?.repaired && !before ? 'Changed after the repair.' : f.questions.filter((q) => !q.excluded).map((q) => `Question ${number(q.question_id)}: ${q.choices} of ${q.answers}`).join('. ') + '.'}</span>
+              {!before && guess?.[f.misconception_id] !== undefined && f.rate !== null && <span className="guessed">You guessed {guess[f.misconception_id]}%. It was {pct(f.rate)}%.</span>}
+              {!before && !!swap?.ideas[f.misconception_id] && <span className="guessed">After a partner explained it, {swap.ideas[f.misconception_id].still} of {swap.ideas[f.misconception_id].asked} still chose it.</span>}
             </p>
             {show.rate !== null && (hot ? <Pit dark wrong={show.choices} answers={show.answers} label={`${show.choices} of ${show.answers} answers`} /> : <Dots r={show} />)}
             <p className="idea-pass">{f.excerpt ? <><b>{row?.repaired ? 'Linked passage before the repair' : f.linked ? 'Linked passage' : 'Linked passage, changed since'}{f.heading && `, ${f.heading.replace(/\s*\(.*?\)\s*$/, '')}`}</b>{f.excerpt}</> : <b>No passage is linked to this idea</b>}</p>

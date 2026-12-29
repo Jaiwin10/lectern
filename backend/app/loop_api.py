@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from . import classes, db, export, jobs, llm, loop_db, memory, quiz, repair, results, scan, sheets
+from . import classes, db, export, jobs, llm, loop_db, memory, quiz, repair, results, scan, sheets, swap
 from .config import settings
 
 router = APIRouter(prefix="/api")
@@ -59,6 +59,12 @@ class Totals(BaseModel):
 class QuizSettings(BaseModel):
     excluded: list[str] | None = None
     same_group: bool | None = None
+
+
+class Guess(BaseModel):
+    """How often the teacher expects each wrong idea, out of 100 answers."""
+
+    guess: dict[Annotated[str, Field(max_length=40)], Annotated[int, Field(ge=0, le=100)]] = Field(max_length=10)
 
 
 class Settle(BaseModel):
@@ -243,6 +249,18 @@ def change_settings(quiz_id: str, body: QuizSettings, class_id: ClassId = None) 
     return read_results(quiz_id, class_id)
 
 
+@router.put("/quizzes/{quiz_id}/guess")
+def save_guess(quiz_id: str, body: Guess) -> dict[str, Any]:
+    """The teacher's prediction. It only means something before the first answer arrives."""
+    found = _quiz(quiz_id)
+    if not body.guess or not set(body.guess) <= {m["id"] for m in found["misconceptions"]}:
+        raise HTTPException(422, "Guess for the wrong ideas in this quiz.")
+    if classes.taking(found):
+        raise HTTPException(409, "Answers have already come in, so it's too late to guess.")
+    loop_db.update_quiz(quiz_id, guess=body.guess)
+    return _quiz(quiz_id)
+
+
 # ---------------------------------------------------------------- answers
 
 @router.post("/quizzes/{quiz_id}/scans")
@@ -367,6 +385,8 @@ def read_results(quiz_id: str, class_id: ClassId = None) -> dict[str, Any]:
         "phones": sum(1 for r in counted if r["source"] == "phone"),
         "totals": totals,
         "excluded": found["excluded"],
+        "guess": found["guess"],
+        "swap": swap.outcome(found, swap.get(quiz_id), responses),
         "to_settle": [
             {"response_id": r["id"], "sheet_no": r["sheet_no"], "class_id": r["class_id"], "question_id": qid, **item}
             for r in counted for qid, item in sorted(r["review"].items())

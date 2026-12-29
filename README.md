@@ -5,8 +5,9 @@ Lectern researches a topic, writes a cited lesson and has it checked by independ
 1. **Write.** A lesson on any subject, level and length, from real sources or your own textbook, with every claim checked and two separate reviews.
 2. **Ask.** A 5-question exit quiz where wrong options reveal specific misunderstandings. A second AI call answers the quiz without seeing the key and flags any disagreement.
 3. **Collect.** Students answer on their phones with no app, sign-in or name, or on paper. Photograph the sheets and Lectern reads them with image processing. Photos are never stored or sent to an AI service.
-4. **Repair.** For each common misunderstanding: a fact-checked fix for the linked passage and a 5-minute starter for the next class.
-5. **Compare.** A second quiz with new questions shows what changed.
+4. **Teach each other.** Lectern matches students so each explains something the other got wrong, then checks whether the talk worked.
+5. **Repair.** For each common misunderstanding: a fact-checked fix for the linked passage and a 5-minute starter for the next class.
+6. **Compare.** A second quiz with new questions shows what changed.
 6. **Remember.** Results stay apart by class. Lectern suggests when to check an idea again, and a mixed quiz re-tests the most overdue ones.
 7. **Build on it.** A syllabus becomes linked lessons. If a class still gets an earlier idea wrong, the lesson that needs it opens with a refresher.
 
@@ -53,6 +54,18 @@ Open a lesson's **Class** tab, make a quiz and press **Open the quiz on phones**
 - Right answers are hidden until you close the quiz, unless you choose otherwise. A quiz left open closes itself after 24 hours.
 - No names are taken. One phone can answer once; someone determined could get around that by clearing their browser.
 - If phones can't connect, your firewall may be blocking port 8421, or the Wi-Fi may stop devices from reaching each other, which is common on school and guest networks. A phone hotspot works. Otherwise use the paper sheets.
+
+### Students teaching each other
+
+Tools for peer discussion usually pair students who disagree on one question, so one teaches and one listens. Lectern looks at the whole quiz and pairs people who can each explain something the other missed. It is a maximum-weight matching over the answers, with no AI, names or seating plan.
+
+1. While the quiz is open, press **Let them teach each other**. Two phones show the same number, and their owners find each other.
+2. Each explains one question they had right. Right answers stay hidden from the rest.
+3. Press **Ask them again**. Each phone repeats only the question that was explained to it.
+
+The results show which wrong ideas are left. Students have just heard the answer, so a second quiz is still the real test.
+
+**Guess first.** Before the class answers, say how common each wrong idea will be. The results show how close you were. In a [study of science teachers](https://news.harvard.edu/gazette/story/2013/04/understanding-student-weaknesses), those who could predict their students' wrong answers saw larger gains.
 
 To run the tests: `cd backend && .venv/bin/python -m pytest`. Set `TEST_DATABASE_URL` to run them on Postgres.
 

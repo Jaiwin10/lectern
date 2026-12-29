@@ -21,7 +21,7 @@ from fastapi import APIRouter, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 from reportlab.graphics.barcode.qr import QrCodeWidget
 
-from . import classes, db, loop_db, quiz
+from . import classes, db, loop_db, quiz, swap
 from .config import settings
 from .schema import links, quizzes, responses
 
@@ -53,6 +53,7 @@ def any_open() -> bool:
 
 def open_link(quiz_id: str, class_id: str | None = None) -> None:
     now = time.time()
+    swap.to_state(quiz_id, "done", "talk", "again")
     with db.write() as conn:
         conn.execute(sa.select(quizzes.c.id).where(quizzes.c.id == quiz_id).with_for_update())
         if conn.execute(links.update().where(links.c.quiz_id == quiz_id).values(opened_at=now, closed_at=None, class_id=class_id)).rowcount:
@@ -125,6 +126,13 @@ def _quiz(quiz_id: str) -> dict[str, Any]:
     return found
 
 
+def _swapped(quiz_id: str) -> dict[str, Any] | None:
+    found = swap.get(quiz_id)
+    link = get_link(quiz_id)
+    rows = [r for r in loop_db.list_responses(quiz_id) if link and r["class_id"] == link["class_id"]]
+    return swap.outcome(_quiz(quiz_id), found, rows) if found else None
+
+
 def _status(quiz_id: str) -> dict[str, Any]:
     link = get_link(quiz_id)
     base = address() if link else None
@@ -134,6 +142,7 @@ def _status(quiz_id: str) -> dict[str, Any]:
         "address": base, "url": url, "qr": qr_rows(url) if url else None,
         "class_id": link["class_id"] if link else None,
         "show_answers": bool(link and link["show_answers"]), "answered": count(quiz_id),
+        "swap": _swapped(quiz_id),
     }
 
 
@@ -182,6 +191,32 @@ def close_phones(quiz_id: str) -> dict[str, Any]:
     return _status(quiz_id)
 
 
+@teacher.post("/quizzes/{quiz_id}/swap")
+def start_swap(quiz_id: str) -> dict[str, Any]:
+    """Stop taking answers and match students who can explain something to each other."""
+    found = _quiz(quiz_id)
+    with db.write() as conn:
+        conn.execute(sa.select(quizzes.c.id).where(quizzes.c.id == quiz_id).with_for_update())
+        link = db.one(conn, sa.select(links).where(links.c.quiz_id == quiz_id))
+        if not is_open(link):
+            raise HTTPException(409, "Start this while the quiz is open, before students see the right answers.")
+        if link["show_answers"]:
+            raise HTTPException(409, "Students have already seen the right answers, so there's nothing left to explain.")
+        if not swap.begin(conn, found, link["class_id"]):
+            raise HTTPException(409, "At least two phones need to answer first.")
+        conn.execute(links.update().where(links.c.quiz_id == quiz_id).values(closed_at=time.time()))
+    return _status(quiz_id)
+
+
+@teacher.post("/quizzes/{quiz_id}/swap/{step}")
+def move_swap(quiz_id: str, step: Literal["again", "done"]) -> dict[str, Any]:
+    """again: each phone asks once more about the question it had explained. done: show the right answers."""
+    _quiz(quiz_id)
+    if not swap.to_state(quiz_id, step, *(("talk",) if step == "again" else ("talk", "again"))):
+        raise HTTPException(409, "That step is already over.")
+    return _status(quiz_id)
+
+
 # ---------------------------------------------------------------- the student's side
 
 join = APIRouter(prefix="/api/join")
@@ -205,16 +240,19 @@ def _find(code: str) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
 def _view(link: dict[str, Any], found: dict[str, Any], lesson: dict[str, Any], mine: dict[str, Any] | None) -> dict[str, Any]:
     """Everything a phone is told. The answers are only here once they may be seen."""
     opened = is_open(link)
+    swapping = swap.get(found["id"]) if mine else None
+    task = swap.for_phone(found, swapping, mine) if swap.active(swapping) else None
     out: dict[str, Any] = {
         "title": lesson["title"], "language": lesson["language"], "open": opened, "sent": mine is not None,
         "questions": [], "answers": mine["answers"] if mine else None, "key": None,
+        "swap": task,
     }
     if opened or mine:
         out["questions"] = [
             {"id": q["id"], "text": q["text"], "options": [{"key": o["key"], "text": o["text"]} for o in q["options"]]}
             for q in found["questions"]
         ]
-    if mine and (link["show_answers"] or not opened):
+    if mine and not task and (link["show_answers"] or not opened):
         out["key"] = {
             q["id"]: {"right": next((o["key"] for o in q["options"] if o["correct"]), None), "why": q["explanation"]}
             for q in found["questions"]
@@ -254,7 +292,30 @@ def send(code: str, body: Answers, response: Response, x_lectern_phone: Annotate
                 raise HTTPException(409, "This quiz has closed.")
             mine = {
                 "id": db.new_id(), "quiz_id": found["id"], "sheet_no": _seat(found["id"], x_lectern_phone), "source": "phone",
-                "status": "counted", "answers": {i: body.answers.get(i) for i in ids}, "review": {}, "created_at": time.time(), "class_id": link["class_id"],
+                "status": "counted", "answers": {i: body.answers.get(i) for i in ids}, "review": {}, "created_at": time.time(), "again": None,
+                "class_id": link["class_id"],
             }
             conn.execute(responses.insert().values(**mine))
     return _view(link, found, lesson, mine)  # type: ignore[arg-type]
+
+
+class Again(BaseModel):
+    answer: Key | None
+
+
+@join.post("/{code}/again")
+def answer_again(code: str, body: Again, response: Response, x_lectern_phone: Annotated[Token, Header()]) -> dict[str, Any]:
+    """One more try at the question a partner explained. The first try counts."""
+    response.headers["Cache-Control"] = "no-store"
+    link, found, lesson = _find(code)
+    with db.write() as conn:
+        conn.execute(sa.select(quizzes.c.id).where(quizzes.c.id == found["id"]).with_for_update())
+        mine = _mine(conn, found["id"], x_lectern_phone)
+        now = swap.get(found["id"], conn)
+        task = swap.for_phone(found, now, mine) if mine and swap.active(now) else None
+        if not task or task["state"] != "again" or not task["gets"]:
+            raise HTTPException(409, "This question isn't open.")
+        if mine["again"] is None:
+            mine["again"] = {task["gets"]: body.answer}
+            conn.execute(responses.update().where(responses.c.id == mine["id"]).values(again=mine["again"]))
+    return _view(link, found, lesson, mine)

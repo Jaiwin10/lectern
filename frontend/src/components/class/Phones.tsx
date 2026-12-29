@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { errorText } from '../../api'
-import { phones, type PhoneStatus } from '../../phones'
+import { phones, type PhoneStatus, type SwapOutcome } from '../../phones'
 import { Pit } from '../Pit'
 import { Roll } from '../Roll'
 
@@ -31,44 +31,65 @@ export function Phones({ quizId, title, locked, onUsed, onAnswers }: {
   tell.current = onAnswers
 
   const take = useCallback((next: PhoneStatus) => {
-    if (seen.current !== null && next.answered !== seen.current) tell.current()
-    seen.current = next.answered
+    const now = next.answered + (next.swap?.answered ?? 0) / 10_000
+    if (seen.current !== null && now !== seen.current) tell.current()
+    seen.current = now
     setS(next)
   }, [])
   useEffect(() => { phones.status(quizId).then(take, (e) => setError(errorText(e))) }, [quizId, take])
   const open = !!s?.open
+  const swap = s?.swap && s.swap.state !== 'done' ? s.swap : null
+  const live = open || !!swap
   useEffect(() => {
-    if (!open) return
+    if (!live) return
     const t = window.setInterval(() => { if (!document.hidden) phones.status(quizId).then((n) => { take(n); setError(null) }, (e) => setError(errorText(e))) }, 2000)
     return () => window.clearInterval(t)
-  }, [open, quizId, take])
+  }, [live, quizId, take])
   const act = async (fn: () => Promise<PhoneStatus>, after?: () => void) => {
     setBusy(true)
     setError(null)
     try { take(await fn()); after?.() } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
   }
   const close = () => act(() => phones.close(quizId), () => { setBoard(false); onAnswers() })
+  const teach = () => act(() => phones.swap(quizId), () => setBoard(true))
+  const again = () => act(() => phones.swapTo(quizId, 'again'))
+  const finish = () => act(() => phones.swapTo(quizId, 'done'), () => { setBoard(false); onAnswers() })
   const count = s?.answered ?? 0
   const people = `${count === 1 ? 'student has' : 'students have'} answered`
 
   return (
-    <section className={`phones ${open ? 'on' : ''}`} data-ground="red">
+    <section className={`phones ${live ? 'on' : ''}`} data-ground="red">
       {count > 0 && <Pit wrong={count} answers={count} dark label={`${count} ${people} on a phone`} />}
       <div className="phones-say">
-        {open && s?.url ? (
+        {swap ? (
+          <>
+            <h2 className="big">{swap.state === 'talk' ? `${swap.groups} ${swap.groups === 1 ? 'pair is' : 'pairs are'} talking` : 'They’re trying again'}</h2>
+            <p>{swap.state === 'talk'
+              ? `${swap.both_ways === swap.groups ? 'In every pair, each student' : `In ${swap.both_ways} of them, each student`} explains something the other missed. Give them about four minutes.`
+              : `Each student answers only the question a partner explained. ${swap.answered} of ${swap.asked} done, ${swap.right} now right.`}</p>
+            <div className="actions">
+              {swap.state === 'talk' && <button className="btn large" disabled={busy} onClick={again}>Ask them again</button>}
+              {swap.state === 'again' && <button className="btn large" disabled={busy} onClick={finish}>Finish and show the answers</button>}
+              <button className="btn large" onClick={() => setBoard(true)}>Show it to the class</button>
+            </div>
+          </>
+        ) : open && s?.url ? (
           <>
             <h2 className="big">Scan it, or go to</h2>
             <p className="join-at"><span>{plain(s.address!)}</span> <b className="code">{s.code}</b></p>
             <p className="phones-n" aria-live="polite"><b><Roll value={count} /></b> {people}</p>
             <div className="actions">
               <button className="btn large" onClick={() => setBoard(true)}>Show it to the class</button>
+              {count > 1 && !s.show_answers && <button className="btn large" disabled={busy} onClick={teach}>Let them teach each other</button>}
               <button className="btn large" disabled={busy} onClick={close}>Close the quiz</button>
             </div>
           </>
         ) : (
           <>
-            <h2 className="big">{s?.used ? 'Phones are closed' : 'Let students answer on their phones'}</h2>
-            <p>{s?.used
+            <h2 className="big">{s?.swap?.asked ? `After talking, ${s.swap.right} of ${s.swap.answered} got it right` : s?.used ? 'Phones are closed' : 'Let students answer on their phones'}</h2>
+            <p>{s?.swap?.asked
+              ? 'These students had missed the question their partner explained. They had just heard the answer, so a second quiz is the real test.'
+              : s?.used
               ? `${count} ${people} this way.${count ? ' They can now see the right answers.' : ''}`
               : 'They scan a code on the same Wi-Fi as this computer. No app, no sign-in, no names. Opening it locks the questions.'}</p>
             <div className="actions">
@@ -82,13 +103,14 @@ export function Phones({ quizId, title, locked, onUsed, onAnswers }: {
         {error && <p className="error" role="alert">{error}</p>}
       </div>
       {open && s?.qr && <Qr rows={s.qr} label={`QR code for ${s.url}`} />}
-      {board && open && s && createPortal(<Board s={s} title={title} count={count} people={people} busy={busy} onShut={() => setBoard(false)} onClose={close} />, document.body)}
+      {board && swap && createPortal(<Talk swap={swap} busy={busy} onShut={() => setBoard(false)} onAgain={again} onDone={finish} />, document.body)}
+      {board && open && s && createPortal(<Board s={s} title={title} count={count} people={people} busy={busy} onShut={() => setBoard(false)} onClose={close} onTeach={count > 1 && !s.show_answers ? teach : undefined} />, document.body)}
     </section>
   )
 }
 
-/** For the projector: nothing but how to join and how many have answered. It never shows results. */
-function Board({ s, title, count, people, busy, onShut, onClose }: { s: PhoneStatus; title: string; count: number; people: string; busy: boolean; onShut: () => void; onClose: () => void }) {
+/** Takes over the screen, and gives it back. */
+function useBoard(onShut: () => void) {
   const box = useRef<HTMLDivElement>(null)
   const shut = useRef(onShut)
   shut.current = onShut
@@ -113,6 +135,12 @@ function Board({ s, title, count, people, busy, onShut, onClose }: { s: PhoneSta
       was?.focus()
     }
   }, [])
+  return box
+}
+
+/** For the projector: nothing but how to join and how many have answered. It never shows results. */
+function Board({ s, title, count, people, busy, onShut, onClose, onTeach }: { onTeach?: () => void; s: PhoneStatus; title: string; count: number; people: string; busy: boolean; onShut: () => void; onClose: () => void }) {
+  const box = useBoard(onShut)
   return (
     <div className="board" data-ground="red" role="dialog" aria-modal="true" aria-label="Join screen for the class" tabIndex={-1} ref={box}>
       {count > 0 && <Pit wrong={count} answers={count} dark label={`${count} ${people}`} />}
@@ -125,7 +153,34 @@ function Board({ s, title, count, people, busy, onShut, onClose }: { s: PhoneSta
         </div>
         {s.qr && <Qr rows={s.qr} label={`QR code for ${s.url}`} />}
       </div>
-      <div className="board-go"><button className="btn" onClick={onShut}>Back to Lectern</button><button className="btn" disabled={busy} onClick={onClose}>Close the quiz</button></div>
+      <div className="board-go"><button className="btn" onClick={onShut}>Back to Lectern</button>{onTeach && <button className="btn" disabled={busy} onClick={onTeach}>Let them teach each other</button>}<button className="btn" disabled={busy} onClick={onClose}>Close the quiz</button></div>
+    </div>
+  )
+}
+
+const clock = (from: number) => { const n = Math.max(0, Math.floor(Date.now() / 1000 - from)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` }
+
+/** For the projector while students teach each other. */
+function Talk({ swap, busy, onShut, onAgain, onDone }: { swap: SwapOutcome; busy: boolean; onShut: () => void; onAgain: () => void; onDone: () => void }) {
+  const box = useBoard(onShut)
+  const [, tick] = useState(0)
+  useEffect(() => { const t = window.setInterval(() => tick((n) => n + 1), 1000); return () => window.clearInterval(t) }, [])
+  const talk = swap.state === 'talk'
+  return (
+    <div className="board" data-ground="red" role="dialog" aria-modal="true" aria-label="Instructions for the class" tabIndex={-1} ref={box}>
+      {!talk && swap.answered > 0 && <Pit wrong={swap.answered} answers={swap.answered} dark label={`${swap.answered} have answered again`} />}
+      <div className="board-in">
+        {talk ? (
+          <div className="talk">
+            <h2>Find the phone with your number</h2>
+            <ol><li><i>1</i>Explain your question. Give the reason.</li><li><i>2</i>Listen while yours is explained.</li><li><i>3</i>Unsure? Ask “how do you know?”</li></ol>
+          </div>
+        ) : (
+          <div className="talk"><h2>Now answer yours once more</h2><p className="board-n" aria-live="polite"><b><Roll value={swap.answered} /></b> of {swap.asked} done</p></div>
+        )}
+        {talk && <p className="talk-clock" role="timer"><b>{clock(swap.started_at)}</b></p>}
+      </div>
+      <div className="board-go"><button className="btn" onClick={onShut}>Back to Lectern</button>{talk ? <button className="btn" disabled={busy} onClick={onAgain}>Ask them again</button> : <button className="btn" disabled={busy} onClick={onDone}>Finish and show the answers</button>}</div>
     </div>
   )
 }

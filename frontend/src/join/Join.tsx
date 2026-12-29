@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Mark } from '../components/Logo'
-import { type Chosen, type Key, Refused, type View, look, send, store } from './api'
+import { type Chosen, type Key, Refused, type View, look, send, sendAgain, store } from './api'
 import { fill, wordsFor } from './words'
 
 const Markdown = lazy(() => import('../components/Markdown').then((m) => ({ default: m.Markdown })))
@@ -38,7 +38,7 @@ export function Join() {
   const waiting = !!view?.sent && !view.key
   useEffect(() => {
     if (!waiting) return
-    const t = setInterval(() => { if (!document.hidden) load(code) }, 4000)
+    const t = setInterval(() => { if (!document.hidden) load(code) }, 3000)
     const back = () => { if (!document.hidden) load(code) }
     document.addEventListener('visibilitychange', back)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', back) }
@@ -51,6 +51,8 @@ export function Join() {
         <Enter code={code} setCode={setCode} onGo={() => load(code)} trouble={trouble && w[trouble]} w={w} />
       ) : view.key && view.answers ? (
         <Shown view={view} w={w} />
+      ) : view.swap ? (
+        <Swap key={view.swap.state} code={code} view={view} swap={view.swap} onView={setView} w={w} />
       ) : view.sent ? (
         <section className="say-it" role="status"><i className="sent-ball" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19.5 7" /></svg></i><h1>{w.sent}</h1><p>{w.wait}</p></section>
       ) : !view.open ? (
@@ -78,6 +80,24 @@ function Enter({ code, setCode, onGo, trouble, w }: { code: string; setCode: (c:
       <button className="go" disabled={code.length < 6 || busy}>{w.open}</button>
       <p className="quiet">{w.private}</p>
     </form>
+  )
+}
+
+function Pick({ q, label, chosen, onPick, head }: { q: View['questions'][number]; label: string; chosen: Key | null; onPick: (k: Key) => void; head?: React.RefObject<HTMLHeadingElement> }) {
+  return (
+    <fieldset>
+      <legend><small>{label}</small><h1 ref={head} tabIndex={-1}><Text>{q.text}</Text></h1></legend>
+      {q.options.map((o) => (
+        <label key={o.key} className="pick" onPointerDown={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          e.currentTarget.style.setProperty('--x', `${e.clientX - r.left}px`)
+          e.currentTarget.style.setProperty('--y', `${e.clientY - r.top}px`)
+        }}>
+          <input type="radio" name={q.id} checked={chosen === o.key} onChange={() => onPick(o.key)} />
+          <b>{o.key}</b><span><Text>{o.text}</Text></span>
+        </label>
+      ))}
+    </fieldset>
   )
 }
 
@@ -131,19 +151,7 @@ function Quiz({ code, view, onView, w }: { code: string; view: View; onView: (v:
       </nav>
       {q ? (
         <section className={`ask-one ${back ? 'back' : ''}`} key={q.id}>
-          <fieldset>
-            <legend><small>{fill(w.question, { n: at + 1, all })}</small><h1 ref={head} tabIndex={-1}><Text>{q.text}</Text></h1></legend>
-            {q.options.map((o) => (
-              <label key={o.key} className="pick" onPointerDown={(e) => {
-                const r = e.currentTarget.getBoundingClientRect()
-                e.currentTarget.style.setProperty('--x', `${e.clientX - r.left}px`)
-                e.currentTarget.style.setProperty('--y', `${e.clientY - r.top}px`)
-              }}>
-                <input type="radio" name={q.id} checked={chosen[q.id] === o.key} onChange={() => pick(q.id, o.key)} />
-                <b>{o.key}</b><span><Text>{o.text}</Text></span>
-              </label>
-            ))}
-          </fieldset>
+          <Pick q={q} label={fill(w.question, { n: at + 1, all })} chosen={chosen[q.id] ?? null} onPick={(k) => pick(q.id, k)} head={head} />
         </section>
       ) : (
         <section className={`ask-one ${back ? 'back' : ''}`} key="review">
@@ -165,6 +173,44 @@ function Quiz({ code, view, onView, w }: { code: string; view: View; onView: (v:
           : <button type="button" className="go" disabled={busy} onClick={submit}>{busy ? w.sending : w.send}</button>}
       </footer>
     </>
+  )
+}
+
+/** Two phones share a number. Each owner explains one question and hears one, then tries theirs again. */
+function Swap({ code, view, swap, onView, w }: { code: string; view: View; swap: NonNullable<View['swap']>; onView: (v: View) => void; w: W }) {
+  const [key, setKey] = useState<Key | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [oops, setOops] = useState('')
+  const q = (id: string | null) => view.questions.find((x) => x.id === id)
+  const gives = q(swap.gives), gets = q(swap.gets), both = q(swap.compare)
+  const said = gives?.options.find((o) => o.key === view.answers?.[gives.id])
+  if (swap.state === 'again') {
+    if (!gets || swap.done) return <section className="say-it" role="status"><h1>{gets ? w.up : w.sent}</h1></section>
+    return (
+      <>
+        <section className="ask-one retry">
+          <Pick q={gets} label={w.once} chosen={key} onPick={setKey} />
+          {oops && <p className="oops" role="alert">{oops}</p>}
+        </section>
+        <footer><button type="button" className="go" disabled={!key || busy} onClick={async () => {
+          setBusy(true); setOops('')
+          try { onView(await sendAgain(code, key)) } catch (e) {
+            if (e instanceof Refused && e.status === 409) look(code).then(onView, () => setOops(w.offline))
+            else setOops(w.offline)
+            setBusy(false)
+          }
+        }}>{busy ? w.sending : w.keepIt}</button></footer>
+      </>
+    )
+  }
+  return (
+    <section className="swap" role="status">
+      <b className="swap-n">{swap.number}</b>
+      <h1>{swap.size > 2 ? w.findTwo : w.find}</h1>
+      {gives && <article className="mine"><small>{w.explain}</small><h2><Text>{gives.text}</Text></h2>{said && <p><small>{w.chose}</small><span><b>{said.key}</b> <Text>{said.text}</Text></span></p>}<em>{w.reasons}</em></article>}
+      {gets && <article><small>{w.listen}</small><h2><Text>{gets.text}</Text></h2></article>}
+      {both && <article className="mine"><small>{w.together}</small><h2><Text>{both.text}</Text></h2><em>{w.reasons}</em></article>}
+    </section>
   )
 }
 

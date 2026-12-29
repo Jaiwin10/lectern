@@ -73,6 +73,18 @@ footer { position: sticky; bottom: 0; display: flex; gap: 10px; margin: 20px -20
 .sent-ball svg { width: 66px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 @keyframes pop { from { transform: scale(0); } }
 
+.retry { padding-top: 28px; }
+.swap { padding: 26px 0 20px; animation: from-right 0.42s var(--out); }
+.swap-n { display: grid; place-items: center; width: clamp(140px, 44vw, 200px); aspect-ratio: 1; margin-bottom: 22px; border-radius: 50%; color: var(--red); font-size: clamp(72px, 23vw, 108px); line-height: 1; font-weight: 660; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; background: radial-gradient(circle at 32% 24%, #fff, #ffe9e6 55%, #eeb4ae); box-shadow: 0 30px 50px -20px #000; animation: pop 0.8s var(--spring); }
+.swap article { margin-top: 12px; padding: 20px; border-radius: 28px; box-shadow: inset 0 0 0 1.5px rgb(255 220 216 / 0.45); }
+.swap .mine { background: #fff; color: #1b0c0f; box-shadow: none; }
+.swap .mine small, .swap .mine em { color: #64505a; }
+.swap h1 + article { margin-top: 24px; }
+.swap h2 { margin-top: 4px; font-size: 22px; line-height: 1.22; font-weight: 600; letter-spacing: -0.015em; }
+.swap p { margin-top: 12px; }
+.swap p b { color: var(--red); }
+.swap em { display: block; margin-top: 10px; font-size: 16px; font-style: normal; }
+
 .shown { padding-top: 28px; animation: from-right 0.42s var(--out); }
 .shown h1 { font-size: clamp(38px, 11vw, 60px); }
 .shown ol { list-style: none; margin-top: 26px; padding: 0; }

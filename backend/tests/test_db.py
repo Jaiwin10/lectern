@@ -92,3 +92,19 @@ def test_nul_characters_are_stripped(lesson):
 
 def test_hosted_postgres_addresses_get_the_driver(tmp_path):
     assert database_url("postgres://u:p@h/d", tmp_path) == "postgresql+psycopg://u:p@h/d"
+
+
+def test_migrations_form_one_line_with_matching_numbers():
+    """Two people adding the same number would stop the app from starting."""
+    from pathlib import Path
+
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    root = Path(db.__file__).resolve().parents[1]
+    script = ScriptDirectory.from_config(Config(str(root / "alembic.ini")))
+    assert len(script.get_heads()) == 1
+    for r in script.walk_revisions():
+        assert Path(r.path).name.startswith(f"{r.revision}_") and not isinstance(r.down_revision, tuple)
+    numbers = [p.name[:4] for p in (root / "migrations" / "versions").glob("[0-9]*.py")]
+    assert len(set(numbers)) == len(numbers)
