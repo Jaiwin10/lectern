@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import checks, db, export, llm, pipeline
+from . import checks, db, export, llm, loop_api, loop_db, pipeline
 from .config import ROOT, settings
 from .timing import estimate
 
@@ -22,13 +23,32 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     db.init_db()
-    db.mark_interrupted()
+    stop = threading.Event()
+    _tidy(startup=True)
+    threading.Thread(target=_tidy_hourly, args=(stop,), daemon=True).start()
     yield
+    stop.set()
+
+
+def _tidy(startup: bool = False) -> None:
+    """Clear work that was cut off, and pictures of unclear answers older than 24 hours."""
+    threads_restarted = startup and settings.job_backend == "thread"
+    db.mark_interrupted(older_than=0 if threads_restarted else db.STALE_AFTER)
+    loop_db.purge_crops()
+
+
+def _tidy_hourly(stop: threading.Event) -> None:
+    while not stop.wait(3600):
+        try:
+            _tidy()
+        except Exception:
+            logging.getLogger("lectern").exception("hourly tidy-up failed")
 
 
 app = FastAPI(title="Lectern", lifespan=lifespan)
+app.include_router(loop_api.router)
 
-LAYERS = {"facts": "qc_facts", "teaching": "qc_teaching"}
+LAYERS = {"facts": "qc_facts", "teaching": "qc_teaching", "class": "qc_class"}
 
 
 # ---------------------------------------------------------------- helpers
@@ -49,10 +69,11 @@ def _serialise(lesson: dict[str, Any]) -> dict[str, Any]:
         report["stale"] = report.get("content_hash") != current
         for issue in report["issues"]:
             issue["applicable"] = (
-                issue["fix"]["type"] != "none" and checks.find_span(lesson["content"], issue["excerpt"]) is not None
+                issue["fix"]["type"] != "none" and (issue.get("check") or {}).get("ok") is not False and checks.find_span(lesson["content"], issue["excerpt"]) is not None
             )
     lesson["timing"] = estimate(lesson["content"]) if lesson["content"] else None
     lesson["busy"] = pipeline.is_busy(lesson["id"])
+    lesson.pop("busy_since", None)
     lesson["version_count"] = db.count_versions(lesson["id"])
     return lesson
 
@@ -81,6 +102,20 @@ class RunStep(BaseModel):
 
 
 # ---------------------------------------------------------------- routes
+
+@app.get("/api/health")
+def health() -> dict[str, str]:
+    """For load balancers: 200 only when the database, and the queue if used, answer."""
+    try:
+        db.ping()
+        if settings.job_backend == "celery":
+            import redis
+            redis.Redis.from_url(settings.redis_url, socket_timeout=2, socket_connect_timeout=2).ping()
+    except Exception as exc:
+        logging.getLogger("lectern").warning("health check failed: %s", exc)
+        raise HTTPException(503, "Lectern can't reach its database or queue.") from exc
+    return {"status": "ok"}
+
 
 @app.get("/api/status")
 def status() -> dict[str, Any]:

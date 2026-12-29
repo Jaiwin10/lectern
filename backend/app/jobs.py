@@ -1,0 +1,108 @@
+"""Background work. The database holds each job's state; threads or Celery run it.
+
+Threads need no extra servers, which suits local use. Celery survives API
+restarts and spreads work over several machines.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from typing import Any, Callable
+
+import sqlalchemy as sa
+
+from . import db
+from .config import settings
+from .schema import jobs
+
+log = logging.getLogger("lectern.jobs")
+
+Handler = Callable[..., Any]
+_handlers: dict[str, Handler] = {}
+
+
+class JobError(RuntimeError):
+    """A failure whose message is safe and useful to show the user."""
+
+
+class Busy(RuntimeError):
+    pass
+
+
+def handler(kind: str) -> Callable[[Handler], Handler]:
+    def register(fn: Handler) -> Handler:
+        _handlers[kind] = fn
+        return fn
+    return register
+
+
+def submit(kind: str, lesson_id: str, args: dict[str, Any] | None = None, before: Callable[[], None] | None = None) -> dict[str, Any]:
+    """Claim the lesson, record the job and hand it to a worker. Raises Busy if the lesson is taken."""
+    if kind not in _handlers:
+        raise ValueError(f"Unknown job kind {kind}")
+    if not db.claim(lesson_id):
+        raise Busy("Another step is already running for this lesson.")
+    job_id = db.new_id()
+    try:
+        if before:
+            before()
+        with db.write() as conn:
+            conn.execute(jobs.insert().values(
+                id=job_id, lesson_id=lesson_id, kind=kind, args=db.clean(args or {}), status="pending", created_at=time.time(),
+            ))
+    except Exception:
+        db.release(lesson_id)
+        raise
+    try:
+        _dispatch(job_id)
+    except Exception:
+        log.exception("could not queue job %s", job_id)
+        _finish(job_id, "failed", error="The job queue could not be reached. Try again shortly.")
+        db.release(lesson_id)
+        # Pipeline steps were already marked as queued. Nothing holds the lesson, so mark them failed.
+        db.mark_interrupted(older_than=db.STALE_AFTER)
+    return get(job_id)  # type: ignore[return-value]
+
+
+def _dispatch(job_id: str) -> None:
+    if settings.job_backend == "celery":
+        from .worker import run_job
+        run_job.apply_async(args=[job_id], retry=False)
+    else:
+        threading.Thread(target=run, args=(job_id,), daemon=True).start()
+
+
+def run(job_id: str) -> None:
+    from .llm import LLMError
+
+    job = get(job_id)
+    # A queue may deliver a job twice. Finished jobs are left alone.
+    if job is None or job["status"] in ("done", "failed"):
+        return
+    with db.write() as conn:
+        conn.execute(jobs.update().where(jobs.c.id == job_id).values(status="running", started_at=time.time()))
+    try:
+        result = _handlers[job["kind"]](job["lesson_id"], **job["args"])
+    except (JobError, LLMError) as exc:
+        _finish(job_id, "failed", error=str(exc))
+    except Exception:
+        log.exception("job %s (%s) failed", job_id, job["kind"])
+        _finish(job_id, "failed", error="Something went wrong on our side. Try again.")
+    else:
+        _finish(job_id, "done", result=result)
+    finally:
+        db.release(job["lesson_id"])
+
+
+def _finish(job_id: str, status: str, *, error: str | None = None, result: Any = None) -> None:
+    with db.write() as conn:
+        conn.execute(jobs.update().where(jobs.c.id == job_id).values(
+            status=status, error=db.clean(error), result=db.clean(result), finished_at=time.time(),
+        ))
+
+
+def get(job_id: str) -> dict[str, Any] | None:
+    with db.read() as conn:
+        return db.one(conn, sa.select(jobs).where(jobs.c.id == job_id))

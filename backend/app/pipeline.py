@@ -10,19 +10,15 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
-import threading
 import time
 from typing import Any
 
-from . import checks, db, llm, prompts
+from . import checks, db, jobs, llm, loop_db, prompts
 from .config import settings
 from .research import ResearchError, run_research
 from .timing import MINUTES, estimate
 
 log = logging.getLogger("lectern.pipeline")
-
-_running: set[str] = set()
-_guard = threading.Lock()
 
 LENGTH_PASS_BELOW = 40  # minutes
 VERDICTS = {"supported", "well_established", "unsupported", "misleading", "incorrect"}
@@ -34,7 +30,7 @@ def content_hash(text: str) -> str:
 
 
 def is_busy(lesson_id: str) -> bool:
-    return lesson_id in _running
+    return db.is_claimed(lesson_id)
 
 
 def plan_for(lesson: dict[str, Any], step: str) -> list[str]:
@@ -48,23 +44,21 @@ def plan_for(lesson: dict[str, Any], step: str) -> list[str]:
 
 
 def start(lesson_id: str, steps: list[str]) -> bool:
-    with _guard:
-        if lesson_id in _running:
-            return False
-        _running.add(lesson_id)
-    for s in steps:
-        db.set_step(lesson_id, s, "pending")
-    threading.Thread(target=_run, args=(lesson_id, steps), daemon=True).start()
+    def queue_steps() -> None:
+        for s in steps:
+            db.set_step(lesson_id, s, "pending")
+
+    try:
+        jobs.submit("pipeline", lesson_id, {"steps": steps}, before=queue_steps)
+    except jobs.Busy:
+        return False
     return True
 
 
+@jobs.handler("pipeline")
 def _run(lesson_id: str, steps: list[str]) -> None:
-    try:
-        for step in steps:
-            _run_step(lesson_id, step)
-    finally:
-        with _guard:
-            _running.discard(lesson_id)
+    for step in steps:
+        _run_step(lesson_id, step)
 
 
 def _run_step(lesson_id: str, step: str) -> None:
@@ -164,7 +158,7 @@ def _draft(lesson: dict[str, Any]) -> None:
                     "ai",
                 )
     # Older reviews no longer describe this text.
-    db.update_lesson(lesson["id"], qc_facts=None, qc_teaching=None)
+    db.update_lesson(lesson["id"], qc_facts=None, qc_teaching=None, qc_class=None)
 
 
 def section_bodies(text: str) -> dict[str, tuple[str, str]]:
@@ -314,6 +308,8 @@ def apply_issue(lesson_id: str, layer: str, issue_id: str, use_ai: bool) -> None
         raise FixError("Lesson not found.")
     report, issue = _find_issue(lesson, layer, issue_id)
     content = lesson["content"]
+    if (issue.get("check") or {}).get("ok") is False:
+        raise FixError(f"This repair didn't pass its fact check: {issue['check']['note']} Edit the passage by hand instead.")
     if use_ai:
         revised = llm.complete(prompts.REVISE_SYSTEM, prompts.revise_prompt(content, issue), temperature=0.2)
         revised = normalise_citations(clean_markdown(revised))
@@ -328,7 +324,9 @@ def apply_issue(lesson_id: str, layer: str, issue_id: str, use_ai: bool) -> None
                 "or this recommendation has no direct fix. Try 'Apply with AI' or edit by hand."
             )
         how = "directly"
-    label = "Fact check" if layer == "qc_facts" else "Teaching review"
-    db.save_content(lesson_id, revised, f"{label} {issue_id} applied {how}: {issue['problem'][:80]}", "qc")
+    label = {"qc_facts": "Fact check", "qc_teaching": "Teaching review"}.get(layer, "Classroom repair")
+    version_id = db.save_content(lesson_id, revised, f"{label} {issue_id} applied {how}: {issue['problem'][:80]}", "qc")
     issue["status"] = "applied"
+    if layer == "qc_class" and loop_db.get_quiz(report["quiz_id"]):
+        loop_db.add_repair(report["quiz_id"], issue["misconception_id"], version_id)
     db.update_lesson(lesson_id, **{layer: report})

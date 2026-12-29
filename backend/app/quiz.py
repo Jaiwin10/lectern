@@ -1,0 +1,301 @@
+"""Exit quizzes. The AI writes them; the rules here decide whether they are usable."""
+
+from __future__ import annotations
+
+import random
+import re
+import time
+from collections import Counter
+from typing import Any
+
+from . import checks, db, jobs, llm, loop_db, loop_prompts
+from .config import settings
+
+TARGETS = 3
+QUESTIONS = 5
+ATTEMPTS = 3
+KEYS = ("A", "B", "C", "D")
+_POSITIONAL = re.compile(r"\b(all|none|both|neither|any) of (the )?(above|these|them)\b|\b(both|neither) [A-D] (and|nor|or) [A-D]\b", re.I)
+
+
+class QuizError(jobs.JobError):
+    pass
+
+
+# ---------------------------------------------------------------- rules
+
+def _norm(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.lower()))
+
+
+def tested_in(questions: list[dict[str, Any]]) -> Counter:
+    """How many questions test each misunderstanding."""
+    return Counter(
+        mid for q in questions for mid in {o["misconception_id"] for o in q["options"] if o["misconception_id"]}
+    )
+
+
+def problems(questions: list[dict[str, Any]], misconceptions: list[dict[str, Any]], parent: list[dict[str, Any]] | None = None) -> list[str]:
+    found = []
+    known = {m["id"]: m["text"] for m in misconceptions}
+    if len(known) != TARGETS:
+        found.append(f"A quiz needs {TARGETS} misunderstandings; this lesson has {len(known)}.")
+    if len(questions) != QUESTIONS:
+        found.append(f"A quiz needs {QUESTIONS} questions; this one has {len(questions)}.")
+    if len({_norm(q["text"]) for q in questions}) != len(questions):
+        found.append("Two questions are the same.")
+    for i, q in enumerate(questions, 1):
+        options = q["options"]
+        if not q["text"].strip():
+            found.append(f"Question {i} has no text.")
+        if tuple(o["key"] for o in options) != KEYS:
+            found.append(f"Question {i} needs four options, A to D.")
+        if any(not o["text"].strip() for o in options):
+            found.append(f"Question {i} has an empty option.")
+        # Compare the raw text: "x + 1" and "x - 1" differ only in punctuation.
+        elif len({" ".join(o["text"].split()) for o in options}) != len(options):
+            found.append(f"Question {i} has two identical options.")
+        if sum(o["correct"] for o in options) != 1:
+            found.append(f"Question {i} needs exactly one correct option.")
+        if any(o["correct"] and o["misconception_id"] for o in options):
+            found.append(f"Question {i} links its correct option to a misunderstanding.")
+        if any(o["misconception_id"] and o["misconception_id"] not in known for o in options):
+            found.append(f"Question {i} links to a misunderstanding this lesson doesn't have.")
+        if any(_POSITIONAL.search(o["text"]) for o in options):
+            found.append(f"Question {i} has an option that refers to other options.")
+    counts = tested_in(questions)
+    if parent is None:
+        for mid, text in known.items():
+            if counts[mid] < 2:
+                found.append(f"“{text}” is tested by {counts[mid]} question(s); it needs at least 2.")
+    else:
+        before = tested_in(parent)
+        for mid, text in known.items():
+            if counts[mid] != before[mid]:
+                found.append(f"“{text}” is tested by {counts[mid]} question(s); the first quiz used {before[mid]}.")
+        old = {_norm(q["text"]) for q in parent}
+        if any(_norm(q["text"]) in old for q in questions):
+            found.append("A question repeats one from the first quiz.")
+    return found
+
+
+def shuffle(questions: list[dict[str, Any]], seed: str) -> list[dict[str, Any]]:
+    """Models favour certain positions for the right answer, so place options at random."""
+    rng = random.Random(seed)
+    out = []
+    for q in questions:
+        options = [dict(o) for o in q["options"]]
+        rng.shuffle(options)
+        for key, option in zip(KEYS, options):
+            option["key"] = key
+        out.append({**q, "options": options})
+    return out
+
+
+# ---------------------------------------------------------------- misunderstandings
+
+def locate(content: str, excerpt: str) -> tuple[str, str]:
+    """Return (heading, exact passage) for an excerpt, or two empty strings if it isn't in the lesson."""
+    span = checks.find_span(content, excerpt)
+    if span is None:
+        return "", ""
+    headings = re.findall(r"^##\s+(?!#)(.+?)\s*$", content[: span[0]], re.M)
+    return (headings[-1] if headings else "Introduction"), content[span[0]:span[1]]
+
+
+def save_misconceptions(lesson: dict[str, Any], items: list[dict[str, Any]]) -> None:
+    """Store the teacher's list. Wording they changed becomes theirs."""
+    if len(items) > TARGETS:
+        raise QuizError(f"Choose up to {TARGETS} misunderstandings.")
+    texts = [" ".join(i["text"].split()) for i in items]
+    if any(len(t) < 5 or len(t) > 300 for t in texts):
+        raise QuizError("Write each misunderstanding in 5 to 300 characters.")
+    if len({_norm(t) or t for t in texts}) != len(texts):
+        raise QuizError("Two misunderstandings are the same.")
+    current = {m["id"]: m for m in loop_db.list_misconceptions(lesson["id"])}
+    rows, used = [], set()
+    for text, item in zip(texts, items):
+        old = current.get(item.get("id") or "")
+        if old and old["id"] in used:
+            old = None
+        excerpt = item.get("excerpt")
+        if excerpt is None:  # not sent: keep the link it had
+            heading, passage = (old["heading"], old["excerpt"]) if old else ("", "")
+        else:
+            heading, passage = locate(lesson["content"], excerpt)
+            if excerpt.strip() and not passage:
+                raise QuizError("That passage isn't in the saved lesson. Copy it exactly as it appears.")
+        same = old is not None and old["text"] == text
+        if old:
+            used.add(old["id"])
+        rows.append({
+            # New wording is a new idea, so it must not inherit older results.
+            "id": old["id"] if same else None, "text": text,
+            "origin": old["origin"] if same else "teacher", "source_id": old["source_id"] if same else None,
+            "heading": heading, "excerpt": passage,
+        })
+    loop_db.replace_misconceptions(lesson["id"], rows)
+
+
+@jobs.handler("misconceptions")
+def suggest_misconceptions(lesson_id: str) -> dict[str, Any]:
+    """Keep what the teacher listed, fill up to three, and link each to a passage."""
+    lesson = _lesson_with_text(lesson_id)
+    kept = loop_db.list_misconceptions(lesson_id)
+    need = TARGETS - len(kept)
+    if need <= 0 and all(m["excerpt"] for m in kept):
+        return {"added": 0}
+    data = llm.complete_json(
+        loop_prompts.DESIGNER_SYSTEM, loop_prompts.misconceptions_prompt(lesson, kept, max(need, 0)), temperature=0.3
+    )
+    links = {str(x.get("id")): x for x in data.get("links") or [] if isinstance(x, dict)}
+    for m in kept:
+        if not m["excerpt"] and m["id"] in links:
+            m["heading"], m["excerpt"] = locate(lesson["content"], str(links[m["id"]].get("excerpt") or ""))
+    seen = {_norm(m["text"]) for m in kept}
+    sources = {s["id"]: s.get("content") or "" for s in (lesson["research"] or {}).get("web", [])}
+    added = 0
+    for item in data.get("misconceptions") or []:
+        if added >= need or not isinstance(item, dict):
+            continue
+        text = " ".join(str(item.get("text") or "").split())
+        if len(text) < 5 or _norm(text) in seen:
+            continue
+        seen.add(_norm(text))
+        heading, excerpt = locate(lesson["content"], str(item.get("excerpt") or ""))
+        source_id, quote = str(item.get("source_id") or ""), str(item.get("source_quote") or "")
+        # "Found in a source" is only claimed when the quoted words really are in it.
+        real = len(quote) >= 20 and checks.find_span(sources.get(source_id, ""), quote) is not None
+        kept.append({
+            "text": text, "origin": "source" if real else "ai", "source_id": source_id if real else None,
+            "heading": heading, "excerpt": excerpt,
+        })
+        added += 1
+    if added < need:
+        raise QuizError("The AI didn't return enough usable misunderstandings. Try again, or write your own.")
+    loop_db.replace_misconceptions(lesson_id, kept)
+    return {"added": added}
+
+
+# ---------------------------------------------------------------- writing quizzes
+
+def _lesson_with_text(lesson_id: str) -> dict[str, Any]:
+    lesson = db.get_lesson(lesson_id)
+    if lesson is None:
+        raise QuizError("Lesson not found.")
+    if not lesson["content"].strip():
+        raise QuizError("Write the lesson first.")
+    return lesson
+
+
+def _parse(data: dict[str, Any], labels: dict[str, dict]) -> list[dict[str, Any]]:
+    questions = []
+    for i, q in enumerate(data.get("questions") or [], 1):
+        if not isinstance(q, dict):
+            continue
+        options = []
+        for key, o in zip("ABCDEFGH", q.get("options") or []):
+            o = o if isinstance(o, dict) else {}
+            label = str(o.get("misconception") or "").strip()
+            options.append({
+                "key": key, "text": " ".join(str(o.get("text") or "").split()), "correct": o.get("correct") is True,
+                # An unknown label is kept, so the rules report it rather than hide it.
+                "misconception_id": labels[label]["id"] if label in labels else (label or None),
+            })
+        questions.append({
+            "id": f"Q{i}", "text": str(q.get("text") or "").strip(), "options": options,
+            "explanation": str(q.get("explanation") or "").strip(),
+        })
+    return questions
+
+
+def review(lesson: dict[str, Any], questions: list[dict[str, Any]], labels: dict[str, dict]) -> list[dict[str, str]]:
+    """A second model call answers the quiz without the key. Disagreement means the key may be wrong."""
+    try:
+        data = llm.complete_json(
+            loop_prompts.CHECK_SYSTEM, loop_prompts.review_prompt(lesson, questions, labels),
+            model=settings.qc_model, temperature=0.1,
+        )
+    except llm.LLMError:
+        data = {}
+    said = {str(r.get("id")): r for r in data.get("questions") or [] if isinstance(r, dict)}
+    warnings = []
+    for q in questions:
+        r = said.get(q["id"])
+        if r is None or not isinstance(r.get("right"), list):
+            warnings.append({"question_id": q["id"], "note": "The answer key couldn't be checked. Check it yourself."})
+            continue
+        right = sorted({str(k).strip().upper() for k in r["right"]} & set(KEYS))
+        key = next(o["key"] for o in q["options"] if o["correct"])
+        detail = " ".join(str(r.get("note") or "").split())
+        if right != [key]:
+            found = "no option to be fully correct" if not right else "the answer to be " + " or ".join(right)
+            warnings.append({"question_id": q["id"], "note": f"The key says {key}, but a second check found {found}. {detail}".strip()})
+        linked = {o["key"] for o in q["options"] if o["misconception_id"]}
+        weak = sorted(linked & {str(k).strip().upper() for k in r.get("bad_links") or []})
+        if weak:
+            warnings.append({"question_id": q["id"], "note": f"Option {' and '.join(weak)} may not show the misunderstanding it's linked to. {detail}".strip()})
+    return warnings
+
+
+@jobs.handler("quiz")
+def generate(lesson_id: str, parent_id: str | None = None) -> dict[str, Any]:
+    lesson = _lesson_with_text(lesson_id)
+    parent = None
+    if parent_id:
+        parent = loop_db.get_quiz(parent_id)
+        if parent is None or parent["lesson_id"] != lesson_id or parent["parent_id"] or not parent["frozen_at"]:
+            raise QuizError("Use the first quiz with your class before making a second one.")
+        targets = parent["misconceptions"]
+    else:
+        targets = [{k: m[k] for k in ("id", "text", "heading", "excerpt")} for m in loop_db.list_misconceptions(lesson_id)]
+    if len(targets) != TARGETS:
+        raise QuizError(f"Choose {TARGETS} misunderstandings first.")
+    labels = {f"M{i}": m for i, m in enumerate(targets, 1)}
+    before = parent["questions"] if parent else None
+    counts = {label: tested_in(before)[m["id"]] for label, m in labels.items()} if before else None
+    prompt = loop_prompts.quiz_prompt(lesson, labels, counts, before or [])
+    wrong: list[str] = []
+    best: tuple[list, list] | None = None  # (questions, warnings) with the fewest warnings so far
+    for _ in range(ATTEMPTS):
+        extra = "\n\nYour last attempt had these problems. Fix them:\n- " + "\n- ".join(wrong) if wrong else ""
+        data = llm.complete_json(loop_prompts.DESIGNER_SYSTEM, prompt + extra, model=settings.llm_model, temperature=0.4)
+        questions = _parse(data, labels)
+        wrong = problems(questions, targets, before)
+        if wrong:
+            continue
+        # Shuffle before the check, so the right answer's usual position gives nothing away.
+        questions = shuffle(questions, db.new_id())
+        warnings = review(lesson, questions, labels)
+        if best is None or len(warnings) < len(best[1]):
+            best = (questions, warnings)
+        if not warnings:
+            break
+        texts = {q["id"]: q["text"] for q in questions}
+        wrong = [f"“{texts[w['question_id']]}”: {w['note']}" for w in warnings]
+    if best:
+        quiz_id = loop_db.create_quiz(lesson_id, best[0], targets, parent_id, best[1])
+        return {"quiz_id": quiz_id, "warnings": len(best[1])}
+    raise QuizError("The AI couldn't write a quiz that follows the rules. " + wrong[0] + " Try again.")
+
+
+# ---------------------------------------------------------------- editing and freezing
+
+def edit(quiz: dict[str, Any], questions: list[dict[str, Any]]) -> None:
+    parent = loop_db.get_quiz(quiz["parent_id"]) if quiz["parent_id"] else None
+    questions = [{**q, "id": f"Q{i}"} for i, q in enumerate(questions, 1)]
+    wrong = problems(questions, quiz["misconceptions"], parent["questions"] if parent else None)
+    if wrong:
+        raise QuizError(" ".join(wrong))
+    # A warning describes the old wording, so it goes once the teacher changes that question.
+    unchanged = {q["id"] for q, old in zip(questions, quiz["questions"]) if (q["text"], q["options"]) == (old["text"], old["options"])}
+    warnings = [w for w in quiz["warnings"] if w["question_id"] in unchanged]
+    if not loop_db.update_quiz(quiz["id"], only_draft=True, questions=questions, warnings=warnings):
+        raise QuizError("This quiz has already been used, so it can't change. Make a new one instead.")
+
+
+def freeze(quiz: dict[str, Any]) -> None:
+    """Lock the quiz to the lesson version being taught. Freezing twice changes nothing."""
+    loop_db.update_quiz(
+        quiz["id"], only_draft=True, frozen_at=time.time(), version_id=db.latest_version_id(quiz["lesson_id"])
+    )

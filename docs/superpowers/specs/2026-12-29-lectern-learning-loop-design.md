@@ -1,6 +1,6 @@
 # Lectern: study content that learns from students
 
-Design, 29 December 2026. Status: **waiting for approval**. Nothing here is built yet.
+Design, 29 December 2026. Status: **approved**, then widened at the user's request to an industry-level product. Section 12 holds the wider scope and wins where it differs from sections 1 to 11.
 
 Items marked **(my call)** were not discussed in detail. Change any of them.
 
@@ -225,11 +225,12 @@ Rules in sections 3 and 4 that don't need AI are plain code with offline tests. 
 
 Each stage is usable on its own and gets its own plan.
 
-1. **The loop.** Misunderstandings, quiz, sheets, photo reading, typed totals, results, repair, starter, second quiz. *Done when:* it runs start to finish on a coding lesson with sheets we print, fill in and photograph.
-2. **Any topic.** Topic plan, uploads, sources, lengths, equations, diagrams. *Done when:* lessons in all 6 benchmark subjects pass a human read. The teacher trial can start here, run from a laptop.
-3. **Simplify.** Three screens, study notes, worksheet. *Done when:* someone new completes the loop unaided.
-4. **Proof.** Check every claim, run the benchmark, publish the results.
-5. **Launch.** Hosting, sign-in, quiz links, demo class, new README without the assignment wording.
+1. **Production base and the loop.** Postgres, migrations, job queue, containers, automated tests; then misunderstandings, quiz, sheets, photo reading, typed totals, results, repair, starter, second quiz. *Done when:* the loop runs start to finish with a live AI model on Postgres and Redis.
+2. **Any topic.** Research agent, topic plan, uploads with search, wider sources, equations, diagrams. *Done when:* lessons in all 6 benchmark subjects pass a human read. The teacher trial can start here.
+3. **Memory and courses.** Misunderstanding memory across lessons, course maps, three difficulty versions, study notes, worksheet, Word and PowerPoint export.
+4. **Proof.** Check every claim, run the benchmark, publish results, run a small version on every change.
+5. **Launch.** Hosting, sign-in, organisations, quiz links, monitoring, demo class.
+6. **Connect.** Google Classroom, LTI 1.3, QTI export, MCP server, more languages.
 
 ## 10. Left to the builder
 
@@ -241,3 +242,38 @@ Exact table columns, sheet layout measurements, bubble thresholds (set from the 
 - The link between a wrong answer and a passage is a well-founded guess, and the screen says "linked passage", not "cause".
 - One class is promising evidence, not proof.
 - People who answer a public link choose to, so they may not represent all students.
+
+## 12. Industry-level scope
+
+Added after approval, when the user asked for major technologies and more functions. Rule: every technology has a job. All picks here are **(my call)**.
+
+### Technology
+
+| Technology | Its job |
+|---|---|
+| **FastAPI, React, TypeScript** | Already here and suited to the work |
+| **PostgreSQL** with SQLAlchemy and Alembic | Several users and workers at once; versioned schema changes |
+| **pgvector** | Finds the right page of an uploaded textbook by meaning (stage 2) |
+| **Celery and Redis** | AI work survives restarts and scales past one server |
+| **OpenCV** | Reads answer sheets without sending photos to an AI service |
+| **S3-compatible storage** | Uploaded files (stage 2) |
+| **Docker and GitHub Actions** | Same setup everywhere; tests on every change |
+| **OpenTelemetry and Sentry** | Speed, errors and AI cost per lesson (stage 5) |
+| **Google sign-in, organisations, roles** | Schools and departments (stage 5) |
+
+`./start.sh` keeps working with SQLite and background threads, so anyone can try Lectern without installing servers.
+
+**Left out on purpose:** Kubernetes, Kafka, microservices and custom-trained models. Nothing at this scale needs them.
+
+### New functions
+
+- **Research agent.** Plans searches, reads, notices which parts of the objective lack evidence, and searches again within a fixed budget. Its steps are visible to the user.
+- **Misunderstanding memory.** Later quizzes re-test earlier misunderstandings, so Lectern shows whether learning lasted.
+- **Course map.** Turns a syllabus into linked lessons. A weak idea in lesson 3 adds a short refresher to the lesson that depends on it.
+- **Three versions** of a lesson: extra support, standard and stretch, from the same checked facts.
+- **Department library.** Share a lesson with its evidence: which classes used it, what failed and what was repaired. Student answers are never shared.
+- **Works where teachers work.** Google Classroom, LTI 1.3 for systems such as Moodle and Canvas, QTI quiz files, Word and PowerPoint.
+- **MCP server.** Lets AI assistants use Lectern's checked lessons and results, with the owner's permission.
+- **More languages**, with the fact check run in the lesson's language.
+
+These replace the matching "not in version one" entries in section 1. Student accounts, essay marking, individual student tracking and a student chatbot stay out.
