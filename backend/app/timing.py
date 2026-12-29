@@ -25,7 +25,7 @@ SECONDS_PER_CODE_LINE = 8
 MINUTES_PER_BLOCK = 0.5
 TARGET = 45
 SLACK = 0.11  # 45 minutes may measure 40 to 50
-ACTIVE_KINDS = {"practice", "activity", "discussion", "check"}
+ACTIVE_KINDS = {"refresher", "practice", "activity", "discussion", "check"}
 
 H2 = re.compile(r"^##\s+(?!#)(.+?)\s*$", re.M)
 MINUTES = re.compile(r"\(\s*(\d+(?:\.\d+)?)\s*(?:[-–]\s*(\d+(?:\.\d+)?)\s*)?min(?:ute)?s?\s*\)", re.I)

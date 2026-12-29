@@ -30,7 +30,7 @@ FORMS = {
     "language_practice": "Model sentences, a pattern to notice, then guided and free practice.",
     "picture": "A labelled picture from the list of available pictures.",
 }
-KINDS = ("hook", "explain", "example", "practice", "activity", "discussion", "check", "recap")
+KINDS = ("hook", "refresher", "explain", "example", "practice", "activity", "discussion", "check", "recap")
 
 PLAN_PROMPT = """Plan one lesson.
 
@@ -40,7 +40,7 @@ STUDENTS: {students}
 LANGUAGE OF THE LESSON: {language}
 COUNTRY OR CURRICULUM: {country}
 LENGTH: {minutes} minutes
-{material}
+{material}{earlier}
 Decide:
 
 1. "topic_english": the topic in 2 to 5 plain English words, as a subject index would list it.
@@ -73,7 +73,7 @@ STUDENTS: {students}
 PUBLISHED STUDIES ABOUT STUDENTS' MISUNDERSTANDINGS (some may be about other topics; ignore those):
 {studies}
 
-Return exactly {need} wrong ideas, in {language}.
+Return exactly {need} wrong ideas, in {language}, the most important first.
 - "text": the idea as a student would say it, one clearly false statement. Not a topic or a missing skill.
 - It must matter for this objective, and be something a multiple-choice option could reveal.
 - Prefer ideas that a study above reports. Then give "study" and copy into "quote" the exact words (at least 5) from its
@@ -105,13 +105,30 @@ For each question:
 Return JSON only: {{"needs": [{{"id": "N1", "sources": ["K2"], "status": "full", "missing": "", "queries": []}}]}}"""
 
 
+def earlier(lesson: dict[str, Any]) -> str:
+    """What the course taught before this lesson, and what the class still gets wrong."""
+    known = lesson.get("taught_before") or {}
+    out = ""
+    if known.get("lessons"):
+        out += "ALREADY TAUGHT IN THIS COURSE (build on it, don't teach it again):\n" + "\n".join(
+            f"- {x['title']}: {x['objective']}" for x in known["lessons"][-12:]) + "\n"
+    if known.get("weak"):
+        out += (
+            "STILL COMMON WRONG IDEAS from those lessons, seen in this class's quizzes:\n"
+            + "\n".join(f"- \"{x['text']}\" (from {x['lesson']})" for x in known["weak"])
+            + "\nThis lesson depends on them, so put one section of kind \"refresher\", 3 to 5 minutes, right after the hook. In it students meet the "
+            "wrong idea again and correct it by doing something, not by being told.\n"
+        )
+    return out
+
+
 def plan_prompt(lesson: dict[str, Any], material: list[dict[str, Any]]) -> str:
     lang, lvl = language(lesson)["name"], level(lesson)
     return PLAN_PROMPT.format(
         title=lesson["title"], objective=lesson["objective"], students=students(lesson), language=lang,
         country=lesson.get("country") or "not given", minutes=lesson["minutes"], reading=round(lesson["minutes"] * lvl["reading_share"]),
         material="THE TEACHER'S MATERIAL: " + "; ".join(d["title"] for d in material) + ". The lesson should follow it.\n" if material else "",
-        forms=", ".join(FORMS), kinds=", ".join(KINDS), also_english="" if lang == "English" else ", and one in English",
+        earlier=earlier(lesson), forms=", ".join(FORMS), kinds=", ".join(KINDS), also_english="" if lang == "English" else ", and one in English",
     )
 
 

@@ -48,6 +48,7 @@ def analyse(quiz: dict[str, Any], counts: dict[str, dict[str, int]]) -> dict[str
         rate = choices / answers if answers else None
         findings.append({
             "misconception_id": m["id"], "text": m["text"], "heading": m["heading"], "excerpt": m["excerpt"],
+            **{k: m[k] for k in ("lesson_id", "lesson_title") if k in m},
             "questions": per_question, "choices": choices, "answers": answers,
             "rate": round(rate, 4) if rate is not None else None,
             "flagged": rate is not None and rate >= FLAG_RATE and choices >= FLAG_CHOICES,

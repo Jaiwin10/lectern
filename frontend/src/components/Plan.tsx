@@ -4,7 +4,7 @@ import type { Lesson, LessonPlan, SectionKind } from '../types'
 import { Menu } from './Menu'
 
 const KINDS: Record<Exclude<SectionKind, 'watch'>, string> = {
-  hook: 'Opening', explain: 'Explain', example: 'Worked example', practice: 'Practice',
+  hook: 'Opening', refresher: 'Refresher', explain: 'Explain', example: 'Worked example', practice: 'Practice',
   activity: 'Activity', discussion: 'Discussion', check: 'Check', recap: 'Recap',
 }
 const DOING = new Set<string>(['practice', 'activity', 'discussion', 'check'])

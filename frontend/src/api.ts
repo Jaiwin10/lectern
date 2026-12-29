@@ -1,6 +1,7 @@
 import type {
-  Job, Layer, Lesson, LessonPlan, LessonSummary, Misconception, NewLessonOptions, OptionKey, QuestionCounts, Quiz, QuizQuestion, QuizResults,
-  ScanOutcome, ServerStatus, StepName, UploadedDocument, Version,
+  Course, CourseEntry, CourseSummary, Derived, DerivedKind, Job, Layer, Lesson, LessonPlan, LessonSummary,
+  Memory, Misconception, NewLessonOptions, OptionKey, QuestionCounts, Quiz, QuizQuestion, QuizResults,
+  ScanOutcome, ServerStatus, StepName, TeachingClass, UploadedDocument, Version,
 } from './types'
 
 export class ApiError extends Error {
@@ -88,6 +89,9 @@ export function errorText(err: unknown): string {
   return err instanceof Error ? err.message : 'Something went wrong. Try again.'
 }
 
+/** Adds ?class_id=… . Leave it out for everyone, or use NO_CLASS. */
+const forClass = (classId?: string | null) => (classId ? `?class_id=${encodeURIComponent(classId)}` : '')
+
 /** The learning loop: misunderstandings, quiz, answers, results, repair. */
 export const loop = {
   overview: (lessonId: string) => request<{ misconceptions: Misconception[]; quizzes: Quiz[] }>(`/lessons/${lessonId}/loop`),
@@ -100,8 +104,9 @@ export const loop = {
     request<Job<{ added: number }>>(`/lessons/${lessonId}/misconceptions/suggest`, { method: 'POST' }),
   createQuiz: (lessonId: string, parentId?: string) =>
     request<Job<{ quiz_id: string; warnings: number }>>(`/lessons/${lessonId}/quizzes`, json({ parent_id: parentId ?? null })),
-  repair: (quizId: string) =>
-    request<Job<{ repairs: number; starters: number }>>(`/quizzes/${quizId}/repair`, { method: 'POST' }),
+  /** `lessonId` picks the lesson when a review quiz covers several. */
+  repair: (quizId: string, classId?: string | null, lessonId?: string) =>
+    request<Job<{ repairs: number; starters: number }>>(`/quizzes/${quizId}/repair${forClass(classId)}${lessonId ? `${classId ? '&' : '?'}lesson_id=${lessonId}` : ''}`, { method: 'POST' }),
 
   quiz: (quizId: string) => request<Quiz>(`/quizzes/${quizId}`),
   editQuiz: (quizId: string, questions: Omit<QuizQuestion, 'id'>[]) => request<Quiz>(`/quizzes/${quizId}`, put({ questions })),
@@ -112,25 +117,78 @@ export const loop = {
   sheets: async (quizId: string, count: number) =>
     (await send(`/quizzes/${quizId}/sheets?count=${count}`, { method: 'POST' })).blob(),
 
-  results: (quizId: string) => request<QuizResults>(`/quizzes/${quizId}/results`),
+  results: (quizId: string, classId?: string | null) =>
+    request<QuizResults>(`/quizzes/${quizId}/results${forClass(classId)}`),
   /** Photos (JPEG, PNG, HEIC) or scanned PDFs. */
-  scan: (quizId: string, files: File[]) => {
+  scan: (quizId: string, files: File[], classId?: string | null) => {
     const body = new FormData()
     for (const f of files) body.append('files', f)
-    return request<{ files: ScanOutcome[]; results: QuizResults }>(`/quizzes/${quizId}/scans`, { method: 'POST', body })
+    return request<{ files: ScanOutcome[]; results: QuizResults }>(`/quizzes/${quizId}/scans${forClass(classId)}`, { method: 'POST', body })
   },
   /** Counts for answers that weren't photographed. They are added to the scanned sheets. */
-  saveTotals: (quizId: string, totals: Record<string, QuestionCounts>) =>
-    request<QuizResults>(`/quizzes/${quizId}/totals`, put({ totals })),
-  changeSettings: (quizId: string, settings: { excluded?: string[]; same_group?: boolean }) =>
-    request<QuizResults>(`/quizzes/${quizId}/settings`, put(settings)),
-  settle: (quizId: string, responseId: string, questionId: string, answer: OptionKey | null) =>
-    request<QuizResults>(`/quizzes/${quizId}/responses/${responseId}/settle`, json({ question_id: questionId, answer })),
+  saveTotals: (quizId: string, totals: Record<string, QuestionCounts>, classId?: string | null) =>
+    request<QuizResults>(`/quizzes/${quizId}/totals${forClass(classId)}`, put({ totals })),
+  changeSettings: (quizId: string, settings: { excluded?: string[]; same_group?: boolean }, classId?: string | null) =>
+    request<QuizResults>(`/quizzes/${quizId}/settings${forClass(classId)}`, put(settings)),
+  settle: (quizId: string, responseId: string, questionId: string, answer: OptionKey | null, classId?: string | null) =>
+    request<QuizResults>(`/quizzes/${quizId}/responses/${responseId}/settle${forClass(classId)}`, json({ question_id: questionId, answer })),
   /** keep: a photocopied sheet from another student. Otherwise it was the same sheet twice. */
-  decideDuplicate: (quizId: string, responseId: string, keep: boolean) =>
-    request<QuizResults>(`/quizzes/${quizId}/responses/${responseId}/duplicate`, json({ keep })),
-  removeSheet: (quizId: string, responseId: string) =>
-    request<QuizResults>(`/quizzes/${quizId}/responses/${responseId}`, { method: 'DELETE' }),
+  decideDuplicate: (quizId: string, responseId: string, keep: boolean, classId?: string | null) =>
+    request<QuizResults>(`/quizzes/${quizId}/responses/${responseId}/duplicate${forClass(classId)}`, json({ keep })),
+  removeSheet: (quizId: string, responseId: string, classId?: string | null) =>
+    request<QuizResults>(`/quizzes/${quizId}/responses/${responseId}${forClass(classId)}`, { method: 'DELETE' }),
+}
+
+/** Classes keep results apart. Everything in `loop` that takes a classId works on one class. */
+export const classes = {
+  list: () => request<TeachingClass[]>('/classes'),
+  create: (name: string) => request<TeachingClass>('/classes', json({ name })),
+  rename: (id: string, name: string) => request<TeachingClass>(`/classes/${id}`, put({ name })),
+  /** Its answers stay, without a class. */
+  remove: (id: string) => request<void>(`/classes/${id}`, { method: 'DELETE' }),
+  /** Move a pile added under the wrong class. Null means "no class". Returns the target's results. */
+  move: (quizId: string, source: string | null, target: string | null) =>
+    request<QuizResults>(`/quizzes/${quizId}/move`, json({ source, target })),
+  /** What a class has been checked on over time, and what to check next. */
+  memory: (classId?: string | null) => request<Memory>(`/memory${forClass(classId)}`),
+  /** Writes a quiz on the three most overdue ideas. Wait for it with `finished`. */
+  review: (classId?: string | null) =>
+    request<Job<{ quiz_id: string; warnings: number }>>(`/memory/review${forClass(classId)}`, { method: 'POST' }),
+}
+
+/** Easier and harder versions, notes, worksheet and slides, all made from the checked lesson. */
+export const derived = {
+  list: (lessonId: string) => request<Derived[]>(`/lessons/${lessonId}/derived`),
+  /** Making a kind again replaces it. Wait for it with `finished`. */
+  make: (lessonId: string, kind: DerivedKind) =>
+    request<Job<{ kind: DerivedKind; notes: number }>>(`/lessons/${lessonId}/derived`, json({ kind })),
+  save: (lessonId: string, kind: DerivedKind, content: string) =>
+    request<Derived>(`/lessons/${lessonId}/derived/${kind}`, put({ content })),
+  remove: (lessonId: string, kind: DerivedKind) => request<void>(`/lessons/${lessonId}/derived/${kind}`, { method: 'DELETE' }),
+  // Download links. `student` leaves out teacher notes, and a worksheet's answers.
+  lessonWordUrl: (lessonId: string, student = false) => `/api/lessons/${lessonId}/docx?student=${student}`,
+  wordUrl: (lessonId: string, kind: DerivedKind, student = false) => `/api/lessons/${lessonId}/derived/${kind}/docx?student=${student}`,
+  slidesUrl: (lessonId: string) => `/api/lessons/${lessonId}/pptx`,
+}
+
+export const courses = {
+  list: () => request<CourseSummary[]>('/courses'),
+  /** Maps the syllabus. Wait for `job` with `finished`, then read the course. */
+  create: (course: { title: string; syllabus: string; lessons?: number; class_id?: string | null } & NewLessonOptions) =>
+    request<{ id: string; job: Job<{ lessons: number }> }>('/courses', json(course)),
+  read: (id: string) => request<Course>(`/courses/${id}`),
+  /** Links may only point to earlier lessons. Leave out an entry's id to add a new one. */
+  save: (
+    id: string,
+    changes: { title?: string; class_id?: string | null; entries?: (Pick<CourseEntry, 'title' | 'objective' | 'needs'> & { id?: string })[] },
+  ) => request<Course>(`/courses/${id}`, put(changes)),
+  /** Only before any lesson is written. */
+  remap: (id: string) => request<Job<{ lessons: number }>>(`/courses/${id}/map`, { method: 'POST' }),
+  /** Its lessons stay in the library. */
+  remove: (id: string) => request<void>(`/courses/${id}`, { method: 'DELETE' }),
+  /** Stops after the plan unless reviewPlan is false. */
+  startLesson: (id: string, entryId: string, reviewPlan = true) =>
+    request<{ lesson_id: string }>(`/courses/${id}/entries/${entryId}/lesson`, json({ review_plan: reviewPlan })),
 }
 
 /** Wait for a job. Resolves with its result, or throws with a message to show. */

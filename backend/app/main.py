@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import checks, db, documents, export, library_api, llm, locale_data, loop_api, loop_db, pdf_api, phones, pipeline, student, timing
+from . import checks, course_api, db, documents, export, library_api, llm, locale_data, loop_api, loop_db, pdf_api, phones, pipeline, student, timing
 from .config import ROOT, settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -51,6 +51,7 @@ app.include_router(loop_api.router)
 app.include_router(pdf_api.router)
 app.include_router(phones.teacher)
 app.include_router(library_api.router)
+app.include_router(course_api.router)
 
 LAYERS = {"facts": "qc_facts", "teaching": "qc_teaching", "class": "qc_class"}
 

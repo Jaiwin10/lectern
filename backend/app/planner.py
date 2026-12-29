@@ -11,7 +11,7 @@ import httpx
 from . import checks, documents, jobs, llm, locale_data, loop_db, plan_prompts, providers
 from .config import settings
 from .plan_prompts import FORMS, KINDS
-from .quiz import TARGETS, _norm
+from .quiz import SPARE, TARGETS, _norm, really_false
 from .timing import ACTIVE_KINDS, bare
 
 log = logging.getLogger("lectern.planner")
@@ -42,7 +42,7 @@ def fit_minutes(sections: list[dict[str, Any]], minutes: int, reading_share: flo
     active = [i for i, s in enumerate(sections) if s["kind"] in ACTIVE_KINDS]
     reading = [i for i in range(len(sections)) if i not in active]
     # An opening or a recap that runs long is reading for its own sake. Give that time to the ideas.
-    wanted = [min(max(float(s["minutes"]), 1.0), 3.0 if s["kind"] in ("hook", "recap") else 120.0) for s in sections]
+    wanted = [min(max(float(s["minutes"]), 1.0), {"hook": 3.0, "recap": 3.0, "refresher": 5.0}.get(s["kind"], 120.0)) for s in sections]
     total = sum(wanted)
     read = round(minutes * sum(wanted[i] for i in reading) / total) if active else minutes
     if active and reading:
@@ -109,6 +109,9 @@ def make(lesson: dict[str, Any]) -> dict[str, Any]:
         data = llm.complete_json(plan_prompts.PLANNER_SYSTEM, prompt + extra, model=settings.qc_model, temperature=0.4)
         plan = _read(data, lesson)
         wrong = problems(plan, lesson["minutes"])
+        weak = (lesson.get("taught_before") or {}).get("weak")
+        if weak and "refresher" not in [s["kind"] for s in plan["sections"]]:
+            wrong.append("Add a refresher section for the ideas that are still weak.")
         if len(plan["needs"]) < 4:
             wrong.append(f"Give 4 to 7 evidence questions; you gave {len(plan['needs'])}.")
         if not wrong:
@@ -154,11 +157,13 @@ def find_ideas(lesson: dict[str, Any], plan: dict[str, Any]) -> list[dict[str, A
     except (httpx.HTTPError, ValueError, KeyError) as exc:
         log.warning("ERIC search failed: %s", exc)
         studies = []
-    data = llm.complete_json(plan_prompts.PLANNER_SYSTEM, plan_prompts.ideas_prompt(lesson, kept, studies, need), model=settings.qc_model, temperature=0.3)
+    data = llm.complete_json(plan_prompts.PLANNER_SYSTEM, plan_prompts.ideas_prompt(lesson, kept, studies, need + SPARE), model=settings.qc_model, temperature=0.3)
     by_id = {s["id"]: s for s in studies}
     seen, used = {_norm(m["text"]) for m in kept}, []
-    for idea in data.get("ideas") or []:
-        text = " ".join(str(idea.get("text") or "").split()) if isinstance(idea, dict) else ""
+    offered = [i for i in data.get("ideas") or [] if isinstance(i, dict)]
+    wrong = really_false(lesson, [str(i.get("text") or "") for i in offered])
+    for idea in (i for i, bad in zip(offered, wrong) if bad):
+        text = " ".join(str(idea.get("text") or "").split())
         if len(kept) >= TARGETS or not 5 <= len(text) <= 300 or _norm(text) in seen:
             continue
         seen.add(_norm(text))

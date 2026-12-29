@@ -38,12 +38,12 @@ def replace_misconceptions(lesson_id: str, items: list[dict[str, Any]]) -> None:
 
 # ---------------------------------------------------------------- quizzes
 
-def create_quiz(lesson_id: str, questions: list, targets: list, parent_id: str | None = None, warnings: list | None = None) -> str:
+def create_quiz(lesson_id: str, questions: list, targets: list, parent_id: str | None = None, warnings: list | None = None, **more: Any) -> str:
     quiz_id = db.new_id()
     with db.write() as conn:
         conn.execute(quizzes.insert().values(
             id=quiz_id, lesson_id=lesson_id, parent_id=parent_id, questions=db.clean(questions),
-            misconceptions=db.clean(targets), warnings=db.clean(warnings or []), excluded=[], totals={}, same_group=True, created_at=time.time(),
+            misconceptions=db.clean(targets), warnings=db.clean(warnings or []), excluded=[], totals={}, same_group=True, created_at=time.time(), class_totals={}, **more,
         ))
     return quiz_id
 
@@ -74,7 +74,7 @@ def delete_quiz(quiz_id: str) -> None:
 
 # ---------------------------------------------------------------- responses
 
-def add_response(quiz_id: str, sheet_no: str, answers: dict, review: dict) -> dict[str, Any]:
+def add_response(quiz_id: str, sheet_no: str, answers: dict, review: dict, class_id: str | None = None) -> dict[str, Any]:
     """Store one sheet. A repeated sheet number waits for the teacher instead of being counted."""
     c = responses.c
     with db.write() as conn:
@@ -83,7 +83,7 @@ def add_response(quiz_id: str, sheet_no: str, answers: dict, review: dict) -> di
         seen = conn.execute(sa.select(c.id).where(c.quiz_id == quiz_id, c.sheet_no == sheet_no).limit(1)).first()
         row = {
             "id": db.new_id(), "quiz_id": quiz_id, "sheet_no": sheet_no, "status": "duplicate" if seen else "counted",
-            "answers": answers, "review": review, "created_at": time.time(), "source": "sheet",
+            "answers": answers, "review": review, "created_at": time.time(), "source": "sheet", "class_id": class_id,
         }
         conn.execute(responses.insert().values(**row))
     return row

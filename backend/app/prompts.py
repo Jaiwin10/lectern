@@ -6,7 +6,7 @@ import json
 from typing import Any
 
 from .locale_data import language, level, students
-from .plan_prompts import DATA_RULE, FORMS
+from .plan_prompts import DATA_RULE, FORMS, earlier
 
 
 def source_pack(research: dict[str, Any], chars_each: int = 3000) -> str:
@@ -55,7 +55,7 @@ STUDENTS: {audience}
 How to write for them: {style}
 COUNTRY OR CURRICULUM: {country}
 LENGTH: {minutes} minutes
-
+{earlier}
 SECTIONS. Use exactly these ## headings, in this order, including the minutes in brackets with "min" as shown:
 {sections}
 
@@ -84,6 +84,7 @@ What each kind of section contains:
 - Correct wrong ideas in natural, varied sentences. Don't announce them with a stock phrase such as "Some students think".
 - A diagram must show at least three connected steps or parts, and only if it makes something clearer than words do.
 - hook: a concrete situation, puzzle or surprising fact that makes the question matter. End with the question the lesson answers.
+- refresher: a short task that brings back a wrong idea from an earlier lesson and lets students correct it, then the right idea in two sentences.
 - explain: the idea, why it is so, at least one concrete example, and how it differs from what it is confused with.
 - example: one realistic worked example, step by step, with the reason for each step. Choose one that needs every step of
   the method, never a lucky case that ends early. Recheck each value.
@@ -328,7 +329,7 @@ def writer_prompt(lesson: dict[str, Any], plan: dict[str, Any], ideas: list[dict
         country += f" Note: {plan['country_note']} Say clearly which country any country-specific statement applies to."
     return WRITER_PROMPT.format(
         title=lesson["title"], objective=lesson["objective"], audience=students(lesson), style=level(lesson)["style"],
-        language=language(lesson)["name"], country=country, minutes=lesson["minutes"],
+        language=language(lesson)["name"], country=country, minutes=lesson["minutes"], earlier=earlier(lesson),
         sections="\n".join(section(s) for s in plan["sections"]) + "\nThe notes in [square brackets] are for you. Leave them out of the headings.",
         needs="\n".join(need(n) for n in plan["needs"]),
         ideas="\n".join(f"- {m['text']}" for m in ideas) or "- (none listed)",

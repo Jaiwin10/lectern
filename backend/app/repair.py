@@ -10,14 +10,19 @@ import re
 import time
 from typing import Any
 
-from . import checks, db, jobs, llm, loop_db, loop_prompts, results
+from . import checks, classes, db, jobs, llm, loop_db, loop_prompts, results
 from .config import settings
 from .pipeline import clean_markdown, content_hash, normalise_citations
 from .quiz import QuizError, locate
 
 
-def current_results(quiz: dict[str, Any]) -> dict[str, Any]:
-    return results.analyse(quiz, results.tally(quiz, loop_db.list_responses(quiz["id"]), quiz["totals"]))
+def current_results(quiz: dict[str, Any], class_id: str | None = None) -> dict[str, Any]:
+    """Results for one class, or for everyone when `class_id` is None."""
+    return results.analyse(quiz, results.tally(quiz, *classes.answers(quiz, class_id)))
+
+
+def lessons_of(quiz: dict[str, Any]) -> set[str]:
+    return {m.get("lesson_id") or quiz["lesson_id"] for m in quiz["misconceptions"]}
 
 
 def current_link(content: str, target: dict[str, Any], live: dict[str, dict[str, Any]]) -> tuple[str, str]:
@@ -63,12 +68,13 @@ def _verify(lesson: dict[str, Any], texts: dict[str, str]) -> dict[str, dict[str
 
 
 @jobs.handler("repair")
-def run(lesson_id: str, quiz_id: str) -> dict[str, Any]:
+def run(lesson_id: str, quiz_id: str, class_id: str | None = None) -> dict[str, Any]:
     lesson, quiz = db.get_lesson(lesson_id), loop_db.get_quiz(quiz_id)
-    if lesson is None or quiz is None or quiz["lesson_id"] != lesson_id:
+    if lesson is None or quiz is None or lesson_id not in lessons_of(quiz):
         raise QuizError("Quiz not found.")
-    analysis = current_results(quiz)
-    flagged = [f for f in analysis["findings"] if f["flagged"]]
+    analysis = current_results(quiz, class_id)
+    # A review quiz covers several lessons. Each lesson repairs only its own passages.
+    flagged = [f for f in analysis["findings"] if f["flagged"] and f.get("lesson_id", lesson_id) == lesson_id]
     if not flagged:
         raise QuizError("No misunderstanding was common enough to need a repair.")
     live = {m["id"]: m for m in loop_db.list_misconceptions(lesson_id)}
@@ -117,6 +123,7 @@ def run(lesson_id: str, quiz_id: str) -> dict[str, Any]:
         "summary": f"{len(flagged)} of {len(quiz['misconceptions'])} misunderstandings were still common after the lesson.",
         "score": None,
         "quiz_id": quiz_id,
+        "class_id": class_id,
         "issues": issues,
         "starters": starters,
         "checks": [],
