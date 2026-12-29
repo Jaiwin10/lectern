@@ -161,3 +161,19 @@ def test_back_to_back_classes_are_never_mixed(desk, phone, quiz_id):  # noqa: F8
     of = lambda c: desk.get(f"/api/quizzes/{quiz_id}/results?class_id={c}").json()["swap"]  # noqa: E731
     assert (of(first)["asked"], of(first)["answered"], of(first)["right"]) == (2, 2, 2)
     assert (of(second)["asked"], of(second)["answered"]) == (3, 0)
+
+
+def test_three_people_who_each_missed_something_different_all_get_help():
+    for seed in range(40):  # it used to depend on the order they were drawn in
+        people = {f"p{n}": person(f"Q{n}") for n in (3, 4, 5)}
+        group, = swap.match(quiz(), people, seed=seed)
+        assert {m["gets"] for m in group["members"]} == {"Q3", "Q4", "Q5"} == {m["gives"] for m in group["members"]}
+        assert all(m["gives"] != m["gets"] for m in group["members"])
+
+
+def test_matching_a_full_class_is_quick():
+    rng = random.Random(1)
+    people = {f"p{n}": person(*rng.sample(IDS, rng.randint(0, 5))) for n in range(61)}
+    start = time.monotonic()
+    groups = swap.match(quiz(), people, seed=1)
+    assert sum(len(g["members"]) for g in groups) == 61 and time.monotonic() - start < 3

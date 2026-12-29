@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import random
 import time
+from itertools import product
 from typing import Any
 
 import networkx as nx
@@ -89,14 +90,24 @@ def match(quiz: dict[str, Any], people: dict[str, Answers], seed: int | None = N
 
 
 def _tasks(quiz: dict[str, Any], group: list[str], needs: dict[str, dict[str, float]]) -> list[dict[str, Any]]:
+    # What each person could have explained, and by whom. Choosing one at a time can block the circle that
+    # helps all three (a helps b, b helps c, c helps a), so every combination is tried. Groups are tiny.
+    choices = [
+        [(None, None, 0.0)] + [(q, o, w) for q, w in needs[me].items() for o in group if o != me and q not in needs[o]] for me in group
+    ]
     gets: dict[str, str | None] = dict.fromkeys(group)
     gives: dict[str, str | None] = dict.fromkeys(group)
-    # Nobody explains more than one question, which matters in a group of three.
-    offers = sorted(((w, q, me) for me in group for q, w in needs[me].items()), reverse=True)
-    for _, q, me in offers:
-        teacher = next((o for o in group if o != me and q not in needs[o] and gives[o] in (None, q)), None)
-        if gets[me] is None and teacher:
-            gets[me], gives[teacher] = q, q
+    best = (0, 0.0)
+    for plan in product(*choices):
+        teaching: dict[str, str] = {}
+        # Nobody explains more than one question.
+        if any(teaching.setdefault(o, q) != q for q, o, _ in plan if o):
+            continue
+        score = (sum(1 for q, _, _ in plan if q), sum(w for _, _, w in plan))
+        if score > best:
+            best = score
+            gets = {me: q for me, (q, _, _) in zip(group, plan)}
+            gives = {me: teaching.get(me) for me in group}
     out = [{"id": me, "gives": gives[me], "gets": gets[me], "compare": None} for me in group]
     if not any(gets.values()):
         # Nobody can explain anything new, so they compare reasons on a question they agree about.
