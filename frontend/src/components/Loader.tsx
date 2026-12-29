@@ -3,54 +3,35 @@ import { isCalm } from '../fx/motion'
 import { Mark } from './Logo'
 
 const KEY = 'lectern:opened'
-function seen() {
-  try {
-    return sessionStorage.getItem(KEY) === '1'
-  } catch {
-    return false
-  }
-}
+const seen = () => { try { return sessionStorage.getItem(KEY) === '1' } catch { return false } }
 
-/** Opening page: the mark is stamped into the cover, then the cover opens. Once per visit. */
+/** Opening page: the mark comes up out of its own print dots. Under a second, once per visit. */
 export function Loader() {
-  const [stage, setStage] = useState<'stamp' | 'open' | 'gone'>(() => (isCalm() || seen() ? 'gone' : 'stamp'))
-
+  const [stage, setStage] = useState<'print' | 'lift' | 'gone'>(() => (isCalm() || seen() ? 'gone' : 'print'))
   useEffect(() => {
     if (stage === 'gone') return
-    if (stage === 'open') {
-      const t = window.setTimeout(() => setStage('gone'), 1000)
+    if (stage === 'lift') {
+      const t = window.setTimeout(() => setStage('gone'), 340)
       return () => window.clearTimeout(t)
     }
-    try {
-      sessionStorage.setItem(KEY, '1')
-    } catch {
-      /* it will simply play again */
-    }
+    try { sessionStorage.setItem(KEY, '1') } catch { /* it will simply play again */ }
+    const lift = () => setStage('lift')
+    const cap = window.setTimeout(lift, 3000)
     let live = true
-    const open = () => live && setStage('open')
-    // Never hold the page longer than 4 seconds, even if a font is slow.
-    const cap = window.setTimeout(open, 4000)
-    Promise.all([new Promise((r) => window.setTimeout(r, 1500)), document.fonts.ready]).then(open)
-    addEventListener('pointerdown', open)
-    addEventListener('keydown', open)
+    Promise.all([new Promise((r) => window.setTimeout(r, 780)), document.fonts.ready]).then(() => live && lift())
+    addEventListener('pointerdown', lift)
+    addEventListener('keydown', lift)
     return () => {
       live = false
       window.clearTimeout(cap)
-      removeEventListener('pointerdown', open)
-      removeEventListener('keydown', open)
+      removeEventListener('pointerdown', lift)
+      removeEventListener('keydown', lift)
     }
   }, [stage])
-
   if (stage === 'gone') return null
   return (
     <div className={`loader ${stage}`} data-ground="red" role="status" aria-label="Opening Lectern">
-      <div className="loader-cover cloth">
-        <div className="loader-frame" />
-        <div className="loader-brand">
-          <Mark size={112} />
-          <span>Lectern</span>
-        </div>
-      </div>
+      <Mark size={260} />
     </div>
   )
 }

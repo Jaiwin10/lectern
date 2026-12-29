@@ -8,10 +8,10 @@ import type { Layer, Lesson, LessonSummary, StepName } from '../types'
 import { STEP_ORDER, readStorage, writeStorage } from '../util'
 import { Editor } from './Editor'
 import { History } from './History'
-import { Issues, type Rec } from './Issues'
-import { Mark } from './Logo'
+import { Issues, keyOf, type Rec } from './Issues'
 import { Menu } from './Menu'
 import { Preview } from './Preview'
+import { Ruler } from './Ruler'
 import { Review } from './Review'
 import { Sources } from './Sources'
 import { Steps } from './Steps'
@@ -40,6 +40,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
   const [restored, setRestored] = useState(false)
   const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [active, setActive] = useState<string | null>(null)
   const paper = useRef<HTMLElement>(null)
   const storageKey = `lectern:unsaved:${id}`
   const lastStatus = useRef('')
@@ -68,6 +69,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
     setRestored(false)
     setActionError(null)
     setEditing(false)
+    setActive(null)
     lastStatus.current = ''
     load().then((l) => {
       const stored = readStorage(storageKey)
@@ -79,13 +81,13 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
     })
   }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const active =
+  const polling =
     !!lesson && (lesson.busy || STEP_ORDER.some((s) => ['running', 'pending'].includes(lesson.steps[s].status)))
   useEffect(() => {
-    if (!active) return
+    if (!polling) return
     const timer = window.setInterval(load, 1500)
     return () => window.clearInterval(timer)
-  }, [active, load])
+  }, [polling, load])
 
   const dirty = draft !== null && lesson !== null && draft !== lesson.content
   useEffect(() => {
@@ -112,18 +114,43 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
       paintMarks('passage', [])
       paintMarks('passage-on', [])
     }
-  }, [recs, tab, editing])
-  const focusIssue = (r: Rec | null) => {
-    const range = r?.excerpt && r.status === 'open' && paper.current ? findPassage(paper.current, r.excerpt) : null
+  }, [recs, tab, editing, draft])
+  const rangeOf = (r: Rec | null | undefined) =>
+    r?.excerpt && r.status === 'open' && paper.current ? findPassage(paper.current, r.excerpt) : null
+  const paintActive = (r: Rec | null | undefined) => {
+    const range = rangeOf(r)
     paintMarks('passage-on', range ? [range] : [])
+    return range
   }
-  const showIssue = (r: Rec) => {
-    const range = paper.current && findPassage(paper.current, r.excerpt)
-    if (!range) return
-    paintMarks('passage-on', [range])
-    const top = range.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.35
-    window.scrollTo({ top, behavior: isCalm() ? 'auto' : 'smooth' })
+  const activate = (r: Rec | null, scroll = false) => {
+    setActive(r && keyOf(r))
+    const range = paintActive(r)
+    if (!range || !scroll) return
+    const box = range.getBoundingClientRect()
+    if (box.top > 180 && box.bottom < window.innerHeight - 80) return // already in view
+    window.scrollTo({ top: box.top + window.scrollY - window.innerHeight * 0.35, behavior: isCalm() ? 'auto' : 'smooth' })
   }
+  // Pressing a marked passage opens the fix that belongs to it.
+  const paperClick = (e: React.MouseEvent) => {
+    if ((e.target as Element).closest('a')) return
+    const hit = recs.find((r) => {
+      const range = rangeOf(r)
+      return range && [...range.getClientRects()].some((b) => e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top - 3 && e.clientY <= b.bottom + 3)
+    })
+    if (hit) activate(hit)
+  }
+  useEffect(() => {
+    if (lesson) document.title = `${lesson.title} | Lectern`
+    return () => { document.title = 'Lectern' }
+  }, [lesson?.title]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Start with the most serious fix open, once.
+  const opened = useRef('')
+  useEffect(() => {
+    if (!recs.length || opened.current === id || lesson?.id !== id) return
+    opened.current = id
+    const first = recs.filter((r) => r.status === 'open').sort((x, y) => 'hml'.indexOf(x.severity[0]) - 'hml'.indexOf(y.severity[0]))[0]
+    if (first) setActive(keyOf(first))
+  }, [recs, id, lesson?.id])
 
   const change = (text: string) => {
     setDraft(text)
@@ -203,15 +230,10 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
   }
   const known = lesson ?? lessons?.find((l) => l.id === id)
   const head = (tools: React.ReactNode) => (
-    <header className="lesson-head cloth" data-ground="red">
-      <div className="wrap">
-        <div className="lesson-name">
-          <h1 className="title">{known?.title ?? 'Opening the lesson'}</h1>
-          <p className="objective">{known?.objective}</p>
-        </div>
-        <Mark size={56} />
-        <div className="lesson-tools">{tools}</div>
-      </div>
+    <header className="grid lesson-head">
+      <h1 className="title">{known?.title ?? 'Opening the lesson'}</h1>
+      <p className="objective">{known?.objective}</p>
+      <div className="lesson-tools">{tools}</div>
     </header>
   )
   if (!lesson)
@@ -219,7 +241,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
       <>
         {head(null)}
         <div className="page">
-          <div className="skeleton" role="status" aria-label="Loading the lesson" />
+          <p className="muted" role="status">Loading the text…</p>
         </div>
       </>
     )
@@ -246,7 +268,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
     <>
       {head(
         <>
-          <GoLink kind="tab" to={`/lessons/${lesson.id}`} className={`btn ${tab === 'lesson' ? 'on' : ''}`}>
+          <GoLink kind="tab" to={`/lessons/${lesson.id}`} className={`btn plain ${tab === 'lesson' ? 'on' : ''}`} aria-current={tab === 'lesson' ? 'page' : undefined}>
             Lesson
           </GoLink>
           <Menu label={detail ? detail.label : 'Details'} active={!!detail}>
@@ -269,7 +291,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
               </>
             )}
           </Menu>
-          <button className="btn delete" onClick={remove} disabled={lesson.busy}>
+          <button className="btn plain delete" onClick={remove} disabled={lesson.busy}>
             Delete lesson
           </button>
         </>,
@@ -306,21 +328,35 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
           editing={editing}
           onEditing={setEditing}
           paper={paper}
+          onPaperClick={paperClick}
+          ruler={
+            <Ruler
+              value={draft ?? lesson.content}
+              target={lesson.timing?.target ?? 45}
+              recs={recs}
+              paper={editing ? null : paper}
+              active={active}
+              editable={!lesson.busy}
+              onChange={change}
+              onPick={(r) => activate(r, true)}
+            />
+          }
           aside={
             <Issues
               issues={recs}
               dirty={dirty}
               busy={lesson.busy}
               waiting={waiting ?? unreviewed}
+              active={active}
+              onActive={activate}
+              onHover={(r) => paintActive(r ?? recs.find((x) => keyOf(x) === active))}
               onAction={issueAction}
-              onFocusIssue={focusIssue}
-              onShow={showIssue}
             />
           }
         />
       )}
       {tab === 'lesson' && !!stale && stale.length > 0 && !editing && (
-        <div className="notice warn after-lesson">
+        <div className="notice after-lesson">
           <p>The lesson has changed since {stale.length === 2 ? 'both reviews' : stale[0] === 'facts' ? 'the fact check' : 'the teaching review'}.</p>
           {stale.map((l) => (
             <button key={l} className="btn" disabled={lesson.busy || dirty} onClick={() => run(l === 'facts' ? 'qc_facts' : 'qc_teaching')}>

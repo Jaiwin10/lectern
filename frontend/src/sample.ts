@@ -40,3 +40,34 @@ export const TOPICS = [
   { subject: 'Literature', title: 'Unreliable narrators', objective: 'Explain how a writer signals that a narrator cannot be trusted, using evidence.' },
   { subject: 'Chemistry', title: 'Ionic and covalent bonds', objective: 'Compare ionic and covalent bonding and predict which one two elements will form.' },
 ]
+
+/** The find-the-mistake game on the home page. One line in each has a `fix`. */
+export const PASSAGES: { topic: string; lines: { text: string; why: string; fix?: string }[] }[] = [
+  {
+    topic: 'biology',
+    lines: [
+      { text: 'Plants make glucose from water and carbon dioxide.', why: 'Those are the two raw materials of photosynthesis.' },
+      { text: 'Chlorophyll absorbs mostly red and blue light.', why: 'It reflects much of the green, which is why leaves look green.' },
+      { text: 'The oxygen they release comes from the carbon dioxide.', why: 'Light energy splits water, and the oxygen is what is left over.', fix: 'The oxygen they release comes from the water.' },
+      { text: 'Plants respire in the day as well as at night.', why: 'Respiration never stops. Photosynthesis is the part that needs light.' },
+    ],
+  },
+  {
+    topic: 'history',
+    lines: [
+      { text: 'Archduke Franz Ferdinand was assassinated in Sarajevo in June 1914.', why: 'It happened on 28 June 1914.' },
+      { text: 'Italy entered the First World War in 1914 on Germany’s side.', why: 'Italy was allied to Germany on paper, but stayed out and then joined the other side.', fix: 'Italy stayed neutral in 1914 and joined the Allies in 1915.' },
+      { text: 'The United States joined the war in 1917.', why: 'It declared war on Germany in April 1917.' },
+      { text: 'The Treaty of Versailles was signed in 1919.', why: 'It was signed on 28 June 1919, five years to the day after the assassination.' },
+    ],
+  },
+  {
+    topic: 'computing',
+    lines: [
+      { text: 'A 404 response means the server could not find what was asked for.', why: 'The 4xx range covers problems with the request.' },
+      { text: 'A 500 response points to a fault on the server.', why: 'The 5xx range covers problems on the server’s side.' },
+      { text: 'A 201 response means something new was created.', why: 'It is the usual reply to a successful POST that adds something.' },
+      { text: 'A GET request is meant to change data on the server.', why: 'GET is defined as safe. Changes belong to methods such as POST, PUT and DELETE.', fix: 'A GET request is meant only to read data.' },
+    ],
+  },
+]

@@ -1,134 +1,132 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { disintegrate } from '../fx/dust'
 import type { Issue, Layer } from '../types'
 import { Icon } from './Icon'
 
 export type Action = 'apply' | 'apply-ai' | 'dismiss' | 'reopen'
 export type Rec = Issue & { layer: Layer }
+export const keyOf = (r: Rec) => r.layer + r.id
 type OnAction = (layer: Layer, issueId: string, action: Action) => Promise<void>
 
 const RANK = { high: 0, medium: 1, low: 2 }
 const SEVERITY = { high: 'Important', medium: 'Worth fixing', low: 'Minor' }
 
-/** One list for both reviews, serious findings first. */
-export function Issues({ issues, dirty, busy, waiting, onAction, onFocusIssue, onShow }: {
+/** One list for both reviews. One item is open at a time; it stays linked to its passage. */
+export function Issues({ issues, dirty, busy, waiting, active, onActive, onHover, onAction }: {
   issues: Rec[]
   dirty: boolean
   busy: boolean
   waiting: string | null
+  active: string | null
+  onActive: (r: Rec | null, scroll?: boolean) => void
+  onHover: (r: Rec | null) => void
   onAction: OnAction
-  onFocusIssue: (i: Rec | null) => void
-  onShow: (i: Rec) => void
 }) {
-  const [filter, setFilter] = useState<'open' | 'applied' | 'dismissed'>('open')
+  const [filter, setFilter] = useState<Issue['status']>('open')
+  const [working, setWorking] = useState<Action | null>(null)
+  const list = useRef<HTMLOListElement>(null)
   const shown = issues.filter((i) => i.status === filter).sort((a, b) => RANK[a.severity] - RANK[b.severity])
   const count = (s: string) => issues.filter((i) => i.status === s).length
-  return (
-    <>
-      <h2 className="section">Recommendations</h2>
-      <div className="filters">
-        {(['open', 'applied', 'dismissed'] as const).map((f) => (
-          <button key={f} className={`filter ${filter === f ? 'on' : ''}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-            {f[0].toUpperCase() + f.slice(1)} <span>{count(f)}</span>
-          </button>
-        ))}
-      </div>
-      {waiting && <p className="recs-wait">{waiting}</p>}
-      {dirty && filter === 'open' && !!shown.length && (
-        <div className="notice warn">
-          <p>Save your edits before applying a recommendation.</p>
-        </div>
-      )}
-      {shown.length === 0 && !waiting && (
-        <p className="muted">
-          {filter === 'open' ? (issues.length ? 'Nothing left to fix.' : 'The reviewers found nothing to fix.') : `Nothing ${filter} yet.`}
-        </p>
-      )}
-      {shown.map((issue) => (
-        <IssueCard key={issue.layer + issue.id} issue={issue} disabled={busy || dirty} onAction={onAction} onFocusIssue={onFocusIssue} onShow={onShow} />
-      ))}
-    </>
-  )
-}
+  const at = shown.findIndex((r) => keyOf(r) === active)
+  const locked = busy || dirty || working !== null
 
-function IssueCard({ issue, disabled, onAction, onFocusIssue, onShow }: {
-  issue: Rec
-  disabled: boolean
-  onAction: OnAction
-  onFocusIssue: (i: Rec | null) => void
-  onShow: (i: Rec) => void
-}) {
-  const [working, setWorking] = useState<Action | null>(null)
-  const card = useRef<HTMLElement>(null)
-  const act = async (a: Action) => {
+  const act = async (r: Rec, a: Action) => {
+    if (working) return
     setWorking(a)
-    onFocusIssue(null)
+    const next = shown[shown.indexOf(r) + 1] ?? shown[shown.indexOf(r) - 1] ?? null
+    const row = list.current?.querySelector<HTMLElement>('li.open')
     try {
-      if (a === 'dismiss' && card.current) {
-        const dust = disintegrate([...card.current.querySelectorAll('[data-dust]')], 650)
-        card.current.classList.add('leaving')
+      if (a === 'dismiss' && row) {
+        const dust = disintegrate([...row.querySelectorAll('[data-dust]')], 420)
+        row.classList.add('leaving')
         await dust
       }
-      await onAction(issue.layer, issue.id, a)
+      await onAction(r.layer, r.id, a)
+      if (filter === 'open') onActive(next)
     } finally {
-      card.current?.classList.remove('leaving')
+      row?.classList.remove('leaving')
       setWorking(null)
     }
   }
-  const hasFix = issue.fix.type !== 'none' && !!issue.fix.text
+
+  const keys = useRef<(e: KeyboardEvent) => void>(() => undefined)
+  keys.current = (e) => {
+    const t = e.target as HTMLElement
+    if (e.metaKey || e.ctrlKey || e.altKey || t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || filter !== 'open' || !shown.length) return
+    const r = shown[at]
+    if (e.key === 'j') onActive(shown[Math.min(shown.length - 1, at + 1)], true)
+    else if (e.key === 'k') onActive(shown[Math.max(0, at - 1)], true)
+    else if (e.key === 'a' && r && r.applicable && !locked) act(r, 'apply')
+    else if (e.key === 'd' && r && !working) act(r, 'dismiss')
+  }
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keys.current(e)
+    addEventListener('keydown', on)
+    return () => removeEventListener('keydown', on)
+  }, [])
+
   return (
-    <article
-      ref={card}
-      className={`issue ${issue.severity} ${issue.status !== 'open' ? 'done' : ''}`}
-      onPointerEnter={() => onFocusIssue(issue)}
-      onPointerLeave={() => onFocusIssue(null)}
-    >
-      <p className="issue-top" data-dust>
-        <b>{SEVERITY[issue.severity]}</b>
-        <span>{issue.layer === 'facts' ? 'Facts' : 'Teaching'}{issue.location && `, ${issue.location}`}</span>
-      </p>
-      <h3 data-dust>{issue.problem}</h3>
-      <p className="suggestion" data-dust>{issue.suggestion}</p>
-      {(issue.excerpt || hasFix) && (
-        <div className="edit" data-dust>
-          {issue.excerpt && (issue.fix.type === 'replace' && hasFix ? <s>{issue.excerpt}</s> : <q>{issue.excerpt}</q>)}
-          {hasFix && <ins>{issue.fix.text}</ins>}
+    <>
+      <div className="recs-head">
+        <h2>{count('open') === 1 ? '1 fix to look at' : `${count('open')} fixes to look at`}</h2>
+        <div className="filters" role="group" aria-label="Show">
+          {(['open', 'applied', 'dismissed'] as const).map((f) => (
+            <button key={f} aria-pressed={filter === f} onClick={() => { setFilter(f); onActive(null) }}>
+              {f[0].toUpperCase() + f.slice(1)} {count(f)}
+            </button>
+          ))}
         </div>
+      </div>
+      {waiting && <p className="recs-note">{waiting}</p>}
+      {dirty && filter === 'open' && !!shown.length && <p className="recs-note">Save your changes before applying a fix.</p>}
+      {shown.length === 0 && !waiting && (
+        <p className="recs-note">{filter === 'open' ? (issues.length ? 'All done. Nothing left to fix.' : 'The reviewers found nothing to fix.') : `Nothing ${filter} yet.`}</p>
       )}
-      {issue.status === 'open' ? (
-        <>
-          {hasFix && !issue.applicable && <p className="why-not">The quoted passage has changed. Use AI, or edit by hand.</p>}
-          <div className="actions">
-            {hasFix && issue.applicable && (
-              <button className="btn primary" disabled={disabled || working !== null} onClick={() => act('apply')}>
-                {working === 'apply' ? 'Applying…' : 'Apply'}
+      <ol ref={list} onPointerLeave={() => onHover(null)}>
+        {shown.map((r) => {
+          const open = keyOf(r) === active
+          const hasFix = r.fix.type !== 'none' && !!r.fix.text
+          return (
+            <li key={keyOf(r)} className={`${open ? 'open' : ''} ${r.severity}`} onPointerEnter={() => onHover(r)}>
+              <button className="rec-line" aria-expanded={open} onClick={() => onActive(open ? null : r, true)}>
+                <span className="rec-dot" aria-hidden="true" />
+                <span data-dust>{r.problem}</span>
               </button>
-            )}
-            <button className="btn" disabled={disabled || working !== null} onClick={() => act('apply-ai')}>
-              {working === 'apply-ai' ? 'Revising…' : 'Apply with AI'}
-            </button>
-            <button className="btn quiet dismiss" disabled={working !== null} onClick={() => act('dismiss')}>
-              Dismiss
-            </button>
-          </div>
-          {issue.excerpt && issue.applicable && (
-            <button className="linkish" onClick={() => onShow(issue)}>
-              Show in lesson
-            </button>
-          )}
-        </>
-      ) : (
-        <div className="actions">
-          <span className="why-not">
-            {issue.status === 'applied' ? <><Icon name="check" /> Applied. The previous text is in History.</> : 'Dismissed.'}
-          </span>
-          {issue.status === 'dismissed' && (
-            <button className="btn" disabled={working !== null} onClick={() => act('reopen')}>
-              Reopen
-            </button>
-          )}
-        </div>
+              <div className="rec-more" {...(open ? {} : ({ inert: '' } as object))}>
+                <div>
+                  <p className="rec-meta">{SEVERITY[r.severity]}, {r.layer === 'facts' ? 'fact check' : 'teaching review'}</p>
+                  <p data-dust>{r.suggestion}</p>
+                  {(r.excerpt || hasFix) && (
+                    <p className="edit" data-dust>
+                      {r.excerpt && (r.fix.type === 'replace' && hasFix ? <s>{r.excerpt}</s> : <span>{r.excerpt}</span>)}{' '}
+                      {hasFix && <ins>{r.fix.text}</ins>}
+                    </p>
+                  )}
+                  {r.status === 'open' ? (
+                    <>
+                      {hasFix && !r.applicable && <p className="muted">The quoted passage has changed. Use AI, or edit by hand.</p>}
+                      <div className="actions">
+                        {hasFix && r.applicable && (
+                          <button className="btn primary" disabled={locked} onClick={() => act(r, 'apply')}>{working === 'apply' ? 'Applying…' : 'Apply'}</button>
+                        )}
+                        <button className="btn" disabled={locked} onClick={() => act(r, 'apply-ai')}>{working === 'apply-ai' ? 'Revising…' : 'Apply with AI'}</button>
+                        <button className="btn plain" disabled={working !== null} onClick={() => act(r, 'dismiss')}>Dismiss</button>
+                      </div>
+                    </>
+                  ) : r.status === 'applied' ? (
+                    <p className="muted"><Icon name="check" /> Applied. The previous text is in History.</p>
+                  ) : (
+                    <div className="actions"><button className="btn" disabled={working !== null} onClick={() => act(r, 'reopen')}>Reopen</button></div>
+                  )}
+                </div>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+      {filter === 'open' && shown.length > 0 && (
+        <p className="keys"><kbd>J</kbd> <kbd>K</kbd> move, <kbd>A</kbd> apply, <kbd>D</kbd> dismiss</p>
       )}
-    </article>
+    </>
   )
 }

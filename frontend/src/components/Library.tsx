@@ -1,64 +1,58 @@
 import { useState } from 'react'
 import { GoLink } from '../fx/go'
 import type { LessonSummary } from '../types'
-import { ago, lessonState, longest } from '../util'
-import { Icon } from './Icon'
-import { Mark } from './Logo'
+import { ago, lessonState } from '../util'
 
-/** A lesson as a real book: it leans open on hover and flips to its back cover. */
-function Book({ l }: { l: LessonSummary }) {
-  const [back, setBack] = useState(false)
-  const st = lessonState(l)
+/** An index in large type. A row opens under the pointer, or on focus, to show what it teaches. */
+export function LessonIndex({ lessons }: { lessons: LessonSummary[] }) {
   return (
-    <li className="book-slot">
-      <div className={`book ${back ? 'flipped' : ''}`}>
-        <GoLink to={`/lessons/${l.id}`} className="book-front cloth" data-ground="red" tabIndex={back ? -1 : 0} aria-hidden={back}>
-          <span className="t" style={{ '--w': longest(l.title) } as React.CSSProperties}>{l.title}</span>
-          <Mark size={30} />
-        </GoLink>
-        <div className="book-spine cloth" />
-        <div className="book-pages" />
-        <div className="book-back cloth" data-ground="red" aria-hidden={!back}>
-          <p>{l.objective}</p>
-          <GoLink to={`/lessons/${l.id}`} className="btn deep" tabIndex={back ? 0 : -1}>
-            Open lesson
-          </GoLink>
-        </div>
-      </div>
-      <div className="book-meta">
-        <span>
-          <b>{st.label}</b>
-          <span className="muted">Updated {ago(l.updated_at)}</span>
-        </span>
-        <button className="btn square quiet" aria-pressed={back} onClick={() => setBack(!back)} aria-label={`Flip ${l.title}`} title="Flip the book">
-          <Icon name="turn" />
-        </button>
-      </div>
-    </li>
+    <ul className="index">
+      {lessons.map((l) => {
+        const st = lessonState(l)
+        return (
+          <li key={l.id}>
+            <GoLink to={`/lessons/${l.id}`} className="grid" data-cursor="Open">
+              <span className="index-t">{l.title}</span>
+              <span className="index-s"><b className={st.tone === 'bad' ? 'bad-text' : ''}>{st.label}</b><br />{ago(l.updated_at)}</span>
+              <span className="index-o"><span>{l.objective}</span></span>
+            </GoLink>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
 export function Library({ lessons }: { lessons: LessonSummary[] | null }) {
+  const [q, setQ] = useState('')
+  const shown = lessons?.filter((l) => `${l.title} ${l.objective}`.toLowerCase().includes(q.trim().toLowerCase()))
   return (
-    <div className="page">
-      <h1 className="title">Your lessons</h1>
-      {lessons === null && <div className="skeleton" aria-label="Loading lessons" />}
+    <>
+      <header className="grid page-top">
+        <h1 className="mega">Lessons</h1>
+        {!!lessons && lessons.length > 3 && (
+          <div className="finder">
+            <label htmlFor="finder">Find a lesson</label>
+            <input id="finder" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="photosynthesis" />
+          </div>
+        )}
+      </header>
+      {lessons === null && <p className="grid"><span className="muted">Loading your lessons…</span></p>}
       {lessons?.length === 0 && (
-        <div className="empty">
+        <div className="grid"><div className="empty">
           <h2>No lessons yet</h2>
-          <p>Each lesson you write becomes a book on this shelf.</p>
-          <GoLink to="/new" className="btn primary">
-            Write a lesson
-          </GoLink>
-        </div>
+          <p>Every lesson you write is kept here, with all its versions.</p>
+          <GoLink to="/new" className="btn primary">Write a lesson</GoLink>
+        </div></div>
       )}
-      {!!lessons?.length && (
-        <ul className="books">
-          {lessons.map((l) => (
-            <Book key={l.id} l={l} />
-          ))}
-        </ul>
+      {!!lessons?.length && shown?.length === 0 && (
+        <div className="grid"><div className="empty">
+          <h2>Nothing matches “{q.trim()}”</h2>
+          <p>Search looks at titles and objectives.</p>
+          <button className="btn primary" onClick={() => setQ('')}>Clear search</button>
+        </div></div>
       )}
-    </div>
+      {!!shown?.length && <LessonIndex lessons={shown} />}
+    </>
   )
 }

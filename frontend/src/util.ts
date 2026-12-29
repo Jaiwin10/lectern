@@ -25,11 +25,6 @@ export function duration(sec?: number | null): string {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
-/** Length of the longest word, so a cover title can shrink to fit instead of breaking. */
-export function longest(title: string): number {
-  return Math.max(6, ...title.split(/[\s-]+/).map((w) => w.length))
-}
-
 export const STEP_ORDER: StepName[] = ['research', 'draft', 'qc_facts', 'qc_teaching']
 
 /** One short phrase for the sidebar. */

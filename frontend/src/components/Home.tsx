@@ -1,144 +1,113 @@
 import { useEffect, useRef, useState } from 'react'
-import { ClothCover } from '../fx/cloth'
-import { GoLink } from '../fx/go'
-import { useCalm } from '../fx/motion'
-import { drawText } from '../fx/words'
+import { useLocation } from 'react-router-dom'
+import { ApiError, api, errorText } from '../api'
+import { useGo } from '../fx/go'
+import { isCalm } from '../fx/motion'
+import { TOPICS } from '../sample'
 import type { LessonSummary, ServerStatus } from '../types'
-import { Carousel } from './Carousel'
-import { Flythrough } from './Flythrough'
-import { Mark } from './Logo'
-import { MotionSwitch } from './Nav'
+import { Blank } from './Blank'
+import { Drum } from './Drum'
+import { FindIt } from './FindIt'
+import { Halftone, type HalftoneHandle } from './Halftone'
+import { LessonIndex } from './Library'
 
-/** The cover. Moving over it opens a liquid hole onto the marked-up page below. */
-function Cover({ hasLessons }: { hasLessons: boolean }) {
-  const calm = useCalm()
-  const box = useRef<HTMLElement>(null)
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const [live, setLive] = useState(false)
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1).replace(/\.$/, '')
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-  useEffect(() => {
-    const el = box.current
-    const c = canvas.current
-    if (!el || !c) return
-    let cloth: ClothCover
+/** The home page is the tool: say what you teach, and it prints as you type. */
+export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] | null; status: ServerStatus | null; onCreated: () => void }) {
+  const go = useGo()
+  const fresh = useLocation().pathname === '/new'
+  const print = useRef<HalftoneHandle>(null)
+  const [pick, setPick] = useState(0)
+  const [title, setTitle] = useState(TOPICS[0].title)
+  const [objective, setObjective] = useState(lower(TOPICS[0].objective))
+  const [audience, setAudience] = useState('')
+  const [fields, setFields] = useState<Record<string, string>>({})
+  const [error, setError] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
+  const noKey = status?.llm.configured === false
+
+  useEffect(() => { document.title = title.trim() ? `${title.trim()} | Lectern` : 'Lectern'; return () => { document.title = 'Lectern' } }, [title])
+
+  const roll = (i: number) => {
+    setPick(i)
+    setTitle(TOPICS[i].title)
+    setObjective(lower(TOPICS[i].objective))
+    setFields({})
+  }
+  const retitle = (t: string) => {
+    setTitle(t)
+    // A ready-made objective only fits its own topic.
+    if (objective === lower(TOPICS[pick].objective)) setObjective('')
+  }
+  const submit = async () => {
+    if (sending || noKey) return
+    const local: Record<string, string> = {}
+    if (title.trim().length < 3) local.title = 'Say what you are teaching.'
+    if (objective.trim().split(/\s+/).length < 4) local.objective = 'Say what students will be able to do, in at least four words.'
+    setFields(local)
+    setError(null)
+    if (Object.keys(local).length) return
+    setSending(true)
     try {
-      cloth = new ClothCover(
-        c,
-        (ctx) => {
-          const r = el.getBoundingClientRect()
-          el.querySelectorAll('[data-foil]').forEach((n) => drawText(ctx, n, r.left, r.top, '#fff'))
-        },
-        calm,
-      )
-    } catch {
-      setLive(false)
-      return
+      const lesson = await api.create(title.trim(), upper(objective.trim()).replace(/[^.!?]$/, '$&.'), audience.trim())
+      onCreated()
+      if (!isCalm()) {
+        window.scrollTo({ top: 0 })
+        print.current?.fill()
+        await new Promise((r) => window.setTimeout(r, 520))
+      }
+      go(`/lessons/${lesson.id}`)
+    } catch (err) {
+      if (err instanceof ApiError && err.fields) setFields(err.fields)
+      setError(errorText(err))
+      setSending(false)
     }
-    let dead = false
-    const fit = () => !dead && cloth.resize()
-    document.fonts.ready.then(() => {
-      if (dead) return
-      fit()
-      setLive(true)
-      seen.observe(el)
-    })
-    const ro = new ResizeObserver(fit)
-    ro.observe(el)
-    const seen = new IntersectionObserver(([e]) => cloth.play(e.isIntersecting))
-    const move = (e: PointerEvent) => {
-      const r = el.getBoundingClientRect()
-      cloth.point(e.clientX - r.left, e.clientY - r.top)
-    }
-    el.addEventListener('pointermove', move, { passive: true })
-    return () => {
-      dead = true
-      cloth.play(false)
-      ro.disconnect()
-      seen.disconnect()
-      el.removeEventListener('pointermove', move)
-    }
-  }, [calm, hasLessons])
+  }
+  const problem = fields.title ?? fields.objective ?? error
 
-  return (
-    <section className={`cover cloth ${live ? 'live' : ''}`} ref={box} data-ground="red" data-noink>
-      <div className="cover-under" aria-hidden="true">
-        <div className="under-page">
-          <p>
-            Roots take in water and minerals from the soil. Leaves take in carbon dioxide through small pores called stomata <sup>S1</sup>.
-          </p>
-          <p>
-            <s>Plants take in carbon dioxide and give out oxygen.</s> <ins>That oxygen comes from the water.</ins> Chlorophyll absorbs light,
-            mostly red and blue, and the energy turns water and carbon dioxide into glucose <sup>S2</sup>.
-          </p>
-          <p>
-            A young willow gains many kilograms in five years, yet the soil in its pot <mark>barely changes</mark>. Ask the class where the
-            extra mass came from <sup>S1</sup>.
-          </p>
-          <p>
-            In pairs, use counters to move each atom from the starting materials to the products. Then explain the change in one sentence.
-          </p>
-        </div>
-      </div>
-      <canvas ref={canvas} aria-hidden="true" />
-      <div className="cover-text">
-        <h1 data-foil>A lesson you can check line by line</h1>
-        <p className="cover-sub" data-foil>
-          Name a topic. Lectern writes the lesson, cites its sources, checks the facts and the teaching, and shows you every fix before anything
-          changes.
-        </p>
-        <div className="cover-cta">
-          <GoLink to="/new" className="btn cta">
-            Write a lesson
-          </GoLink>
-          <GoLink to={hasLessons ? '/lessons' : '/sample'} className="btn deep">
-            {hasLessons ? 'Open your lessons' : 'See sample results'}
-          </GoLink>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-export function Home({ lessons, status }: { lessons: LessonSummary[] | null; status: ServerStatus | null }) {
   return (
     <>
-      <Cover hasLessons={!!lessons?.length} />
-      <Flythrough />
-      <section className="topics">
-        <div className="wrap">
-          <h2 className="display">Pick a book, start a lesson</h2>
-          <p className="lede">Drag to spin the shelf. Each one fills in the form, and you can change every word.</p>
-        </div>
-        <Carousel />
+      <section className="press">
+        <Halftone ref={print} text={title} className="press-word" />
+        <form className="grid press-form" onSubmit={(e) => { e.preventDefault(); submit() }}>
+          <h1 className="say">
+            Teach{' '}
+            <Blank label="Topic" value={title} onChange={retitle} placeholder="any topic" invalid={fields.title} onEnter={submit} max={150} autoFocus={fresh} />{' '}
+            to{' '}
+            <Blank label="Who it is for (optional)" value={audience} onChange={setAudience} placeholder="anyone" onEnter={submit} max={200} />{' '}
+            so they can{' '}
+            <Blank label="What students will be able to do" value={objective} onChange={setObjective} placeholder="explain, compare or build something" invalid={fields.objective} onEnter={submit} />
+            .
+          </h1>
+          <div className="press-side">
+            <p id="drum-l">Type over any underlined words, or roll to a ready-made topic.</p>
+            <Drum items={TOPICS.map((t) => t.title)} index={pick} onPick={roll} label="Ready-made topics" />
+          </div>
+          <div className="press-go">
+            <button className="btn primary huge" type="submit" disabled={sending || noKey}>
+              {sending ? 'Starting…' : 'Write this lesson'}
+            </button>
+            {problem ? (
+              <p className="error" id="say-error" role="alert">{problem}</p>
+            ) : noKey ? (
+              <p className="error" role="alert">
+                Add an API key for {status.llm.provider} to the <code>.env</code> file, then restart Lectern.
+              </p>
+            ) : (
+              <p>45 minutes, with sources cited and two reviews. Ready in about two minutes.</p>
+            )}
+          </div>
+        </form>
       </section>
-      <Footer status={status} />
+      <FindIt />
+      {!!lessons?.length && (
+        <section className="recent">
+          <h2 className="grid"><span>Your latest lessons</span></h2>
+          <LessonIndex lessons={lessons.slice(0, 4)} />
+        </section>
+      )}
     </>
-  )
-}
-
-export function Footer({ status }: { status: ServerStatus | null }) {
-  return (
-    <footer className="foot cloth" data-ground="red">
-      <div className="wrap foot-in">
-        <div className="foot-brand">
-          <Mark size={64} />
-          <span>Lectern</span>
-        </div>
-        <nav aria-label="Footer">
-          <GoLink to="/new">Write a lesson</GoLink>
-          <GoLink to="/lessons">Your lessons</GoLink>
-          <GoLink to="/sample">Sample results</GoLink>
-        </nav>
-        <div className="foot-info">
-          {status && (
-            <p>
-              Writer: {status.llm.model}
-              {status.llm.qc_model !== status.llm.model && <>. Reviewers: {status.llm.qc_model}</>}. Web: {status.research.web.split(' (')[0]}.
-            </p>
-          )}
-          <MotionSwitch />
-        </div>
-      </div>
-    </footer>
   )
 }
