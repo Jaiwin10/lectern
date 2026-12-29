@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { GoLink } from '../fx/go'
 import type { Lesson } from '../types'
-import { ago } from '../util'
+import { ago, resumesAt } from '../util'
 import { Markdown, sourceIndex } from './Markdown'
 import { Pill } from './Pill'
 import { Writing } from './Writing'
@@ -42,6 +42,7 @@ export function Editor({ lesson, value, dirty, saving, restored, onChange, onSav
 
   const draftStep = lesson.steps.draft.status
   if (!lesson.content && !dirty) {
+    if (resumesAt(lesson)) return <p className="muted">Nothing is lost. The lesson goes on from here by itself, so you can close this page.</p>
     if (draftStep === 'failed' || lesson.steps.research.status === 'failed') {
       return (
         <p className="muted">
