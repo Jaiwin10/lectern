@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Finding, Quiz, QuizResults, Rate, TeachingClass } from '../../types'
-import type { ResultExtras } from '../../phones'
+import type { LastSeen, ResultExtras } from '../../phones'
 import { Pill } from '../Pill'
 import { Pit } from '../Pit'
 import { Roll } from '../Roll'
@@ -57,6 +57,10 @@ export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel
   const cmp = r.comparison
   const { guess, swap } = r as QuizResults & ResultExtras
   const pct = (x: number) => Math.round(x * 100)
+  const lastOf = (f: Finding) => (f as Finding & LastSeen).last
+  // A review quiz answers one question: did the ideas stay away?
+  const checked = r.findings.filter((f) => lastOf(f) && f.rate !== null)
+  const fewer = checked.filter((f) => f.rate! < lastOf(f)!.rate - 0.05).length
   // The idea the teacher misjudged most, if by enough to matter.
   const surprise = guess && !r.small_group
     ? r.findings.filter((f) => f.rate !== null && guess[f.misconception_id] !== undefined).map((f) => ({ f, was: pct(f.rate!), said: guess[f.misconception_id] })).sort((a, b) => Math.abs(b.was - b.said) - Math.abs(a.was - a.said))[0]
@@ -73,6 +77,7 @@ export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel
         <h2 className="mega">{title}</h2>
         <div className="results-say">
           <p>{r.respondents} {r.respondents === 1 ? 'student' : 'students'}, {quiz.questions.length} questions.{r.small_group && ' With fewer than 10, read these as raw counts, not a pattern.'}</p>
+          {checked.length > 0 && !r.small_group && <p>{fewer === checked.length ? 'Every idea is less common than last time.' : fewer ? `${fewer} of ${checked.length} ideas are less common than last time.` : 'No idea is clearly less common than last time.'}</p>}
           {surprise && (Math.abs(surprise.was - surprise.said) >= 15
             ? <p>The surprise: you expected “{surprise.f.text}” in {surprise.said}% of answers. It was {surprise.was}%.</p>
             : <p>You know this class. Every guess was within {Math.max(1, Math.abs(surprise.was - surprise.said))} points.</p>)}
@@ -104,6 +109,7 @@ export function Results({ quiz, r, onExclude, onSameGroup, onRepair, repairLabel
             <p className="idea-n">
               {show.rate === null ? <b className="none">–</b> : <b><Roll value={show.choices} /></b>} {show.rate === null ? 'No answers to count' : `of ${show.answers} answers`}
               <span>{row?.repaired && !before ? 'Changed after the repair.' : f.questions.filter((q) => !q.excluded).map((q) => `Question ${number(q.question_id)}: ${q.choices} of ${q.answers}`).join('. ') + '.'}</span>
+              {lastOf(f) && f.rate !== null && <span className="then-now"><i className="check-ball"><i className={lastOf(f)!.rate >= 0.25 ? 'on' : ''} style={{ width: `${14 + Math.sqrt(lastOf(f)!.rate) * 50}px` }} /></i><i className="check-ball"><i className={f.flagged ? 'on' : ''} style={{ width: `${14 + Math.sqrt(f.rate) * 50}px` }} /></i><span>Last time {pct(lastOf(f)!.rate)}%, on {new Date(lastOf(f)!.at * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}. Now {pct(f.rate)}%.</span></span>}
               {!before && guess?.[f.misconception_id] !== undefined && f.rate !== null && <span className="guessed">You guessed {guess[f.misconception_id]}%. It was {pct(f.rate)}%.</span>}
               {!before && !!swap?.ideas[f.misconception_id] && <span className="guessed">After a partner explained it, {swap.ideas[f.misconception_id].still} of {swap.ideas[f.misconception_id].asked} still chose it.</span>}
             </p>

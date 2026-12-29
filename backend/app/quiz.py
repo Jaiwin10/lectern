@@ -10,6 +10,8 @@ from typing import Any
 
 from . import checks, db, jobs, llm, loop_db, loop_prompts
 from .config import settings
+from .scripts import terms
+from .timing import bare, split_sections
 
 TARGETS = 3
 SPARE = 2  # extra ideas to ask for, because some turn out to be true
@@ -280,6 +282,22 @@ def generate(lesson_id: str, parent_id: str | None = None) -> dict[str, Any]:
     return {"quiz_id": loop_db.create_quiz(lesson_id, questions, targets, parent_id, warnings), "warnings": len(warnings)}
 
 
+def _around(content: str, targets: list[dict[str, Any]]) -> str:
+    """The sections that deal with these ideas. Whole lessons would bury them, and three of them cost a lot of free allowance."""
+    sections = split_sections(content)
+    wanted: set[int] = set()
+    for t in targets:
+        found = [i for i, (heading, body) in enumerate(sections) if t["excerpt"] and t["excerpt"] in body]
+        found = found or [i for i, (heading, _) in enumerate(sections) if t["heading"] and bare(heading) == bare(t["heading"])]
+        if not found:
+            # No passage is linked: take the section that shares the most words with the idea.
+            words = set(terms(t["text"]))
+            best = max(range(len(sections)), key=lambda i: len(words & set(terms(sections[i][0] + " " + sections[i][1]))), default=None)
+            found = [] if best is None else [best]
+        wanted.update(found[:1])
+    return "\n\n".join(f"## {sections[i][0]}\n{sections[i][1].strip()}" for i in sorted(wanted)) or content
+
+
 @jobs.handler("review_quiz")
 def generate_review(lesson_id: str, class_id: str | None = None) -> dict[str, Any]:
     """One quiz that checks the three most overdue misunderstandings again, across lessons."""
@@ -298,7 +316,7 @@ def generate_review(lesson_id: str, class_id: str | None = None) -> dict[str, An
         other = db.get_lesson(source)
         if other is None:
             continue
-        parts.append(f"# {other['title']}\n{other['content']}")
+        parts.append(f"# {other['title']}\n{_around(other['content'], [t for t in targets if t['lesson_id'] == source])}")
         web += (other["research"] or {}).get("web", [])[:4]
         seen += [q for z in loop_db.list_quizzes(source) for q in z["questions"] if wanted & {o["misconception_id"] for o in q["options"]}]
     home = _lesson_with_text(lesson_id)

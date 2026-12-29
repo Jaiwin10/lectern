@@ -1,4 +1,5 @@
 import { api } from '../api'
+import { dirOf } from '../join/words'
 import type { Lesson } from '../types'
 import { duration } from '../util'
 import { Markdown, sourceIndex } from './Markdown'
@@ -43,7 +44,7 @@ export function Preview({ lesson, dirty }: { lesson: Lesson; dirty: boolean }) {
       </p>
 
       <article className="paper">
-        <div className="prose">
+        <div className="prose" lang={lesson.language || "en"} dir={dirOf(lesson.language)}>
           <Markdown text={lesson.content} sources={sourceIndex(r)} />
 
           {r && r.videos.length > 0 && !/^##\s+Watch/m.test(lesson.content) && (

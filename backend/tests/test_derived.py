@@ -108,7 +108,8 @@ def test_slides_are_cleaned_compared_and_built(made, monkeypatch):
     deck = Presentation(BytesIO(office.pptx(made, s)))
     slides = list(deck.slides)
     assert len(slides) == 6 and slides[1].shapes.title.text == "Trees help" and slides[1].notes_slide.notes_text_frame.text == "Say this. Ask that."
-    assert [sum(sh.shape_type == 13 for sh in x.shapes) for x in slides] == [0, 1, 1, 0, 0, 0] and slides[-1].shapes.title.text == "Fuentes"
+    # Decoration has an empty description, so only the diagram and the equation count.
+    assert [sum(sh.shape_type == 13 and bool(sh._element.nvPicPr.cNvPr.get("descr")) for sh in x.shapes) for x in slides] == [0, 1, 1, 0, 0, 0] and slides[-1].shapes.title.text == "Fuentes"
     for x in slides:  # nothing runs off the slide
         for sh in x.shapes:
             assert sh.left >= 0 and sh.top >= 0 and sh.left + sh.width <= deck.slide_width and sh.top + sh.height <= deck.slide_height
@@ -165,6 +166,17 @@ def test_routes_and_staleness(made):
         assert c.delete(f"{base}/derived/worksheet").status_code == 204
 
 
+@pytest.mark.parametrize("language,title", [("ar", "التمثيل الضوئي"), ("hi", "प्रकाश संश्लेषण"), ("zh", "光合作用")])
+def test_word_and_slides_in_new_scripts(language, title):
+    lesson = {**db.create_lesson(title, title, "", language=language), "content": f"# {title}\n\n## {title} (45 min)\n**{title}** CO2\n\n| {title} | x |\n|---|---|\n| 1 | 2 |\n"}
+    doc = Document(BytesIO(office.docx(lesson)))
+    xml = doc.element.xml
+    assert title in "".join(p.text for p in doc.paragraphs) and ("<w:rtl/>" in xml) == ("<w:bidiVisual/>" in xml) == (language == "ar")
+    deck = Presentation(BytesIO(office.pptx(lesson, [{"title": title + "؟", "bullets": [], "notes": "", "equation": "", "diagram": ""}, {"title": title, "bullets": [title], "notes": title, "equation": "", "diagram": ""}])))
+    last = list(deck.slides)[2]
+    assert last.shapes.title.text == title and ('rtl="1"' in last.shapes.title._element.xml) == (language == "ar")
+
+
 # ---------------------------------------------------------------- the rules each kind must meet
 
 CLASS = {"content": "# T\n\n## One (5 min)\n" + "This sentence has exactly ten words in it for testing purposes. " * 4 + "\n\n```mermaid\nflowchart TD\nA --> B\n```\n\n## Two (10 min)\nMore.\n\n## Watch next\nx",
@@ -177,7 +189,7 @@ def test_versions_must_keep_every_section_and_be_easier():
     good = f"## Key words\n- a: b\n\n## One (5 min)\n{short * 4}{DIAGRAM}\n## Two (10 min)\n{short}"
     assert derived.rules(CLASS, "support", good) == []
     assert "sections of the lesson are missing: Two (10 min)" in derived.rules(CLASS, "support", good.replace("## Two (10 min)", "Two"))[0]
-    assert "diagram" in derived.rules(CLASS, "stretch", good.replace(DIAGRAM, ""))[0]
+    assert "diagram" in derived.rules(CLASS, "support", good.replace(DIAGRAM, ""))[0]
     swapped = f"## Two (10 min)\n{short * 3}\n## One (5 min)\n{short * 3}{DIAGRAM}"
     assert derived.rules(CLASS, "support", swapped) == ["The sections aren't in the lesson's order."]
     assert "Keep all of the lesson's content" in derived.rules(CLASS, "support", f"## One (5 min)\n{short}{DIAGRAM}\n## Two (10 min)\nx")[0]
@@ -266,6 +278,42 @@ def test_slides_use_only_the_lessons_pictures(made, monkeypatch):
     assert any(sh.shape_type == 13 for sh in slide.shapes) and any("CC BY 4.0" in sh.text_frame.text for sh in slide.shapes if sh.has_text_frame)
     monkeypatch.setattr(office, "fetch", lambda url: None)  # offline: no picture, but still a slide
     assert office.pptx(lesson, s)
+
+
+# ---------------------------------------------------------------- the harder version
+
+TASK = "A gardener says a plant kept in a sealed glass jar must die within a day because it uses up all of its air. Find the step in the argument that goes wrong, then say what has to be true for the plant to live for years."
+
+
+def challenge(heading, **kw):
+    return {"heading": heading, "start": "Plants use one gas and give out another [S1].", "kind": "flaw", "task": TASK, "hint": "Which gas comes out?", "answer": "The plant also makes oxygen, SECRET, as long as it has light.", **kw}
+
+
+def test_harder_tasks_keep_answers_with_the_teacher(made, monkeypatch):
+    heads = [h for h in derived.HEADING.findall(made["content"]) if not derived.timing_optional(h)]
+    data = {"labels": {"hint": "Pista", "answer": "Respuesta"}, "sections": [challenge(h) for h in heads]}
+    monkeypatch.setattr(llm, "complete_json", lambda s, p, **k: data if "harder tasks" in p else {"problems": []})
+    derived.make(made["id"], "stretch")
+    text = derived.get(made, "stretch")["content"]
+    assert derived.HEADING.findall(text) == heads and "> **Respuesta:** The plant also makes" in text and "**Pista:** Which gas" in text
+    student, teacher = (words(office.docx(made, text, student=s))[0] for s in (True, False))
+    assert "SECRET" not in student and "SECRET" in teacher and "gardener" in student
+
+
+def test_a_challenge_cannot_break_out_of_its_place(made):
+    heads = derived.HEADING.findall(made["content"])
+    text, kinds = derived.challenges({"labels": {"answer": "An**swer:\n## x"}, "sections": [challenge(heads[0], task="## New\n> **Q:** do\n\nit", answer="\n\nLeak\n\nthis", kind="poem")]}, made)
+    assert derived.HEADING.findall(text) == [heads[0]] and kinds == [""] and "\n> **" in text and "\n\nthis" not in text
+
+
+def test_easy_copied_or_unanswered_challenges_are_sent_back():
+    plain = {**CLASS, "content": "# T\n\n## One (5 min)\nRoots take in water and minerals from the soil and pass them up to the leaves through narrow tubes in the stem of the plant.\n"}
+    def wrong(**kw):
+        return derived.rules(plain, "stretch", derived.challenges({"sections": [challenge("One (5 min)", **kw)]}, plain)[0])
+    assert wrong() == []
+    assert "too short" in wrong(task="Explain why.")[0]
+    assert "repeat the lesson" in wrong(task="Roots take in water and minerals from the soil and pass them up to the leaves through narrow tubes in the stem of the plant.")[0]
+    assert "no answer" in wrong(answer="")[0]
 
 
 def test_lost_accents_are_put_back():

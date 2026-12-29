@@ -22,6 +22,11 @@ export function ClassesPage() {
   const here = c.list.find((x) => x.id === id)
   const [name, setName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [due, setDue] = useState<Record<string, number>>({})
+  useEffect(() => {
+    if (id) return
+    c.list.forEach((x) => api.memory(x.id).then((m) => setDue((d) => ({ ...d, [x.id]: m.due })), () => undefined))
+  }, [id, c.list])
   if (!c.ready) return <p className="grid"><span className="muted">Loading your classes…</span></p>
   if (id && id !== 'all' && !here)
     return <div className="grid"><div className="empty"><h1>This class isn’t here</h1><p>It may have been deleted. Its answers are kept without a class.</p><GoLink to="/classes" className="btn primary">See your classes</GoLink></div></div>
@@ -32,7 +37,7 @@ export function ClassesPage() {
         <header className="grid page-top"><h1 className="mega">Classes</h1></header>
         <div className="grid"><p className="lead">A class is only a name, so its results stay together. No students are listed.</p></div>
         <ul className="class-balls">
-          {c.list.map((x) => <li key={x.id}><GoLink to={`/classes/${x.id}`} data-cursor="Open"><span>{x.name}</span></GoLink></li>)}
+          {c.list.map((x) => <li key={x.id}><GoLink to={`/classes/${x.id}`} data-cursor="Open"><span>{x.name}{due[x.id] > 0 && <small>{due[x.id]} to check again</small>}</span></GoLink></li>)}
           <li><GoLink to="/classes/all" className="clear" data-cursor="Open"><span>All classes</span></GoLink></li>
         </ul>
         <div className="grid"><div className="light-form"><NewClass onMade={(made) => { c.refresh(); go(`/classes/${made.id}`) }} /></div></div>

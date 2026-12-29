@@ -14,6 +14,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 
 FONTS = Path(__file__).parent / "fonts"
+# Faces for writing systems the main face doesn't have. Shaping joins letters into their proper forms.
+SCRIPTS = {"Deva": "NotoSansDevanagari", "Arab": "NotoSansArabic", "Hans": "NotoSansSC"}
 SANS, BOLD, ITALIC, BOLD_ITALIC, MONO, SPARE, SPARE_BOLD = "Lectern", "Lectern-B", "Lectern-I", "Lectern-BI", "Lectern-Mono", "Spare", "Spare-B"
 for _name, _file in (
     (SANS, "FamiljenGrotesk-Regular"), (BOLD, "FamiljenGrotesk-SemiBold"), (ITALIC, "FamiljenGrotesk-Italic"),
@@ -23,6 +25,14 @@ for _name, _file in (
 for _family, _faces in ((SANS, (SANS, BOLD, ITALIC, BOLD_ITALIC)), (SPARE, (SPARE, SPARE_BOLD, SPARE, SPARE_BOLD)), (MONO, (MONO,) * 4)):
     for _i, _face in enumerate(_faces):
         addMapping(_family, _i % 2, _i // 2, _face)
+
+for _name, _file in SCRIPTS.items():
+    for _face, _weight in ((_name, "Regular"), (f"{_name}-B", "SemiBold")):
+        pdfmetrics.registerFont(TTFont(_face, str(FONTS / f"{_file}-{_weight}.ttf"), shapable=_name != "Hans"))
+    for _i in range(4):
+        addMapping(_name, _i % 2, _i // 2, f"{_name}-B" if _i % 2 else _name)
+_SCRIPT_HAS = {n: set(pdfmetrics.getFont(n).face.charToGlyph) for n in SCRIPTS}
+_JOINERS = {"\u200c", "\u200d"}
 
 _HAVE = set(pdfmetrics.getFont(SANS).face.charToGlyph)
 _SPARE = set(pdfmetrics.getFont(SPARE).face.charToGlyph)
@@ -157,39 +167,52 @@ def tidy(text: str) -> str:
     return text.replace(" -- ", " – ").replace("...", "…")
 
 
+def _face_for(c: str, have: set[int]) -> str | None:
+    """"" for the main face, a face name, or None when nothing can print it (emoji, mostly)."""
+    if ord(c) in have:
+        return ""
+    for name, known in _SCRIPT_HAS.items():
+        if ord(c) in known:
+            return name
+    return "Spare" if ord(c) in _SPARE else None
+
+
 def fonts(text: str, bold: bool = False, mono: bool = False) -> str:
-    """Escape for ReportLab, moving anything the main face lacks to a fallback face."""
+    """Escape for ReportLab, moving anything the main face lacks to a face that has it."""
     out: list[str] = []
     have = _MONO if mono else _HAVE
     for word in re.split(r"(\s+)", text):
-        missing = [c for c in word if ord(c) not in have and not c.isspace()]
-        if not missing:
+        if all(ord(c) in have or c.isspace() for c in word):
             out.append(escape(word))
             continue
-        if any(c.isalpha() and ord(c) < 0x370 for c in missing):  # an accented word stays in one face
-            groups = [(True, word)]
+        if any(c.isalpha() and ord(c) not in have and ord(c) < 0x370 for c in word):  # an accented word stays in one face
+            groups = [("Spare", word)]
         else:
             groups = []
             for c in word:
-                spare = ord(c) not in have
-                if groups and groups[-1][0] == spare:
-                    groups[-1] = (spare, groups[-1][1] + c)
+                # Joiners shape the letters around them, so they stay with those letters.
+                face = groups[-1][0] if c in _JOINERS and groups else _face_for(c, have)
+                if face is None:
+                    continue
+                if groups and groups[-1][0] == face:
+                    groups[-1] = (face, groups[-1][1] + c)
                 else:
-                    groups.append((spare, c))
-        for spare, run in groups:
-            if not spare:
+                    groups.append((face, c))
+        for face, run in groups:
+            if face == "Spare":
+                run = "".join(c for c in run if ord(c) in _SPARE)
+            if not face:
                 out.append(escape(run))
-                continue
-            run = "".join(c for c in run if ord(c) in _SPARE)  # drops emoji rather than printing boxes
-            if run:
-                out.append(f'<font name="{SPARE_BOLD if bold else SPARE}">{escape(run)}</font>')
+            elif run:
+                name = (SPARE_BOLD if bold else SPARE) if face == "Spare" else f"{face}-B" if bold else face
+                out.append(f'<font name="{name}">{escape(run)}</font>')
     return "".join(out)
 
 
 def unreadable(text: str) -> float:
-    """Share of letters no bundled face can print (for example Hindi or Chinese)."""
+    """Share of letters no bundled face can print (for example Bengali or Korean)."""
     letters = [c for c in text if c.isalpha()]
-    return sum(1 for c in letters if ord(c) not in _HAVE and ord(c) not in _SPARE) / len(letters) if letters else 0.0
+    return sum(1 for c in letters if _face_for(c, _HAVE) is None) / len(letters) if letters else 0.0
 
 
 def inline(node: Node | list, cites: set[str], bold: bool = False, size: float = 11) -> str:

@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { errorText } from '../../api'
 import { phones, type PhoneStatus, type SwapOutcome } from '../../phones'
 import type { Classes } from '../ClassMenu'
+import { boardWords, fill } from '../../board'
+import { dirOf } from '../../join/words'
 import { Pit } from '../Pit'
 import { Roll } from '../Roll'
 
@@ -15,10 +17,12 @@ function Qr({ rows, label }: { rows: string[]; label: string }) {
 }
 
 /** Open a quiz for students' phones, watch answers arrive, and close it. */
-export function Phones({ quizId, title, locked, onUsed, onAnswers, classes }: {
+export function Phones({ quizId, title, language, locked, onUsed, onAnswers, classes }: {
   classes: Classes
   quizId: string
   title: string
+  /** The class reads the full-screen view in the lesson's language. */
+  language: string
   locked: boolean
   /** The quiz was opened, which locks its questions. */
   onUsed: () => void
@@ -109,8 +113,8 @@ export function Phones({ quizId, title, locked, onUsed, onAnswers, classes }: {
         {error && <p className="error" role="alert">{error}</p>}
       </div>
       {open && s?.qr && <Qr rows={s.qr} label={`QR code for ${s.url}`} />}
-      {board && swap && createPortal(<Talk swap={swap} busy={busy} onShut={() => setBoard(false)} onAgain={again} onDone={finish} />, document.body)}
-      {board && open && s && createPortal(<Board s={s} title={title} count={count} people={people} busy={busy} onShut={() => setBoard(false)} onClose={close} onTeach={count > 1 && !s.show_answers ? teach : undefined} />, document.body)}
+      {board && swap && createPortal(<Talk language={language} swap={swap} busy={busy} onShut={() => setBoard(false)} onAgain={again} onDone={finish} />, document.body)}
+      {board && open && s && createPortal(<Board language={language} s={s} title={title} count={count} people={people} busy={busy} onShut={() => setBoard(false)} onClose={close} onTeach={count > 1 && !s.show_answers ? teach : undefined} />, document.body)}
     </section>
   )
 }
@@ -145,17 +149,18 @@ function useBoard(onShut: () => void) {
 }
 
 /** For the projector: nothing but how to join and how many have answered. It never shows results. */
-function Board({ s, title, count, people, busy, onShut, onClose, onTeach }: { onTeach?: () => void; s: PhoneStatus; title: string; count: number; people: string; busy: boolean; onShut: () => void; onClose: () => void }) {
+function Board({ s, title, count, people, busy, onShut, onClose, onTeach, language }: { language: string; onTeach?: () => void; s: PhoneStatus; title: string; count: number; people: string; busy: boolean; onShut: () => void; onClose: () => void }) {
   const box = useBoard(onShut)
+  const w = boardWords(language)
   return (
     <div className="board" data-ground="red" role="dialog" aria-modal="true" aria-label="Join screen for the class" tabIndex={-1} ref={box}>
       {count > 0 && <Pit wrong={count} answers={count} dark label={`${count} ${people}`} />}
-      <div className="board-in">
+      <div className="board-in" lang={language} dir={dirOf(language)}>
         <div>
           <p className="board-t">{title}</p>
-          <p className="board-at">Scan the code, or go to<b>{plain(s.address!)}</b></p>
-          <p className="board-code" aria-label={`Code ${s.code}`}>{[...s.code!].map((c, i) => <i key={i}>{c}</i>)}</p>
-          <p className="board-n" aria-live="polite"><b><Roll value={count} /></b> {people}</p>
+          <p className="board-at">{w.scan}<b dir="ltr">{plain(s.address!)}</b></p>
+          <p className="board-code" dir="ltr" aria-label={`Code ${s.code}`}>{[...s.code!].map((c, i) => <i key={i}>{c}</i>)}</p>
+          <Count text={w.answered} n={count} />
         </div>
         {s.qr && <Qr rows={s.qr} label={`QR code for ${s.url}`} />}
       </div>
@@ -164,27 +169,34 @@ function Board({ s, title, count, people, busy, onShut, onClose, onTeach }: { on
   )
 }
 
+/** "13 answered" with the number rolling, wherever the language puts it. */
+function Count({ text, n }: { text: string; n: number }) {
+  const [before, after] = text.split(/\{n\}|-1/)
+  return <p className="board-n" aria-live="polite">{before}<b dir="ltr"><Roll value={n} /></b>{after}</p>
+}
+
 const clock = (from: number) => { const n = Math.max(0, Math.floor(Date.now() / 1000 - from)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` }
 
 /** For the projector while students teach each other. */
-function Talk({ swap, busy, onShut, onAgain, onDone }: { swap: SwapOutcome; busy: boolean; onShut: () => void; onAgain: () => void; onDone: () => void }) {
+function Talk({ swap, busy, onShut, onAgain, onDone, language }: { language: string; swap: SwapOutcome; busy: boolean; onShut: () => void; onAgain: () => void; onDone: () => void }) {
   const box = useBoard(onShut)
+  const w = boardWords(language)
   const [, tick] = useState(0)
   useEffect(() => { const t = window.setInterval(() => tick((n) => n + 1), 1000); return () => window.clearInterval(t) }, [])
   const talk = swap.state === 'talk'
   return (
     <div className="board" data-ground="red" role="dialog" aria-modal="true" aria-label="Instructions for the class" tabIndex={-1} ref={box}>
       {!talk && swap.answered > 0 && <Pit wrong={swap.answered} answers={swap.answered} dark label={`${swap.answered} have answered again`} />}
-      <div className="board-in">
+      <div className="board-in" lang={language} dir={dirOf(language)}>
         {talk ? (
           <div className="talk">
-            <h2>Find the phone with your number</h2>
-            <ol><li><i>1</i>Explain your question. Give the reason.</li><li><i>2</i>Listen while yours is explained.</li><li><i>3</i>Unsure? Ask “how do you know?”</li></ol>
+            <h2>{w.find}</h2>
+            <ol><li><i>1</i>{w.explain}</li><li><i>2</i>{w.listen}</li><li><i>3</i>{w.ask}</li></ol>
           </div>
         ) : (
-          <div className="talk"><h2>Now answer yours once more</h2><p className="board-n" aria-live="polite"><b><Roll value={swap.answered} /></b> of {swap.asked} done</p></div>
+          <div className="talk"><h2>{w.again}</h2><Count text={fill(w.done, { all: swap.asked, n: -1 })} n={swap.answered} /></div>
         )}
-        {talk && <p className="talk-clock" role="timer"><b>{clock(swap.started_at)}</b></p>}
+        {talk && <p className="talk-clock" role="timer" dir="ltr"><b>{clock(swap.started_at)}</b></p>}
       </div>
       <div className="board-go"><button className="btn" onClick={onShut}>Back to Lectern</button>{talk ? <button className="btn" disabled={busy} onClick={onAgain}>Ask them again</button> : <button className="btn" disabled={busy} onClick={onDone}>Finish and show the answers</button>}</div>
     </div>

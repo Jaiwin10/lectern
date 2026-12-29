@@ -21,10 +21,11 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
-from reportlab.platypus import Paragraph
+from reportlab.platypus import Paragraph  # noqa: F401  (type hints)
 
 from .locale_data import LANGUAGES
 from .pdf import INK, RED, SOFT, draw_mark
+from .pdf_para import Para, line_of_text, mirrored, set_language
 from .pdf_text import BOLD, SANS, fonts, tidy
 from .quiz import KEYS, QUESTIONS
 
@@ -66,8 +67,8 @@ def _questions(quiz: dict[str, Any], size: float) -> list[tuple[Paragraph, float
     option = ParagraphStyle("o", fontName=SANS, fontSize=size + 0.4, leading=lead + 0.4, textColor=INK)
     out = []
     for i, q in enumerate(quiz["questions"], 1):
-        out.append((Paragraph(f"{i}. {_text(q['text'], True)}", question), 0.0, size * 0.32))
-        out += [(Paragraph(f'<font name="{BOLD}">{o["key"]}</font>&nbsp;&nbsp;{_text(o["text"])}', option), 6.0, 0.6) for o in q["options"]]
+        out.append((Para(f"{i}. {_text(q['text'], True)}", question), 0.0, size * 0.32))
+        out += [(Para(f'<font name="{BOLD}">{o["key"]}</font>&nbsp;&nbsp;{_text(o["text"])}', option), 6.0, 0.6) for o in q["options"]]
     return out
 
 
@@ -110,22 +111,18 @@ def _draw_strip(c: Canvas, quiz: dict[str, Any], sheet_no: str, word: str) -> No
     drawing = Drawing(size * mm, size * mm, transform=[size * mm / (x1 - x0), 0, 0, size * mm / (y1 - y0), 0, 0])
     drawing.add(widget)
     renderPDF.draw(drawing, c, *at(left, qr_top + size))
-    c.setFont("Body", 9)
-    c.drawCentredString(*at(left + size / 2, qr_top + size + 4), f"{word} {sheet_no}")
+    x, y = at(left + size / 2, qr_top + size + 4)
+    line_of_text(c, f"{word} {sheet_no}", x, y, 9, INK, "center")
 
 
 def _head(c: Canvas, title: str, note: str, width: float) -> float:
     """Draw the heading and return the y position (points) where the questions start."""
-    heading = Paragraph(_text(title, True), ParagraphStyle("t", fontName=BOLD, fontSize=19, leading=20.5, textColor=RED))
+    heading = Para(_text(title, True), ParagraphStyle("t", fontName=BOLD, fontSize=19, leading=20.5, textColor=RED))
     _, h = heading.wrap(width - 16 * mm, 100 * mm)
     y = A4[1] - 12 * mm - h
-    heading.drawOn(c, _MARGIN * mm, y)
-    draw_mark(c, A4[0] - _MARGIN * mm - 24, A4[1] - 12 * mm - 24, 26, RED)
-    c.setFillColor(SOFT)
-    c.setFont(SANS, 9.5)
-    while c.stringWidth(note, SANS, c._fontsize) > width:  # some languages need more room
-        c.setFont(SANS, c._fontsize - 0.25)
-    c.drawString(_MARGIN * mm, y - 13, note)
+    heading.drawOn(c, (_MARGIN + (16 if mirrored() else 0)) * mm, y)
+    draw_mark(c, _MARGIN * mm if mirrored() else A4[0] - _MARGIN * mm - 24, A4[1] - 12 * mm - 24, 26, RED)
+    line_of_text(c, note, A4[0] - _MARGIN * mm if mirrored() else _MARGIN * mm, y - 13, 9.5, SOFT, "right" if mirrored() else "left", most=width)
     c.setFillColor(INK)
     return y - 13 - 2 * mm
 
@@ -137,7 +134,7 @@ def _flow(c: Canvas, items: list, y: float, width: float, floor: float) -> None:
             c.showPage()
             y = A4[1] - 16 * mm
         y -= above * mm + h
-        p.drawOn(c, (_MARGIN + indent) * mm, y)
+        p.drawOn(c, (_MARGIN + (0 if mirrored() else indent)) * mm, y)
 
 
 def build_pdf(title: str, quiz: dict[str, Any], count: int, lang: str = "en") -> bytes:
@@ -145,6 +142,7 @@ def build_pdf(title: str, quiz: dict[str, Any], count: int, lang: str = "en") ->
     count = max(1, min(count, MAX_SHEETS))
     width = A4[0] - 2 * _MARGIN * mm
     strip_top = (_BOTTOM + STRIP_H + MARKER) * mm
+    set_language(lang)
     words = LANGUAGES.get(lang, LANGUAGES["en"])
     fill = words["fill"]
     buffer = BytesIO()

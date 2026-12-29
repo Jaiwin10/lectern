@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { dirOf } from '../join/words'
 import { api, errorText } from '../api'
 import type { Lesson, Version } from '../types'
 import { stamp } from '../util'
@@ -78,7 +79,7 @@ export function History({ lesson, dirty, onRestore }: { lesson: Lesson; dirty: b
             </button>
           </div>
           <article className="paper">
-            <div className="prose">
+            <div className="prose" lang={lesson.language || "en"} dir={dirOf(lesson.language)}>
               <Markdown text={selected.content} sources={sourceIndex(lesson.research)} />
             </div>
           </article>

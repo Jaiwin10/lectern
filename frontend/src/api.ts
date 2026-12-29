@@ -26,6 +26,8 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
   } catch {
     throw new ApiError('Cannot reach the server. Check that it is running, then try again.', 0)
   }
+  // The session ended while this page was open. Loading it again shows the sign-in page, then comes back here.
+  if (res.status === 401) location.reload()
   if (!res.ok) {
     let detail: unknown
     try {

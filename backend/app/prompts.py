@@ -7,6 +7,7 @@ from typing import Any
 
 from .locale_data import language, level, students
 from .plan_prompts import DATA_RULE, FORMS, earlier
+from .timing import TALK
 
 
 def source_pack(research: dict[str, Any], chars_each: int = 3000) -> str:
@@ -80,6 +81,11 @@ Before the first section write "# {title}", then three lines, with these labels 
 **Time:** {minutes} min
 **Before you start:** <what students need to know or have>
 
+Write to be read at a glance in a classroom:
+- Paragraphs of at most 4 sentences. Put steps, parts and comparisons in a list or table, not in a paragraph.
+- Say each thing once. No sentence that announces what comes next, sums up what was just said, or tells students a point matters.
+- Stay within the number of words given for a section. The teacher will talk, ask and pause, so the words needn't fill the minutes.
+
 What each kind of section contains:
 - Correct wrong ideas in natural, varied sentences. Don't announce them with a stock phrase such as "Some students think".
 - A diagram must show at least three connected steps or parts, and only if it makes something clearer than words do.
@@ -141,7 +147,7 @@ Return only the section in Markdown, starting with its exact ## heading line."""
 def thin_sections(timing: dict[str, Any]) -> list[dict[str, Any]]:
     return [
         s for s in timing["sections"]
-        if s["kind"] == "reading" and not s["optional"] and s["planned"] and s["reading"] < s["planned"] * 0.8
+        if s["kind"] == "reading" and not s["optional"] and s["planned"] and s["estimated"] < s["planned"] * 0.8
     ]
 
 
@@ -151,7 +157,7 @@ def expand_prompt(lesson: dict[str, Any], section: dict[str, Any], heading: str,
     return EXPAND_PROMPT.format(
         title=lesson["title"], objective=lesson["objective"], audience=students(lesson), language=language(lesson)["name"],
         planned=section["planned"], words=section["words"], heading=heading, body=body.strip(),
-        target=max(int((section["planned"] - other) * timing["wpm"] * 0.95), section["words"] + 80),
+        target=max(int((section["planned"] / (1 + TALK) - other) * timing["wpm"]), section["words"] + 60),
         outline="; ".join(s["heading"] for s in timing["sections"]), sources=source_pack(lesson["research"], 2500),
     )
 
@@ -317,7 +323,7 @@ def writer_prompt(lesson: dict[str, Any], plan: dict[str, Any], ideas: list[dict
     def section(s: dict[str, Any]) -> str:
         if s["kind"] == "watch":
             return f"## {s['title']}   [watch, not counted in the time]"
-        words = f", about {int(s['minutes'] * level(lesson)['wpm'] * 0.85)} words" if s["kind"] in ("explain", "example") else ""
+        words = f", {int(s['minutes'] * level(lesson)['wpm'] * 0.5)} to {int(s['minutes'] * level(lesson)['wpm'] / (1 + TALK))} words" if s["kind"] in ("explain", "example") else ""
         return f"## {s['title']} ({s['minutes']} min)   [{s['kind']}{words}: {s['covers']}]"
 
     images = research.get("images") or []

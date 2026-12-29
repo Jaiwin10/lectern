@@ -14,6 +14,7 @@ from typing import Any
 import sqlalchemy as sa
 
 from . import classes, db, results
+from .scope import mine
 from .schema import lessons, quizzes
 
 DAY = 86_400
@@ -44,7 +45,7 @@ def timeline(class_id: str | None, now: float | None = None) -> list[dict[str, A
     with db.read() as conn:
         rows = db.many(conn, sa.select(quizzes, lessons.c.title.label("lesson_title"))
                        .join(lessons, lessons.c.id == quizzes.c.lesson_id)
-                       .where(quizzes.c.frozen_at.is_not(None)).order_by(quizzes.c.frozen_at))
+                       .where(quizzes.c.frozen_at.is_not(None), mine(lessons)).order_by(quizzes.c.frozen_at))
     found: dict[str, dict[str, Any]] = {}
     for quiz in rows:
         sheets, totals = classes.answers(quiz, class_id)
@@ -77,3 +78,13 @@ def timeline(class_id: str | None, now: float | None = None) -> list[dict[str, A
 def weak(class_id: str | None, lesson_ids: list[str]) -> list[dict[str, Any]]:
     """Ideas from these lessons that were still common the last time they were checked."""
     return [e for e in timeline(class_id) if e["lesson_id"] in lesson_ids and e["status"] != "holding"]
+
+
+def last_seen(class_id: str | None, quiz_id: str, before: float) -> dict[str, dict[str, Any]]:
+    """How common each idea was in the check before this quiz, so a review can show then and now."""
+    out = {}
+    for e in timeline(class_id):
+        earlier = [h for h in e["history"] if h["quiz_id"] != quiz_id and h["at"] <= before]
+        if earlier:
+            out[e["misconception_id"]] = {k: earlier[-1][k] for k in ("at", "choices", "answers", "rate")}
+    return out

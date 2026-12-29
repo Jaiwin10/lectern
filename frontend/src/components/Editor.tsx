@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { dirOf } from '../join/words'
 import { GoLink } from '../fx/go'
 import type { Lesson } from '../types'
 import { ago, resumesAt } from '../util'
@@ -85,13 +86,13 @@ export function Editor({ lesson, value, dirty, saving, restored, onChange, onSav
       </div>
       {editing ? (
         <div className="split">
-          <textarea value={value} onChange={(e) => onChange(e.target.value)} spellCheck aria-label="Lesson text in Markdown" />
-          <div className="live prose"><Markdown text={value} sources={sources} /></div>
+          <textarea dir="auto" value={value} onChange={(e) => onChange(e.target.value)} spellCheck aria-label="Lesson text in Markdown" />
+          <div className="live prose" lang={lesson.language || 'en'} dir={dirOf(lesson.language)}><Markdown text={value} sources={sources} /></div>
         </div>
       ) : (
         <div className="reading">
           <div>
-            <article className={`prose ${value.startsWith(`# ${lesson.title}\n`) ? 'titled' : ''}`} ref={paper} onClick={onPaperClick}>
+            <article className={`prose ${value.startsWith(`# ${lesson.title}\n`) ? 'titled' : ''}`} lang={lesson.language || 'en'} dir={dirOf(lesson.language)} ref={paper} onClick={onPaperClick}>
               <Markdown text={value} sources={sources} />
             </article>
             {notes.length > 0 && (

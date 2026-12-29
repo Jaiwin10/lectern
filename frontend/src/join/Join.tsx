@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Mark } from '../components/Logo'
 import { type Chosen, type Key, Refused, type View, look, send, sendAgain, store } from './api'
-import { fill, wordsFor } from './words'
+import { dirOf, fill, wordsFor } from './words'
 
 const Markdown = lazy(() => import('../components/Markdown').then((m) => ({ default: m.Markdown })))
 /** Equations and code need the big renderer; everything else is plain text and loads at once. */
@@ -32,6 +32,7 @@ export function Join() {
   useEffect(() => {
     if (!view) return
     document.documentElement.lang = view.language
+    document.documentElement.dir = dirOf(view.language)
     document.title = view.title
   }, [view])
   // Once sent, wait for the teacher to close the quiz.

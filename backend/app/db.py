@@ -19,6 +19,7 @@ from alembic import command
 from alembic.config import Config
 
 from .config import settings
+from .scope import mine, owner
 from .schema import jobs, lessons, versions
 
 STEPS = ("plan", "research", "draft", "qc_facts", "qc_teaching")
@@ -114,27 +115,27 @@ def create_lesson(title: str, objective: str, audience: str, **settings_: Any) -
     with write() as conn:
         conn.execute(lessons.insert().values(
             id=lesson_id, title=clean(title), objective=clean(objective), audience=clean(audience),
-            content="", steps=_empty_steps(), created_at=now, updated_at=now, **clean(settings_),
+            content="", steps=_empty_steps(), owner_id=owner(), created_at=now, updated_at=now, **clean(settings_),
         ))
     return get_lesson(lesson_id)  # type: ignore[return-value]
 
 
 def get_lesson(lesson_id: str) -> dict[str, Any] | None:
     with read() as conn:
-        return one(conn, sa.select(lessons).where(lessons.c.id == lesson_id))
+        return one(conn, sa.select(lessons).where(lessons.c.id == lesson_id, mine(lessons)))
 
 
 def list_lessons() -> list[dict[str, Any]]:
     c = lessons.c
     with read() as conn:
-        return many(conn, sa.select(c.id, c.title, c.objective, c.steps, c.created_at, c.updated_at).order_by(c.updated_at.desc()))
+        return many(conn, sa.select(c.id, c.title, c.objective, c.steps, c.created_at, c.updated_at).where(mine(lessons)).order_by(c.updated_at.desc()))
 
 
 def update_lesson(lesson_id: str, **fields: Any) -> None:
     if not fields:
         return
     with write() as conn:
-        conn.execute(lessons.update().where(lessons.c.id == lesson_id).values(**clean(fields), updated_at=time.time()))
+        conn.execute(lessons.update().where(lessons.c.id == lesson_id, mine(lessons)).values(**clean(fields), updated_at=time.time()))
 
 
 def set_step(lesson_id: str, step: str, status: str, error: str | None = None, retry_at: float | None = None) -> None:
@@ -160,7 +161,7 @@ def set_step(lesson_id: str, step: str, status: str, error: str | None = None, r
 
 def delete_lesson(lesson_id: str) -> None:
     with write() as conn:
-        conn.execute(lessons.delete().where(lessons.c.id == lesson_id))
+        conn.execute(lessons.delete().where(lessons.c.id == lesson_id, mine(lessons)))
 
 
 # ---------------------------------------------------------------- one job at a time per lesson

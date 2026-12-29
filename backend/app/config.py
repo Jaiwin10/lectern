@@ -47,6 +47,10 @@ class Settings:
     redis_url: str
     student_port: int
     student_url: str
+    google_client_id: str
+    google_client_secret: str
+    public_url: str
+    allowed_emails: str
 
 
 def _names(key: str) -> tuple[str, ...]:
@@ -100,6 +104,10 @@ def load_settings() -> Settings:
         redis_url=_env("REDIS_URL", "redis://localhost:6379/0"),
         student_port=student_port,
         student_url=_env("STUDENT_URL").rstrip("/"),
+        google_client_id=_env("GOOGLE_CLIENT_ID") if _env("GOOGLE_CLIENT_SECRET") else "",
+        google_client_secret=_env("GOOGLE_CLIENT_SECRET"),
+        public_url=(_env("PUBLIC_URL") or f"http://localhost:{_env('PORT', '8420')}").rstrip("/"),
+        allowed_emails=_env("ALLOWED_EMAILS"),
     )
 
 

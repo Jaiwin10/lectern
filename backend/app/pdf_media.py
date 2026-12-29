@@ -17,8 +17,9 @@ from PIL import Image as Pil
 from reportlab.lib.colors import HexColor, white
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.utils import ImageReader
-from reportlab.platypus import Flowable, Paragraph
+from reportlab.platypus import Flowable
 
+from .pdf_para import Para, line_of_text, mirrored, text_width
 from .pdf_text import BOLD, SANS, fonts, tidy
 
 RED, INK, SOFT, TINT, EDGE = HexColor("#8a0b1f"), HexColor("#1b0c0f"), HexColor("#64505a"), HexColor("#fbe7e4"), HexColor("#c98d90")
@@ -90,10 +91,10 @@ class Equation(Flowable):
         for m, line in zip(self.made, self.lines):
             if m:
                 y -= m[2] * self.k + 7
-                self.canv.drawImage(ImageReader(BytesIO(m[0])), 0, y + 3, m[1] * self.k, m[2] * self.k, mask="auto")
+                self.canv.drawImage(ImageReader(BytesIO(m[0])), self.w - m[1] * self.k if mirrored() else 0, y + 3, m[1] * self.k, m[2] * self.k, mask="auto")
             else:
                 y -= 23
-                p = Paragraph(fonts(line), ParagraphStyle("raw", fontName=SANS, fontSize=11, leading=14))
+                p = Para(fonts(line), ParagraphStyle("raw", fontName=SANS, fontSize=11, leading=14))
                 p.wrap(self.w, 40)
                 p.drawOn(self.canv, 0, y + 4)
 
@@ -279,14 +280,14 @@ class Flow(Flowable):
         self.w = w
         room = w - (26 if self.back else 0)
         self.box: dict[str, tuple[float, float, float, float]] = {}
-        self.text: dict[str, Paragraph] = {}
+        self.text: dict[str, Para] = {}
         heights = []
         for row in self.rows:
             bw = min(190.0, (room - self.SIDE * (len(row) - 1)) / len(row))
             size = 10.5 if bw > 90 else 8.8
             tall = 0.0
             for n in row:
-                p = Paragraph(fonts(tidy(self.g.names[n]), True), ParagraphStyle("n", fontName=BOLD, fontSize=size, leading=size * 1.22, textColor=INK, alignment=1))
+                p = Para(fonts(tidy(self.g.names[n]), True), ParagraphStyle("n", fontName=BOLD, fontSize=size, leading=size * 1.22, textColor=INK, alignment=1))
                 tall = max(tall, p.wrap(bw - 20, 1000)[1])
                 self.text[n] = p
             heights.append((bw, tall + 17))
@@ -348,12 +349,12 @@ class Flow(Flowable):
             p = self.text[n]
             if first:
                 p.style.textColor = white
-                p = Paragraph(fonts(tidy(self.g.names[n]), True), p.style)
+                p = Para(fonts(tidy(self.g.names[n]), True), p.style)
                 p.wrap(w - 20, 1000)
             p.drawOn(c, x + 10, y + (h - p.height) / 2 + 0.6)
         for label, (x, y) in labels:
-            p = Paragraph(fonts(tidy(label)), ParagraphStyle("l", fontName=SANS, fontSize=8.4, leading=10, textColor=SOFT, alignment=1))
-            wide = min(110.0, c.stringWidth(label, SANS, 8.4) + 9)
+            p = Para(fonts(tidy(label)), ParagraphStyle("l", fontName=SANS, fontSize=8.4, leading=10, textColor=SOFT, alignment=1))
+            wide = min(110.0, text_width(label, 8.4) + 9)
             _, h = p.wrap(wide, 100)
             x = min(max(x - wide / 2, 0), self.w - wide)
             c.setFillColor(white)
@@ -381,7 +382,7 @@ class Sequence(Flowable):
         tall = 0.0
         for a, b, text in self.steps:
             ia, ib = (list(self.people).index(k) for k in (a, b))
-            p = Paragraph(fonts(tidy(text)), ParagraphStyle("m", fontName=SANS, fontSize=9.4, leading=11.6, textColor=INK, alignment=1))
+            p = Para(fonts(tidy(text)), ParagraphStyle("m", fontName=SANS, fontSize=9.4, leading=11.6, textColor=INK, alignment=1))
             ph = p.wrap(max(self.lane * 0.9, abs(ia - ib) * self.lane - 14), 400)[1]
             self.text.append((ia, ib, p, ph))
             tall += ph + 17
@@ -397,13 +398,12 @@ class Sequence(Flowable):
             c.line(x, 0, x, self.h - 26)
         c.setDash()
         for x, name in zip(mid, self.people.values()):
-            wide = min(self.lane - 8, c.stringWidth(name, BOLD, 10.5) + 26)
+            wide = min(self.lane - 8, text_width(name, 10.5, True) + 26)
             c.setFillColor(RED)
             c.roundRect(x - wide / 2, self.h - 26, wide, 26, 13, stroke=0, fill=1)
             c.setFillColor(white)
-            size = min(10.5, 10.5 * (wide - 12) / max(1, c.stringWidth(name, BOLD, 10.5)))
-            c.setFont(BOLD, size)
-            c.drawCentredString(x, self.h - 26 + 13 - size * 0.34, name)
+            size = min(10.5, 10.5 * (wide - 12) / max(1, text_width(name, 10.5, True)))
+            line_of_text(c, name, x, self.h - 26 + 13 - size * 0.34, size, white, "center", True)
         y = self.h - 40
         c.setLineWidth(1.3)
         for ia, ib, p, ph in self.text:

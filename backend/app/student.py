@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import phones
 from .config import ROOT, settings
+from .scope import acting_for
 
 log = logging.getLogger("lectern.student")
 DIST = ROOT / "frontend" / "dist"
@@ -34,7 +35,8 @@ async def guard(request: Request, call_next):
         return JSONResponse({"detail": "Not allowed."}, 405)
     if request.method == "POST" and not (request.headers.get("content-length", "").isdigit() and int(request.headers["content-length"]) <= MAX_BODY):
         return JSONResponse({"detail": "Too large."}, 413)
-    response: Response = await call_next(request)
+    with acting_for(None):  # phones have no account; the quiz's own code decides what they may see
+        response: Response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Content-Security-Policy"] = (

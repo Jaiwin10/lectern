@@ -15,7 +15,9 @@ import sqlalchemy as sa
 from . import classes, db, documents, jobs, llm, memory, plan_prompts
 from .config import settings as config
 from .locale_data import language, students
+from .scripts import count_words
 from .quiz import _norm
+from .scope import mine, owner
 from .schema import courses
 
 MAX_ENTRIES = 40
@@ -82,7 +84,7 @@ def problems(entries: list[dict[str, Any]]) -> list[str]:
     for i, e in enumerate(entries):
         if not 3 <= len(e["title"]) <= 150:
             found.append(f"Lesson {i + 1} needs a title of 3 to 150 characters.")
-        if len(e["objective"].split()) < 4 or len(e["objective"]) > 600:
+        if count_words(e["objective"]) < 4 or len(e["objective"]) > 600:
             found.append(f"“{e['title']}” needs an objective written as a full sentence.")
         for need in e["needs"]:
             if need not in place:
@@ -112,7 +114,7 @@ def before(entries: list[dict[str, Any]], entry_id: str) -> list[dict[str, Any]]
 def listing() -> list[dict[str, Any]]:
     c = courses.c
     with db.read() as conn:
-        rows = db.many(conn, sa.select(c.id, c.title, c.entries, c.class_id, c.updated_at).order_by(c.updated_at.desc()))
+        rows = db.many(conn, sa.select(c.id, c.title, c.entries, c.class_id, c.updated_at).where(mine(courses)).order_by(c.updated_at.desc()))
     return [{
         "id": r["id"], "title": r["title"], "class_id": r["class_id"], "updated_at": r["updated_at"],
         "lessons": len(r["entries"]), "written": sum(1 for e in r["entries"] if e.get("lesson_id")),
@@ -121,14 +123,14 @@ def listing() -> list[dict[str, Any]]:
 
 def get(course_id: str) -> dict[str, Any] | None:
     with db.read() as conn:
-        return db.one(conn, sa.select(courses).where(courses.c.id == course_id))
+        return db.one(conn, sa.select(courses).where(courses.c.id == course_id, mine(courses)))
 
 
 def create(title: str, syllabus: str, options: dict[str, Any], class_id: str | None) -> dict[str, Any]:
     now = time.time()
     row = {
         "id": db.new_id(), "title": " ".join(title.split()), "syllabus": syllabus.strip(), "settings": {k: options[k] for k in SETTINGS if k in options},
-        "entries": [], "class_id": class_id, "created_at": now, "updated_at": now,
+        "entries": [], "owner_id": owner(), "class_id": class_id, "created_at": now, "updated_at": now,
     }
     with db.write() as conn:
         conn.execute(courses.insert().values(**db.clean(row)))
@@ -137,13 +139,13 @@ def create(title: str, syllabus: str, options: dict[str, Any], class_id: str | N
 
 def update(course_id: str, **fields: Any) -> None:
     with db.write() as conn:
-        conn.execute(courses.update().where(courses.c.id == course_id).values(**db.clean(fields), updated_at=time.time()))
+        conn.execute(courses.update().where(courses.c.id == course_id, mine(courses)).values(**db.clean(fields), updated_at=time.time()))
 
 
 def delete(course_id: str) -> bool:
     """The course goes. Its lessons stay in the library."""
     with db.write() as conn:
-        return conn.execute(courses.delete().where(courses.c.id == course_id)).rowcount == 1
+        return conn.execute(courses.delete().where(courses.c.id == course_id, mine(courses))).rowcount == 1
 
 
 # ---------------------------------------------------------------- the map

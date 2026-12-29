@@ -362,6 +362,10 @@ def read_results(quiz_id: str, class_id: ClassId = None) -> dict[str, Any]:
         live = {m["id"]: m for m in loop_db.list_misconceptions(source)}
         heading, excerpt = repair.current_link(lesson["content"], f, live)
         f.update(linked=bool(excerpt), heading=heading or f["heading"], excerpt=excerpt or f["excerpt"])
+    if found["kind"] == "review" and found["frozen_at"]:
+        before = memory.last_seen(class_id if class_id != classes.NO_CLASS else None, quiz_id, found["frozen_at"])
+        for f in analysis["findings"]:
+            f["last"] = before.get(f["misconception_id"])
     comparison = None
     if found["parent_id"]:
         first = _quiz(found["parent_id"])

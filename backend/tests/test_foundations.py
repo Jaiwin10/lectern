@@ -50,9 +50,13 @@ def test_ratings_work_worldwide(url, tier):
 
 
 def test_every_language_can_be_printed():
-    from reportlab.pdfbase.ttfonts import TTFont
-    glyphs = TTFont("check", str(_FONTS / "DejaVuSans.ttf")).face.charToGlyph
-    samples = {"vi": "ăâđêôơưếộữỷ", "tr": "ğışçöü", "ru": "ёжщъыэюя", "uk": "їєґі", "sw": "ng'ombe", "de": "äöüß", "fr": "œçéèêëîïôùû"}
+    from app import pdf_text
+    samples = {"vi": "ăâđêôơưếộữỷ", "tr": "ğışçöü", "ru": "ёжщъыэюя", "uk": "їєґі", "sw": "ng'ombe", "de": "äöüß", "fr": "œçéèêëîïôùû", "hi": "क्षज्ञऋढ़", "ar": "ءآأؤإئةىًٌَُِّْ", "zh": "光合作用鼹龟"}
+    assert set(samples) <= set(locale_data.LANGUAGES)
     for code, words in locale_data.LANGUAGES.items():
-        text = "".join(words.values()) + samples.get(code, "")
-        assert not {ch for ch in text if ord(ch) not in glyphs and ch != " "}, code
+        assert pdf_text.unreadable("".join(words.values()) + samples.get(code, "")) == 0, code
+
+def test_talk_fills_a_section_but_never_overfills_it():
+    def section(words):
+        return timing.estimate("## A (10 min)\n" + "word " * words, 10, wpm=100)["sections"][0]["estimated"]
+    assert section(1000) == 10 and section(700) == 10 and section(500) == 8 and section(1500) == 15 and section(100) == 1.6

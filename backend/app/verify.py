@@ -14,6 +14,7 @@ from typing import Any
 from . import arithmetic, checks, llm, prompts
 from .config import settings
 from .research import keywords
+from .scripts import count_words, has_han
 from .timing import split_sections
 
 VERDICTS = {"supported", "well_established", "unsupported", "misleading", "incorrect"}
@@ -21,6 +22,11 @@ SOUND = {"supported", "well_established"}
 SEVERITY = {"incorrect": "high", "misleading": "medium", "unsupported": "medium"}
 PASSAGE_WORDS = 550
 REASON = True  # chosen by measurement, see docs/EVALUATION.md
+
+
+def _words(text: str) -> int:
+    """Chinese has no spaces to count. Everything else is split exactly as in the benchmark (docs/EVALUATION.md)."""
+    return count_words(text) if has_han(text) else len(text.split())
 
 
 def passages(content: str) -> list[str]:
@@ -33,7 +39,7 @@ def passages(content: str) -> list[str]:
         for part in re.split(r"(```.*?```)|\n\s*\n", body, flags=re.S):
             if not part or not part.strip():
                 continue
-            words = len(part.split())
+            words = _words(part)
             if size and size + words > PASSAGE_WORDS:
                 pieces.append("\n\n".join(block))
                 block, size = [f"## {heading} (continued)"], 0
@@ -42,7 +48,7 @@ def passages(content: str) -> list[str]:
         pieces.append("\n\n".join(block))
     out: list[str] = []
     for piece in pieces:
-        if out and len(out[-1].split()) + len(piece.split()) <= PASSAGE_WORDS:
+        if out and _words(out[-1]) + _words(piece) <= PASSAGE_WORDS:
             out[-1] += "\n\n" + piece
         else:
             out.append(piece)

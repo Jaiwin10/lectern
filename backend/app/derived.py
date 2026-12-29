@@ -20,7 +20,8 @@ from .locale_data import language, level, students
 from .pipeline import clean_markdown, content_hash, normalise_citations
 from .plan_prompts import DATA_RULE
 from .schema import derived
-from .timing import MINUTES, bare
+from .scripts import SENTENCE_END, count_words, terms
+from .timing import MINUTES, bare, split_sections
 
 ANSWERS_MARK = "=====ANSWERS====="
 MAX_SLIDES = 24
@@ -60,17 +61,23 @@ PROMPTS = {
   give away the answers.
 - Keep the equations, the diagrams and the teacher notes. Put a citation such as [S1] once per paragraph, not on every sentence.
 Return only the Markdown.""",
-    "stretch": """Rewrite this lesson for students in the same class who are ready for more. They must reach the same objective and go deeper.
-- Keep the same ## headings and minutes, in the same order, so the whole class works together.
-- Keep it about as long as the lesson. Say easy things once, and use the space for harder thinking about the same ideas: combining two
-  ideas, finding the limits of a rule, judging a flawed argument, or explaining a result in another way.
-- Write the explanations as explanations, never as orders such as "Analyze the limits:" or "Evaluate the cause:". Put what students must do
-  only in activities and checks.
+    "stretch": """Write harder tasks for students in the same class who already understand this lesson. They work on the same section, in
+the same minutes, as everyone else, but they think harder. Don't rewrite the lesson or make its sentences denser.
+For each of these sections, in this order:
+{headings}
+give:
+- "heading": copied exactly.
+- "start": 1 to 3 short sentences with only what they need before they begin, with the lesson's citations such as [S1].
+- "kind": one of "flaw" (a believable argument with one mistake to find and fix), "limit" (a case where the idea stops working or needs a
+  condition), "combine" (two ideas from the lesson that only solve the problem together), "transfer" (the idea in a situation the lesson never
+  mentions), "defend" (choose between two reasonable positions and answer the best objection). Use at least 3 different kinds.
 - Don't make a claim stronger than the lesson does. One example doesn't prove a general rule.
-- Make activities and checks more open and demanding, with full answers that follow from the lesson.
-- Go deeper, not wider: no new facts or topics.
-- Keep citations such as [S1] on the facts they support, the equations, the diagrams and the teacher notes.
-Return only the Markdown.""",
+- "task": the task itself, 25 to 90 words, ready to do without the teacher. Give the actual argument, case or situation in full. It needs at
+  least two steps of reasoning and can't be answered by copying a sentence. Don't open with "Analyse", "Evaluate", "Discuss" or "Critically".
+- "hint": one sentence that gets a stuck student moving without giving the answer away.
+- "answer": what a full answer contains, in 2 to 5 sentences, including the mistake students are likely to make. It must follow from the lesson.
+Also give "labels": the words for Hint and Answer in {language}.
+Return JSON only: {{"labels": {{"hint": "Hint", "answer": "Answer"}}, "sections": [{{"heading": "...", "start": "...", "kind": "flaw", "task": "...", "hint": "...", "answer": "..."}}]}}""",
     "notes": """Write study notes that a student could revise from the week before a test. At most {words} words.
 - Start with "# " and the title. Then one sentence saying what the lesson lets you do.
 - One ## section per main idea, in the lesson's order: the idea in 2 to 4 short lines, one example, and the mistake to avoid.
@@ -146,6 +153,7 @@ def _base(lesson: dict[str, Any]) -> dict[str, Any]:
         "title": lesson["title"], "objective": lesson["objective"], "students": students(lesson),
         "language": language(lesson)["name"], "lesson": lesson["content"], "mark": ANSWERS_MARK,
         "words": int(level(lesson)["wpm"] * 6),
+        "headings": "\n".join(f"- {h}" for h in HEADING.findall(lesson["content"]) if not timing_optional(h)),
         "pictures": " ".join(f"{i}: {p['caption']}." for i, p in enumerate(pictures(lesson), 1)) or "(This lesson has none.)",
     }
 
@@ -187,7 +195,43 @@ def make(lesson_id: str, kind: str) -> dict[str, Any]:
     return {"kind": kind, "notes": len(notes)}
 
 
+CHALLENGES = ("flaw", "limit", "combine", "transfer", "defend")
+
+
+def challenges(data: dict[str, Any], lesson: dict[str, Any]) -> tuple[str, list[str]]:
+    """The harder version as text, built here so that answers can only ever land in the teacher's notes.
+
+    Returns the kinds of challenge used too, because the rules ask for variety.
+    """
+    labels = data.get("labels") if isinstance(data.get("labels"), dict) else {}
+    hint, answer = (re.sub(r"[*:：>#\n]", "", str(labels.get(k) or d)).strip()[:30] or d for k, d in (("hint", "Hint"), ("answer", "Answer")))
+    given = {bare(str(s.get("heading") or "")).casefold(): s for s in data.get("sections") or [] if isinstance(s, dict)}
+
+    def line(value: Any) -> str:
+        """One paragraph with no heading, list or quote marks, which could break out of its place."""
+        return re.sub(r"^[#>*\-\s]+", "", " ".join(str(value or "").split()))
+
+    out, kinds = [f"# {lesson['title']}"], []
+    for heading in HEADING.findall(lesson["content"]):
+        s = given.get(bare(heading).casefold())
+        if timing_optional(heading) or not s or not line(s.get("task")):
+            continue
+        kinds.append(s.get("kind") if s.get("kind") in CHALLENGES else "")
+        out += [f"## {heading}", line(s.get("start")), line(s["task"])]
+        if line(s.get("hint")):
+            out.append(f"**{hint}:** {line(s['hint'])}")
+        if line(s.get("answer")):
+            out.append(f"> **{answer}:** {line(s['answer'])}")
+    return "\n\n".join(p for p in out if p), kinds
+
+
 def _write(lesson: dict[str, Any], kind: str, prompt: str) -> tuple[str, list[dict[str, Any]] | None, int]:
+    if kind == "stretch":
+        text, _ = challenges(llm.complete_json(SYSTEM, prompt, temperature=0.6, list_key="sections"), lesson)
+        if 2 * len(HEADING.findall(text)) < sum(not timing_optional(h) for h in HEADING.findall(lesson["content"])):
+            raise DerivedError("The AI returned too few challenges. Try again.")
+        text, count = restore_accents(thin_citations(drop_unknown_citations(text, lesson)), lesson)
+        return text, None, count
     if kind == "slides":
         slides = read_slides(llm.complete_json(SYSTEM, prompt, temperature=0.4, list_key="slides"), lesson)
         text, count = restore_accents(_slides_text(slides), lesson)
@@ -197,7 +241,7 @@ def _write(lesson: dict[str, Any], kind: str, prompt: str) -> tuple[str, list[di
         text = _join_answers(text, lesson)
     if len(text) < 300:
         raise DerivedError("The AI returned too little text. Try again.")
-    if kind in ("support", "stretch"):
+    if kind == "support":
         text = restore_headings(text, lesson)
     text, count = restore_accents(thin_citations(drop_unknown_citations(text, lesson)), lesson)
     return text, None, count
@@ -282,11 +326,11 @@ def thin_citations(text: str) -> str:
 
 
 def sentence_length(text: str) -> float:
-    """Average words per sentence in the prose, in any language that ends sentences with . ! or ?"""
+    """Average words per sentence in the prose, in any language."""
     prose = re.sub(r"```.*?```|\$\$.*?\$\$", " ", text, flags=re.S)
     prose = "\n".join(line for line in prose.split("\n") if not re.match(r"\s*(#|\||>|\d+[.)]|[-*] )", line))
     prose = re.sub(r"\[[SBV]\d+\]", "", prose)
-    lengths = [n for s in re.split(r"(?<=[.!?])\s+", prose) if (n := len(s.split())) > 2]
+    lengths = [n for s in re.split(SENTENCE_END, prose) if s and (n := count_words(s)) > 2]
     return sum(lengths) / len(lengths) if lengths else 0.0
 
 
@@ -304,18 +348,20 @@ def rules(lesson: dict[str, Any], kind: str, text: str, slides: list[dict[str, A
             found.append(f"These sections of the lesson are missing: {'; '.join(missing)}.")
         elif [h for h in mine if h in theirs] != [h for h in theirs if h in mine]:
             found.append("The sections aren't in the lesson's order.")
-        words, full = len(text.split()), len(lesson["content"].split())
-        if words < 0.7 * full:
+        words, full = count_words(text), count_words(lesson["content"])
+        if words < 0.7 * full and kind == "support":  # the harder version replaces the text with challenges
             found.append(f"It has {words} words, but the lesson has {full}. Keep all of the lesson's content, about {int(0.85 * full)} words or more.")
         lost = lesson["content"].count("```mermaid") - text.count("```mermaid")
-        if lost > 0:
+        if lost > 0 and kind == "support":
             found.append(f"{lost} of the lesson's diagrams {'is' if lost == 1 else 'are'} missing.")
+    if kind == "stretch":
+        found += _too_easy(lesson, text)
     if kind == "support":
         before, after = sentence_length(lesson["content"]), sentence_length(text)
         if before and after > max(0.8 * before, 11):
             found.append(f"It isn't much easier to read: sentences average {after:.0f} words, against {before:.0f} in the lesson. Aim for {min(12, int(0.7 * before))}.")
-    if kind == "notes" and len(text.split()) > 1.35 * _base(lesson)["words"]:
-        found.append(f"The notes are {len(text.split())} words long. Keep them under {_base(lesson)['words']}.")
+    if kind == "notes" and count_words(text) > 1.35 * _base(lesson)["words"]:
+        found.append(f"The notes are {count_words(text)} words long. Keep them under {_base(lesson)['words']}.")
     if kind == "worksheet":
         tasks, answers = numbered(without_answers(text, lesson)), numbered(answers_of(text, lesson))
         if not 6 <= len(tasks) <= 14 or tasks != list(range(1, len(tasks) + 1)):
@@ -331,13 +377,38 @@ def rules(lesson: dict[str, Any], kind: str, text: str, slides: list[dict[str, A
             found.append("Add question slides, each with 3 or 4 options and the number of the right one.")
         if "activity" not in kinds:
             found.append("Add a slide with the activity's steps.")
-        long = [s["title"] for s in slides or [] if any(len(b.split()) > 16 for b in s["bullets"])]
+        long = [s["title"] for s in slides or [] if any(count_words(b) > 16 for b in s["bullets"])]
         if long:
             found.append(f"Shorten the lines on: {'; '.join(long[:4])}. Use at most 12 words each.")
-        quiet = sum(len(s["notes"].split()) < 12 for s in slides or [])
+        quiet = sum(count_words(s["notes"]) < 12 for s in slides or [])
         if quiet > len(kinds) // 4:
             found.append(f"{quiet} slides have almost no notes for the teacher.")
     return found
+
+
+def _too_easy(lesson: dict[str, Any], text: str) -> list[str]:
+    """Tasks that are thin, copied from the lesson, or left without an answer for the teacher."""
+    told = " ".join(terms(lesson["content"]))
+    thin, copied, unanswered = [], [], []
+    for heading, body in split_sections(text):
+        paragraphs = [p for p in body.strip().split("\n\n") if p and not p.startswith((">", "**", "#"))]
+        task = paragraphs[-1] if paragraphs else ""
+        name = bare(heading)
+        if name == "Introduction":
+            continue
+        if count_words(task) < 15:
+            thin.append(name)
+        words = terms(task)
+        runs = [" ".join(words[i : i + 8]) for i in range(0, max(1, len(words) - 7), 4)]
+        if len(words) >= 8 and sum(r in told for r in runs) > len(runs) / 2:
+            copied.append(name)
+        if "\n>" not in "\n" + body:
+            unanswered.append(name)
+    return [
+        f"{say}: {'; '.join(names)}." for names, say in (
+            (thin, "These tasks are too short to do without the teacher"), (copied, "These tasks repeat the lesson instead of going further"), (unanswered, "These tasks have no answer for the teacher"),
+        ) if names
+    ]
 
 
 def timing_optional(heading: str) -> bool:
