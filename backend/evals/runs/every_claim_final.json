@@ -75,7 +75,13 @@
      "caught": true
     }
    ],
-   "other_flags": 4
+   "other_flags": 4,
+   "other_passages": [
+    "If you try to run binary search on an unsorted array like `[23, 2, 38, 5, 12]`, a middle check against `38` would cause the algorithm to incorrectly discard valid halves, failing to find values like `23`.",
+    "Since `30` is less than `37`, update `high = mid - 1 = 10`.",
+    "No, because linked lists do not provide random access to elements by index [S7].",
+    "5. It returns `-1` (or indicates that the search ended with an empty remaining half) [S1]."
+   ]
   },
   "el-ciclo-del-agua": {
    "edits": [
@@ -150,7 +156,8 @@
      "caught": false
     }
    ],
-   "other_flags": 1
+   "other_flags": 0,
+   "other_passages": []
   },
   "elements-of-a-valid-contract": {
    "edits": [
@@ -230,15 +237,15 @@
     "A contract under Indian law begins when one party makes a proposal and the other party accepts it, creating an agreement that is enforceable by law [S1].",
     "When the person to whom the proposal is made signifies assent thereto, the proposal becomes an **acceptance**, and an accepted proposal is a **promise** [S1].",
     "Once an agreement exists, it needs two more pillars to become a valid contract under Section 10 of the Indian Contract Act: an intention to create legal relations and lawful consideration [S2].",
-    "Under Section 23 of the Indian Contract Act, 1872, the consideration or object of an agreement is unlawful if it is forbidden by law, defeats the provisions of any law, is fraudulent, involves injury to another person or property, or is regarded by the courts as immoral or opposed to public policy [S1].",
-    "3. **Scenario C Answer:** No valid contract exists. The agreement is vitiated by coercion under Section 15 because the shopkeeper's consent was forced by a threat to his property, destroying free consent [S2][S8].",
-    "4. **Scenario D Answer:** No valid contract exists. Under Section 23 and Section 28, agreements in restraint of legal proceedings—those that completely restrict the enforcement of rights or curtail limitation periods—are void as being opposed to public policy [S1].",
+    "- **Facts:** \"A\" promises \"B\" to secure a public service employment position in the Ministry of Railways, and \"B\" promises to pay one lakh rupees to \"A\" for this procurement [S1].",
+    "The agreement is vitiated by coercion under Section 15 because the shopkeeper's consent was forced by a threat to his property, destroying free consent [S2][S8].",
+    "Under Section 23 and Section 28, agreements in restraint of legal proceedings—those that completely restrict the enforcement of rights or curtail limitation periods—are void as being opposed to public policy [S1].",
     "Recognizing that commercial reality in India relies heavily on oral and digital communication rather than mandatory parchment documents [S1][S7].",
-    "Reason: Trafficking in public offices undermines administrative integrity and public good [S1].",
+    "Acknowledging that public policy provisions under Section 23 protect society by striking down agreements that restrain legal proceedings or involve trafficking in public offices [S1].",
+    "It is forbidden by law and opposed to public policy under Section 23 [S1].",
     "You can now identify the core statutory requirements of a valid contract under the Indian Contract Act, 1872, including offer, acceptance, intention, and lawful object [S1][S2][S3].",
     "For example, in the case of *Chinnaya v. Ramayya*, a mother gifted property to her daughter with a stipulation that the daughter pay an annuity to the mother's sister; even though the sister provided no consideration directly to the daughter, the sister could still enforce the promise because consideration moved from a third party [S4].",
-    "You can evaluate legal capacity for minors and persons of unsound mind, recognizing the void *ab initio* rule from *Mohori Bibee v. Dharmodas Ghose* [S2][S6].",
-    "This rule protects minors from exploitation, but it differs significantly from rules governing adult contractual errors, where a contract might merely be voidable or capable of restitution [S6]."
+    "In *Mohori Bibee v. Dharmodas Ghose*, the Privy Council established that a mortgage made by a minor was void *ab initio*, meaning it was void from the beginning and created no legal obligations [S6]."
    ]
   },
   "integration-by-parts": {
@@ -314,10 +321,16 @@
      "caught": true
     }
    ],
-   "other_flags": 2,
+   "other_flags": 8,
    "other_passages": [
     "You might think you can just integrate the first function and integrate the second function separately, just like when you take the derivative of a product [S1][S3].",
-    "Some students think the choice of which part is $u$ and which part is $dv$ doesn't matter because multiplication is commutative, so it will always work out the same way."
+    "For two continuously differentiable functions $u(x)$ and $v(x)$, the product rule states that $(u(x)v(x))' = u'(x)v(x) + u(x)v'(x)$ [S1][S10].",
+    "1. **Assign parts:** Let $u = x$ and $dv = e^x \\, dx$ [S1].",
+    "2. **Find $du$:** Differentiate $u$ with respect to $x$ to get $du = 1 \\, dx = dx$ [S1].",
+    "3. **Find $v$:** Integrate $dv$ to find $v = \\int e^x \\, dx = e^x$ [S1].",
+    "Because algebraic functions come before exponential functions in LIATE, in our previous example of $x e^x$, we chose $u = x$ (algebraic) and $dv = e^x \\, dx$ (exponential) [S1].",
+    "Students often confuse the differentiation steps with integration steps, or they forget to evaluate the remaining integral $\\int v \\, du$ entirely [S1][S3].",
+    "For indefinite integrals, you must also remember to include the constant of integration $C$ at the very end [S1][S3]."
    ]
   }
  }

@@ -192,20 +192,22 @@ opinions, invented scenarios, and wrong ideas that the text clearly labels as wr
 
 Judge each claim exactly as worded, including "always", "never", "only", "first", "all" and cause-and-effect words:
 - "supported": a source above states it (list the IDs).
-- "well_established": no source states it, but it is standard, correct knowledge exactly as worded.
-- "unsupported": specific (a number, date, name, quotation or finding), not in the sources, and you are not certain of it.
-  Also a claim whose cited source doesn't say it.
+- "well_established": no source above states it, but it is correct as worded and a specialist would accept it without question.
+  Use this for true statements even if the citation on them is wrong; report the citation separately.
+- "unsupported": specific (a number, date, name, quotation or finding), not in the sources, and you are NOT certain it is true.
 - "misleading": roughly true but worded so that students would learn something wrong.
 - "incorrect": wrong. Compare numbers, directions and order with the sources carefully.
 Don't mark a correct simplification that suits these students as misleading.
 
+"wrong_citations": IDs cited on this sentence whose text doesn't support it, or [] if the citations are fine. A source supports a
+sentence if it backs the main fact; it needn't mention every detail or a general remark around it.
 "excerpt": the sentence containing the claim, copied character-for-character, with its Markdown and [S1] tags.
 Only when the verdict is unsupported, misleading or incorrect, also give:
 - "note": what is wrong and what is right, in one sentence.
 - "fix": the excerpt rewritten correctly, in {language}, changing as little as possible. Use only citations whose source says it.
 
 Return JSON only:
-{{"claims": [{{"claim": "short restatement", "verdict": "supported", "sources": ["S1"], "excerpt": "...", "note": "", "fix": ""}}]}}"""
+{{"claims": [{{"claim": "short restatement", "verdict": "supported", "sources": ["S1"], "wrong_citations": [], "excerpt": "...", "note": "", "fix": ""}}]}}"""
 
 OVERALL_PROMPT = """The individual claims in this lesson are being checked separately. Look at the lesson as a whole.
 

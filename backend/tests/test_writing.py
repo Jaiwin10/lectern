@@ -191,3 +191,35 @@ def test_checker_gets_the_sources_that_matter():
     assert kept == ["S3", "S9", "S11"]
     many = "".join(f"[S{i}]" for i in range(1, 10))
     assert len(verify.relevant({"web": web}, many, most=3)["web"]) == 9  # a cited source is never left out
+
+
+def test_true_but_miscited_sentences_keep_their_words(monkeypatch):
+    text = "## A (5 min)\nTemperature limits the rate [S1][S2]. Plants grew 9 cm. The sky is green."
+    monkeypatch.setattr(llm, "complete_json", lambda *a, **k: {"claims": [
+        {"claim": "t", "verdict": "well_established", "excerpt": "Temperature limits the rate [S1][S2].", "wrong_citations": ["S2", "S7"], "fix": "Something vague."},
+        {"claim": "g", "verdict": "unsupported", "excerpt": "Plants grew 9 cm.", "fix": "Plants grew.", "note": "?"},
+        {"claim": "s", "verdict": "incorrect", "excerpt": "The sky is green.", "fix": "The sky is blue.", "note": "!"}]})
+    fixed, changed = verify.correct(LESSON, text)
+    assert fixed == "## A (5 min)\nTemperature limits the rate [S1]. Plants grew 9 cm. The sky is blue."
+    assert pipeline._correction_note(changed) == "AI corrected 1 statement(s) and 1 citation(s) after checking every claim"
+    found = verify.issues(verify.claims(LESSON, text), text)
+    assert [(i["severity"], i["category"]) for i in found] == [("low", "citation"), ("medium", "evidence"), ("high", "accuracy")]
+
+
+def test_a_bare_list_is_accepted_where_one_is_expected():
+    assert llm.parse_json('```json\n[{"claim": "a"}]\n```', "claims") == {"claims": [{"claim": "a"}]}
+    with pytest.raises(llm.LLMError):
+        llm.parse_json('[1, 2]')
+
+
+def test_stalled_reasoning_falls_back_to_a_plain_answer(monkeypatch):
+    seen = []
+
+    def caller(system, prompt, model, json_mode, max_tokens, temperature, reason):
+        seen.append(reason)
+        if reason:
+            raise llm._Retryable("the request timed out", stalled=True)
+        return "ok"
+    monkeypatch.setitem(llm._CALLERS, "ollama", caller)
+    monkeypatch.setattr(llm.time, "sleep", lambda s: None)
+    assert llm.complete("s", "p", reason=True) == "ok" and seen == [True, False]

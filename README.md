@@ -132,6 +132,7 @@ Each issue quotes the exact passage and proposes replacement text, so **Apply ch
 |---|---|
 | Empty or too-short title or objective | Checked in the form and again on the server, with a message next to the field |
 | No API key | The form explains which key is missing. Nothing is queued |
+| The model reasons for over two minutes | That passage is asked again without reasoning |
 | Rate limit, 5xx error or timeout from the LLM | Up to 7 attempts with growing waits (respects `Retry-After`), then a readable error and **Retry** |
 | Truncated, empty or non-JSON model output | Rejected with a clear message. JSON gets one automatic repair attempt |
 | A research provider fails | Falls back to the next provider and records a note on the Sources tab |
