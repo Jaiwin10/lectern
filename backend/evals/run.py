@@ -9,6 +9,7 @@ AI-written lesson, so they are counted but not called wrong.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import sys
@@ -16,6 +17,7 @@ import threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 from app import checks, llm, verify
 from evals import baseline
@@ -28,6 +30,23 @@ def every_claim(lesson: dict, content: str, model: str) -> list[str]:
 
 
 CHECKERS = {"sampled": baseline.check, "every_claim": every_claim}
+
+
+def keep_answers(folder: Path) -> None:
+    """Save each finished answer, so a run stopped by a free limit continues where it was. Every question is
+    still answered once, by the model named, and never by an answer from another run."""
+    ask = llm.complete_json
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def kept(system: str, prompt: str, **options: Any) -> dict:
+        path = folder / f"{hashlib.sha256(json.dumps([system, prompt, options], sort_keys=True, default=str).encode()).hexdigest()[:32]}.json"
+        if path.exists():
+            return json.loads(path.read_text())
+        answer = ask(system, prompt, **options)
+        path.write_text(json.dumps(answer, ensure_ascii=False))
+        return answer
+
+    llm.complete_json = kept
 
 
 def score(content: str, edits: list[dict], flagged: list[str]) -> dict:
@@ -46,6 +65,7 @@ def score(content: str, edits: list[dict], flagged: list[str]) -> dict:
 def main(name: str, checker: str, model: str) -> None:
     llm.PURE = True  # exactly this model, with nothing remembered
     out = HERE / "runs" / f"{name}.json"
+    keep_answers(HERE / "runs" / ".unfinished" / name)
     done = json.loads(out.read_text()) if out.exists() else {"checker": checker, "model": model, "lessons": {}}
     lock = threading.Lock()
 

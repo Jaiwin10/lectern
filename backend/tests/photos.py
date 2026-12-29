@@ -6,6 +6,7 @@ import pypdfium2 as pdfium
 
 from app import sheets
 from app.quiz import KEYS
+from app.locks import PDFIUM
 from app.scan import _bgr
 
 DPI = 200
@@ -13,8 +14,11 @@ PX = DPI / 25.4
 
 
 def pages(pdf):
-    doc = pdfium.PdfDocument(pdf)
-    return [_bgr(doc[i].render(scale=DPI / 72).to_pil()) for i in range(len(doc))]
+    with PDFIUM:  # jobs from an earlier test may still be reading a PDF
+        doc = pdfium.PdfDocument(pdf)
+        out = [_bgr(doc[i].render(scale=DPI / 72).to_pil()) for i in range(len(doc))]
+        doc.close()
+        return out
 
 
 def at(page, x, y):

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass, field
-import threading
+import logging
 from io import BytesIO
 from typing import Any
 
@@ -20,9 +20,11 @@ import pillow_heif
 import pypdfium2 as pdfium
 from PIL import Image
 
+from .locks import PDFIUM
 from .quiz import KEYS, QUESTIONS
 from .sheets import BUBBLE_R, DICTIONARY, MARKER, MARKER_CENTRES, PREFIX, QR_BOX, STRIP_H, STRIP_W, bubble
 
+log = logging.getLogger(__name__)
 pillow_heif.register_heif_opener()  # photos straight from an iPhone
 
 SCALE = 8                # pixels per millimetre in the flattened strip
@@ -47,9 +49,6 @@ class Sheet:
 
 
 # ---------------------------------------------------------------- opening files
-
-PDFIUM = threading.Lock()  # PDFium isn't thread-safe; every use in this process takes this lock
-
 
 def _pdf_pages(data: bytes) -> list[np.ndarray]:
     try:
@@ -145,7 +144,8 @@ def _code(strip: np.ndarray) -> tuple[str, str]:
     for candidate in (crop, sharp, cv2.resize(crop, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC), cv2.GaussianBlur(sharp, (5, 5), 0)):
         try:
             text = reader.detectAndDecode(candidate)[0]
-        except cv2.error:
+        except cv2.error as exc:
+            log.warning("The code reader failed: %s", exc)
             continue
         parts = text.split(":")
         if len(parts) == 3 and parts[0] == PREFIX:

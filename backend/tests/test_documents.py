@@ -112,3 +112,33 @@ def test_indexing_job_needs_no_lesson(meaning):
             break
         time.sleep(0.02)
     assert next(d for d in documents.listing() if d["id"] == doc["id"])["embedded_with"]
+
+
+def test_every_use_of_pdfium_takes_the_lock():
+    """PDFium crashes the whole process when two threads use it at once."""
+    import ast
+    from pathlib import Path
+
+    import app
+
+    for path in Path(app.__file__).parent.glob("*.py"):
+        tree = ast.parse(path.read_text())
+        opens = lambda node: any(isinstance(n, ast.Attribute) and n.attr == "PdfDocument" for n in ast.walk(node))  # noqa: E731
+        functions = [f for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)]
+        locked = [w for w in ast.walk(tree) if isinstance(w, ast.With) and "PDFIUM" in ast.dump(w.items[0])]
+        called = {n.func.id for w in locked for n in ast.walk(w) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+        for f in functions:
+            if opens(f) and not any(opens(w) and w in list(ast.walk(f)) for w in locked):
+                assert f.name in called, f"{path.name}: {f.name} opens a PDF without PDFIUM"
+
+
+def test_reading_pdfs_in_several_threads(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app import documents, sheets
+    from tests.quizdata import quiz
+
+    pdf = sheets.build_pdf("Threads", quiz(id="abc123def456"), 2)
+    want = documents._pdf(pdf)
+    with ThreadPoolExecutor(4) as pool:
+        assert all(got == want for got in pool.map(lambda _: documents._pdf(pdf), range(60)))
