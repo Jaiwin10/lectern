@@ -31,6 +31,7 @@ _MONO = set(pdfmetrics.getFont(MONO).face.charToGlyph)
 # Equations: $$ … $$ on their own, $ … $ in a line. Prices such as $5 are left alone.
 MATH = re.compile(r"(```.*?```|`[^`\n]*`)|\$\$(.+?)\$\$|(?<![\\$\w])\$(?=\S)([^$\n]+?)(?<=\S)\$(?![\w$])", re.S)
 _MARK = re.compile("\ue000([ds])([0-9a-f]+)\ue001")
+NBSP = "\u00a0"
 CITE = re.compile(r"\[([SBV]\d+)\]")
 _BLOCK = {"p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "pre", "table", "thead", "tbody", "tr", "th", "td", "hr"}
 _VOID = {"br", "hr", "img"}
@@ -201,6 +202,9 @@ def inline(node: Node | list, cites: set[str], bold: bool = False, size: float =
             for m in CITE.finditer(flat):
                 out.append(words(flat[at : m.start()].rstrip(), bold, size))
                 ref = m.group(1)
+                # Codes side by side get a small gap, or S1 and S2 read as "S1S2".
+                if at and not flat[at : m.start()].strip():
+                    out.append(f'<font size="6.6">{NBSP}</font>')
                 mark = f'<super rise="3.6" size="6.6"><font name="{BOLD}" color="#b4152d">{ref}</font></super>'
                 out.append(f'<a href="#ref-{ref}">{mark}</a>' if ref in cites else mark)
                 at = m.end()

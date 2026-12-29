@@ -260,7 +260,8 @@ def panel(rows: list[Flowable], width: float, fill: Color = TINT, pad: float = 1
 
 _OPTION = re.compile(r"\n\s*(?:[-*+]\s+)?\(?([A-Fa-f])[).]\s+")
 _ANSWER = re.compile(r"^\s*(?:the\s+)?(?:correct\s+)?" + ANSWERS.pattern + r"\s*(?:key)?\s*[:.–-]", re.I)
-_TEACHER_NOTE = re.compile(r"^\s*(?:instructor|teacher|teaching)(?:[’']s)?\s+(?:note|tip)s?\b", re.I)
+# "Listen for" opens the answer a teacher should hear, after a question put to the class.
+_TEACHER_NOTE = re.compile(r"^\s*(?:(?:instructor|teacher|teaching)(?:[’']s)?\s+(?:note|tip)s?\b|(?:what to )?listen for\b)", re.I)
 
 
 def _for_teacher(node: Node) -> bool:

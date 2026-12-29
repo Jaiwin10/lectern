@@ -40,7 +40,7 @@ export function Sources({ lesson, onRerun, busy }: { lesson: Lesson; onRerun: ()
       {!!r.coverage?.length && (
         <>
           <h2 className="section">What the research had to answer</h2>
-          <ul className="answers">
+          <ul className="asked">
             {r.coverage.map((c) => (
               <li key={c.id} className={c.status}>
                 <i aria-hidden="true" /><span><b>{c.question}</b><small>{STATUS[c.status]}{c.sources.length > 0 && ` by ${c.sources.join(', ')}`}{c.status !== 'full' && c.missing && `. Missing: ${c.missing}`}</small></span>

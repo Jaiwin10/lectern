@@ -304,3 +304,19 @@ def test_bullets_inside_numbered_steps_stay_a_list():
 def test_table_words_are_not_broken():
     rows = "| Factor | What it means for everyone involved | Effect |\n|---|---|---|\n| Militarism | " + "a long description " * 12 + "| " + "another long one " * 12 + "|"
     assert "Militarism" in flat(pdf.build(lessons.lesson("## T (5 min)\n" + rows), pdf.Options()))
+
+
+def test_neighbouring_codes_do_not_run_together():
+    out = pdf_text_of("## A (5 min)\nA claim [S1][S2] and another [S1] [S2].")
+    assert "S1S2" not in out
+
+
+@pytest.mark.parametrize("line", ["Listen for this answer: SECRET", "*Listen for:* SECRET", "**Listen for:** SECRET"])
+def test_what_to_listen_for_stays_with_the_teacher(line):
+    content = f"## A (5 min)\nWhy did it start?\n\n{line}"
+    assert "SECRET" in flat(pdf.build(lessons.lesson(content), pdf.Options("teacher")))
+    assert "SECRET" not in flat(pdf.build(lessons.lesson(content), pdf.Options("student")))
+
+
+def pdf_text_of(content):
+    return text_of(pdf.build(lessons.lesson(content), pdf.Options()))

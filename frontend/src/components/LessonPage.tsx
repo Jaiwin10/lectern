@@ -352,7 +352,7 @@ export function LessonPage({ lessons, onChanged }: { lessons: LessonSummary[] | 
       {tooFew && tab === 'lesson' && (
         <div className="too-few">
           <h2 className="big">Not enough good sources to write this safely</h2>
-          <p>{lesson.steps.research.error?.replace(/ Add your own material.*/, '')}</p>
+          <p>{lesson.steps.research.error?.replace(/ Add your own material.*/, '').replace('1 reliable source(s) were', '1 reliable source was').replace('source(s)', 'sources')}</p>
           <div className="actions">
             <GoLink className="btn primary large" to="/new">Start again with your own files</GoLink>
             <button className="btn large" onClick={() => run('research', true)}>Write it with a warning</button>

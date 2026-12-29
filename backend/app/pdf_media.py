@@ -30,7 +30,7 @@ DPI = 432  # six times print points, so equations stay sharp
 
 def _plain_latex(latex: str) -> str:
     latex = re.sub(r"\\(?:begin|end)\{(?:aligned|align\*?|gathered|equation\*?|split)\}", "", latex)
-    latex = latex.replace(r"\dfrac", r"\frac").replace(r"\tfrac", r"\frac").replace(r"\,", " ").replace(r"\!", "").replace("&", "")
+    latex = latex.replace(r"\dfrac", r"\frac").replace(r"\tfrac", r"\frac").replace(r"\,", r"\ ").replace(r"\!", "").replace("&", "")
     latex = re.sub(r"\\(?:text|mathrm|textrm)\{([^{}]*)\}", lambda m: r"\mathrm{" + m.group(1).replace(" ", r"\ ") + "}", latex)
     latex = re.sub(r"\\ce\{([^{}]*)\}", lambda m: r"\mathrm{" + re.sub(r"(?<=[A-Za-z)])(\d+)", r"_{\1}", m.group(1)).replace("->", r"\rightarrow ") + "}", latex)
     return latex.strip()
@@ -58,7 +58,7 @@ def equation(latex: str, size: float, colour: tuple[int, int, int] = (27, 12, 15
 
 
 def inline_equation(latex: str, size: float, bold: bool = False) -> str:
-    made = equation(latex, size)
+    made = equation(latex, size * 0.93)
     if made is None:
         return fonts(latex, bold)
     png, w, h, depth = made

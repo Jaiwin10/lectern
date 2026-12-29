@@ -237,19 +237,20 @@ html[data-turn='tab']::view-transition-new(root) { animation-duration: 0.22s; }
 .plan-needs textarea { font-size: 19px; }
 .plan-go { margin-top: 40px; align-items: center; }
 .too-few > p { margin: 18px 0 0; max-width: 60ch; font-size: 20px; }
-.too-few > .actions { margin-bottom: 40px; }
+.too-few > .actions { margin: 28px 0 40px; }
 .writing-plan { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 22px 18px; margin: 34px auto 0; padding: 0; max-width: 1080px; }
 .writing-plan li { display: grid; justify-items: center; align-content: start; gap: 10px; width: 132px; font-size: 15px; line-height: 1.3; text-align: center; animation: swell-s 0.6s var(--spring) backwards; }
-.answers { list-style: none; margin: 0; padding: 0; }
-.answers li { display: flex; gap: 14px; padding: 9px 0; }
-.answers i { flex: none; width: 20px; height: 20px; margin-top: 2px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--red); }
-.answers .full i { background: var(--red); }
-.answers .partial i { background: linear-gradient(0deg, var(--red) 50%, transparent 50%); }
-.answers b { display: block; font-weight: 600; }
-.answers small { color: var(--ink-2); font-size: 15px; }
+.asked { list-style: none; margin: 0; padding: 0; }
+.asked li { display: flex; gap: 14px; padding: 9px 0; }
+.asked i { flex: none; width: 20px; height: 20px; margin-top: 2px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--red); }
+.asked .full i { background: var(--red); }
+.asked .partial i { background: linear-gradient(0deg, var(--red) 50%, transparent 50%); }
+.asked b { display: block; font-weight: 600; }
+.asked small { color: var(--ink-2); font-size: 15px; }
 .prose img { display: block; max-width: 100%; height: auto; margin: 22px 0 8px; border-radius: 20px; }
 .diagram { margin: 24px 0; padding: 22px; border-radius: 24px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--tint); overflow-x: auto; text-align: center; }
 .diagram svg { max-width: 100%; height: auto; }
+.diagram .node rect { rx: 16px; ry: 16px; }
 .prose .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; text-align: left; }
 .prose .katex-display > .katex { text-align: left; }
 
