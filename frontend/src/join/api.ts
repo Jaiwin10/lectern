@@ -8,6 +8,8 @@ export interface View {
   sent: boolean
   questions: { id: string; text: string; options: { key: Key; text: string }[] }[]
   answers: Chosen | null
+  /** Set while students teach each other. */
+  swap: { state: 'talk' | 'again'; number: number; size: number; gives: string | null; gets: string | null; compare: string | null; done: boolean } | null
   key: Record<string, { right: Key; why: string }> | null
 }
 export class Refused extends Error {
@@ -33,14 +35,14 @@ function token(): string {
   return made
 }
 
-async function call(code: string, answers?: Chosen): Promise<View> {
+async function call(code: string, answers?: Chosen, once?: { answer: Key | null }): Promise<View> {
   const stop = new AbortController()
   const timer = setTimeout(() => stop.abort(), 12_000)
   try {
-    const res = await fetch(`/api/join/${encodeURIComponent(code)}`, {
-      method: answers ? 'POST' : 'GET', signal: stop.signal, cache: 'no-store',
-      headers: { 'X-Lectern-Phone': token(), ...(answers ? { 'Content-Type': 'application/json' } : {}) },
-      body: answers ? JSON.stringify({ answers }) : undefined,
+    const res = await fetch(`/api/join/${encodeURIComponent(code)}${once ? '/again' : ''}`, {
+      method: answers || once ? 'POST' : 'GET', signal: stop.signal, cache: 'no-store',
+      headers: { 'X-Lectern-Phone': token(), ...(answers || once ? { 'Content-Type': 'application/json' } : {}) },
+      body: answers || once ? JSON.stringify(once ?? { answers }) : undefined,
     })
     if (!res.ok) throw new Refused(res.status)
     return await res.json()
@@ -50,3 +52,4 @@ async function call(code: string, answers?: Chosen): Promise<View> {
 }
 export const look = (code: string) => call(code)
 export const send = (code: string, answers: Chosen) => call(code, answers)
+export const sendAgain = (code: string, answer: Key | null) => call(code, undefined, { answer })

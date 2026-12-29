@@ -12,12 +12,29 @@ export interface PhoneStatus {
   qr: string[] | null
   show_answers: boolean
   answered: number
+  swap: SwapOutcome | null
 }
 
-async function call(quizId: string, path = '', init?: RequestInit): Promise<PhoneStatus> {
+/** Students teaching each other (backend/app/swap.py). */
+export interface SwapOutcome {
+  state: 'talk' | 'again' | 'done'
+  groups: number
+  /** Groups where everyone explains something and hears something. */
+  both_ways: number
+  started_at: number
+  /** Students who had something explained, how many tried again, and how many were right. */
+  asked: number
+  answered: number
+  right: number
+  ideas: Record<string, { asked: number; still: number }>
+}
+/** What results also carry. `guess` is the teacher's prediction in percent, by wrong idea. */
+export interface ResultExtras { guess?: Record<string, number> | null; swap?: SwapOutcome | null }
+
+async function call(quizId: string, path = 'phones', init?: RequestInit): Promise<PhoneStatus> {
   let res: Response
   try {
-    res = await fetch(`/api/quizzes/${quizId}/phones${path}`, init)
+    res = await fetch(`/api/quizzes/${quizId}/${path}`, init)
   } catch {
     throw new ApiError('Cannot reach the server. Check that it is running, then try again.', 0)
   }
@@ -27,9 +44,18 @@ async function call(quizId: string, path = '', init?: RequestInit): Promise<Phon
 }
 
 export const phones = {
+  /** Match students so each explains something to the other. */
+  swap: (quizId: string) => call(quizId, 'swap', { method: 'POST' }),
+  swapTo: (quizId: string, step: 'again' | 'done') => call(quizId, `swap/${step}`, { method: 'POST' }),
   status: (quizId: string) => call(quizId),
-  open: (quizId: string) => call(quizId, '', { method: 'POST' }),
-  close: (quizId: string) => call(quizId, '/close', { method: 'POST' }),
+  open: (quizId: string) => call(quizId, 'phones', { method: 'POST' }),
+  close: (quizId: string) => call(quizId, 'phones/close', { method: 'POST' }),
   showAnswers: (quizId: string, show: boolean) =>
-    call(quizId, '', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ show_answers: show }) }),
+    call(quizId, 'phones', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ show_answers: show }) }),
+}
+
+export async function saveGuess(quizId: string, guess: Record<string, number>): Promise<void> {
+  const res = await fetch(`/api/quizzes/${quizId}/guess`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guess }) }).catch(() => null)
+  if (!res) throw new ApiError('Cannot reach the server. Check that it is running, then try again.', 0)
+  if (!res.ok) throw new ApiError((await res.json().catch(() => null))?.detail ?? 'Your guess wasn’t saved. Try again.', res.status)
 }

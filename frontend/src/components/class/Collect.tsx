@@ -2,14 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import type { OptionKey, QuestionCounts, Quiz, QuizResults, ScanOutcome } from '../../types'
 import { Icon } from '../Icon'
 import { Roll } from '../Roll'
+import { Guess } from './Guess'
 import { Settle } from './Settle'
 
 const COLS = ['A', 'B', 'C', 'D', 'blank'] as const
 const SAID = { read: 'Read', check: 'Needs your eye', duplicate: 'Seen before', failed: 'Not read' }
 
-export function Collect({ quiz, results, locked, scanning, outcomes, onPrint, onFreeze, onScan, onSettle, onDuplicate, onTotals, onNext, phones }: {
+export function Collect({ quiz, results, locked, scanning, outcomes, onPrint, onFreeze, onScan, onSettle, onDuplicate, onTotals, onNext, phones, onGuessed }: {
   /** The phone panel, which looks after itself. */
   phones: React.ReactNode
+  onGuessed: () => void
   quiz: Quiz
   results: QuizResults | null
   locked: boolean
@@ -36,6 +38,7 @@ export function Collect({ quiz, results, locked, scanning, outcomes, onPrint, on
     <>
       {!!results?.to_settle.length && <Settle key={quiz.id} items={results.to_settle} quiz={quiz} onSettle={onSettle} />}
       <div className="grid stage collect">
+        {!results?.respondents && <Guess key={`guess-${quiz.id}`} quiz={quiz} onSaved={onGuessed} />}
         {phones}
         <section className="print">
           <h2 className="big">{frozen ? 'Print more sheets' : 'Or print answer sheets'}</h2>

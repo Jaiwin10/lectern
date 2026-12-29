@@ -108,6 +108,7 @@ quizzes = sa.Table(
     sa.Column("version_id", sa.Integer),                 # lesson version that was taught
     sa.Column("created_at", sa.Double, nullable=False),
     sa.Column("frozen_at", sa.Double),
+    sa.Column("guess", json_type()),  # {"M1": 30}: how often the teacher expected each idea, in percent
     sa.Column("class_totals", json_type(), nullable=False, server_default="{}"),  # typed counts by class id
     sa.Column("kind", sa.Text, nullable=False, server_default="lesson"),          # lesson, or review across lessons
     sa.Column("class_id", sa.Text),                                               # the class a review quiz was made for
@@ -125,6 +126,7 @@ responses = sa.Table(
     sa.Column("created_at", sa.Double, nullable=False),
     sa.Column("source", sa.Text, nullable=False, server_default="sheet"),  # sheet, phone
     sa.Column("class_id", sa.Text),
+    sa.Column("again", json_type()),  # {"Q3": "A"} after a partner explained it
     sa.Index("responses_quiz", "quiz_id", "sheet_no"),
 )
 
@@ -136,6 +138,15 @@ links = sa.Table(
     sa.Column("show_answers", sa.Boolean, nullable=False, server_default=sa.false()),  # before the quiz closes
     sa.Column("opened_at", sa.Double, nullable=False),
     sa.Column("closed_at", sa.Double),
+)
+
+# Students explaining questions to each other after a quiz on phones.
+swaps = sa.Table(
+    "swaps", metadata,
+    quiz_fk(primary_key=True),
+    sa.Column("state", sa.Text, nullable=False),    # talk, again, done
+    sa.Column("groups", json_type(), nullable=False),
+    sa.Column("started_at", sa.Double, nullable=False),
 )
 
 repairs = sa.Table(
