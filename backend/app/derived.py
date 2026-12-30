@@ -387,6 +387,11 @@ def rules(lesson: dict[str, Any], kind: str, text: str, slides: list[dict[str, A
     return found
 
 
+def _emptied(text: str) -> bool:
+    """A number with nothing after it, as when all the words of an answer were deleted."""
+    return bool(re.search(r"^\s*\d+[.)]\s*$", text, re.M))
+
+
 def _too_easy(lesson: dict[str, Any], text: str) -> list[str]:
     """Tasks that are thin, copied from the lesson, or left without an answer for the teacher."""
     told = " ".join(terms(lesson["content"]))
@@ -472,8 +477,10 @@ def compare(lesson: dict[str, Any], kind: str, text: str) -> tuple[str, list[dic
         span = checks.find_span(text, excerpt)
         safe = span and len(fix) <= 2 * len(excerpt) + 200 and not re.search(r"^#{1,6}\s", excerpt + "\n" + fix, re.M)
         # Deleting an answer would leave a task without one, so that is left to the teacher.
-        if safe and (fix or p.get("kind") == "added"):
-            text = text[: span[0]] + fix + text[span[1]:]
+        fixed = text[: span[0]] + fix + text[span[1]:] if span else text
+        # A numbered task or answer may be corrected, but never disappear: a gap is worse than a doubtful answer.
+        if safe and (fix or p.get("kind") == "added") and numbered(fixed) == numbered(text) and (_emptied(text) or not _emptied(fixed)):
+            text = fixed
         elif span:
             notes.append({"excerpt": text[span[0]:span[1]], "note": note or "This differs from the lesson."})
     for s in arithmetic.wrong_sums(text):

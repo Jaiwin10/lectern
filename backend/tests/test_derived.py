@@ -333,3 +333,16 @@ def test_a_long_request_waits_for_a_small_allowance(monkeypatch):
     llm._throttle("gemma-4-x", "a")
     assert gaps == [6, 33, 6]
     assert llm._fits("gemma-4-x", "a" * 50_000) and not llm._fits("gemma-4-x", "a" * 60_000) and not llm._fits("gemma-4-x", "水" * 16_000)
+
+
+def test_comparing_never_makes_an_answer_disappear(made, monkeypatch):
+    sheet = f"# W\n\n1. What is it?\n2. Why?\n3. How many?\n{derived.ANSWERS_MARK}\n1. A cell.\n2. Because plants glow.\n3. Seven."
+    problems = [
+        {"kind": "added", "excerpt": "2. Because plants glow.", "note": "Not in the lesson.", "fix": ""},  # would leave task 2 without an answer
+        {"kind": "added", "excerpt": "A cell.", "note": "Not said.", "fix": ""},                          # would leave a bare number
+        {"kind": "wrong_answer", "excerpt": "3. Seven.", "note": "It is eight.", "fix": "3. Eight."},
+    ]
+    monkeypatch.setattr(llm, "complete_json", lambda *a, **k: {"problems": problems})
+    text, notes = derived.compare(made, "worksheet", sheet)
+    assert text == sheet.replace("Seven", "Eight")
+    assert [n["excerpt"] for n in notes] == ["2. Because plants glow.", "A cell."]
