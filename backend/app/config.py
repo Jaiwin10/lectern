@@ -106,7 +106,8 @@ def load_settings() -> Settings:
         student_url=_env("STUDENT_URL").rstrip("/"),
         google_client_id=_env("GOOGLE_CLIENT_ID") if _env("GOOGLE_CLIENT_SECRET") else "",
         google_client_secret=_env("GOOGLE_CLIENT_SECRET"),
-        public_url=(_env("PUBLIC_URL") or f"http://localhost:{_env('PORT', '8420')}").rstrip("/"),
+        # Render tells each service its own address.
+        public_url=(_env("PUBLIC_URL") or _env("RENDER_EXTERNAL_URL") or f"http://localhost:{_env('PORT', '8420')}").rstrip("/"),
         allowed_emails=_env("ALLOWED_EMAILS"),
     )
 

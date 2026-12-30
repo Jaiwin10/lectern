@@ -268,3 +268,24 @@ def test_deleting_an_account_removes_only_its_own_work(ann, ben, work):
         assert conn.execute(users.select().where(users.c.email == "ann@school.org")).first() is None
     assert loop_db.get_quiz(work["quiz_id"]) is None and documents.existing([work["document_id"]]) == []
     assert classes.get(bens) and ann.get("/api/lessons").status_code == 401
+
+
+@pytest.mark.parametrize("url, status", [
+    ("https://lectern.onrender.com", 503), ("http://52.10.20.30:8420", 503), ("http://localhost:8420", 200), ("http://192.168.1.20:8420", 200),
+])
+def test_a_public_address_without_sign_in_stays_closed(monkeypatch, url, status):
+    monkeypatch.setattr(accounts, "settings", replace(accounts.settings, google_client_id="", google_client_secret="", public_url=url))
+    client = TestClient(app, base_url=url)
+    assert client.get("/api/lessons").status_code == status and client.get("/api/status").status_code == status
+    assert client.get("/api/health").status_code == 200  # the host must still see that it runs
+    if status == 503:
+        assert "GOOGLE_CLIENT_ID" in client.get("/api/lessons").json()["detail"]
+
+
+def test_the_host_tells_lectern_its_address(monkeypatch):
+    from app.config import load_settings
+    monkeypatch.delenv("PUBLIC_URL", raising=False)
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://lectern-ab12.onrender.com")
+    assert load_settings().public_url == "https://lectern-ab12.onrender.com"
+    monkeypatch.setenv("PUBLIC_URL", "https://lectern.example.org/")
+    assert load_settings().public_url == "https://lectern.example.org"

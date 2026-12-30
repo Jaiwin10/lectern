@@ -8,14 +8,34 @@ For one teacher, `./start.sh` on their own computer is enough. This page is for 
 2. **Not for teachers in the EU, UK or Switzerland with a free key.** [Google's terms](https://ai.google.dev/gemini-api/terms) allow only its paid service for apps offered to people there. Outside them, tell teachers that Google may use what they enter to improve its products.
 3. **You hold other people's work.** Turn on accounts, make backups, and read [Accounts](../README.md#accounts).
 
-## What you need
+## The quick way: free, with no server and no domain
+
+[Render](https://render.com) runs Lectern from GitHub and gives it an https address. [Neon](https://neon.com) keeps the database. `render.yaml` sets everything up, and each change to `main` goes live by itself once GitHub's checks pass.
+
+1. **Database.** On Neon, create a project in the Singapore region. Press **Connect**, turn **Connection pooling** off, and copy the address that starts with `postgresql://`.
+2. **Google sign-in.** In the [Google Cloud console](https://console.cloud.google.com/auth/overview), create a project, press **Get started**, and choose **External**. Under **Clients**, create one of type **Web application**. Copy its ID and secret. Under **Audience**, press **Publish app**, or add each teacher as a test user.
+3. **Render.** Sign in with the GitHub account that owns the repository. Choose **New**, then **Blueprint**, pick the repository, and fill in the five values it asks for. `ALLOWED_EMAILS` lists who may sign in, separated by commas.
+4. **Connect the two.** Copy the address Render gave the service `lectern`. In the Google client, under **Authorised redirect URIs**, add that address followed by `/api/auth/callback`.
+
+What to expect from the free plans, in December 2026:
+
+- After 15 minutes without a visitor, Lectern goes to sleep. The next visitor waits about a minute. Open it before class, and open the quiz page once too.
+- The processor is small. In a test with the same limits, a PDF took 12 seconds and each photographed answer sheet about 4.
+- Both services share 750 running hours a month, which is enough because they sleep.
+- Render says its free plan isn't meant for production. It suits a trial.
+
+Without the Google settings, Lectern stays closed on a public address.
+
+## Your own server
+
+### What you need
 
 - A server with Docker. Straight after starting, all six parts together used about 0.6 GB of memory. Leave room for busy times: 2 GB is a sensible minimum.
 - A domain name, with `lectern.example.org` and `quiz.lectern.example.org` both pointing at the server. Ports 80 and 443 must be open.
 
 A free option is [Oracle's Always Free](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm) Arm server, which had 2 processors and 12 GB of memory in December 2026. Oracle may take back a server that stays idle for a week. We haven't run Lectern there.
 
-## Start it
+### Start it
 
 ```bash
 cp .env.example .env
@@ -33,7 +53,7 @@ docker compose -f docker-compose.yml -f docker-compose.https.yml up --build --de
 
 HTTPS certificates are made and renewed by themselves. Students' phones only ever reach `quiz.`, which can show a quiz and take answers, and nothing else.
 
-## Backups
+### Backups
 
 ```bash
 ./backup.sh
@@ -47,7 +67,7 @@ This writes one file to `backups/` while Lectern keeps running. Copy it somewher
 
 It saves the current state first. If the file is damaged, nothing changes. With the HTTPS setup, tell it which files you use: `export LECTERN_COMPOSE="-f docker-compose.yml -f docker-compose.https.yml"`.
 
-## Updating
+### Updating
 
 ```bash
 git pull

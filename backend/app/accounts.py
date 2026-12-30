@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import ipaddress
 import json
 import logging
 import re
@@ -66,6 +67,14 @@ def _hash(token: str) -> str:
 
 def _local() -> bool:
     return _home().hostname in ("localhost", "127.0.0.1", "::1")
+
+
+def _private() -> bool:
+    """This computer or the school's own network, such as 192.168.1.20, which the internet can't reach."""
+    try:
+        return _local() or ipaddress.ip_address(_home().hostname or "").is_private
+    except ValueError:
+        return False
 
 
 def allowed(email: str) -> bool:
@@ -161,8 +170,14 @@ class Gate:
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         path = scope.get("path", "")
-        if scope["type"] != "http" or not enabled() or not path.startswith("/api/") or OPEN.fullmatch(path):
+        if scope["type"] != "http" or not path.startswith("/api/") or OPEN.fullmatch(path):
             return await self.app(scope, receive, send)
+        if not enabled():
+            if _private():
+                return await self.app(scope, receive, send)
+            # One forgotten setting must not hand every lesson, and the AI allowance, to the whole internet.
+            closed = "Lectern is on a public address, so it stays closed until GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set."
+            return await JSONResponse({"detail": closed}, 503)(scope, receive, send)
         request = Request(scope)
         user = await to_thread.run_sync(person, request.cookies.get(cookie_name()))
         problem = None

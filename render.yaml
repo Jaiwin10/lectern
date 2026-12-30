@@ -1,0 +1,36 @@
+# Puts Lectern online for free on Render, and updates it whenever main changes and GitHub's checks pass.
+# Follow docs/DEPLOY.md, "The quick way". The database is on Neon, because Render's free one is deleted after 30 days.
+services:
+  - type: web
+    name: lectern
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: checksPass
+    healthCheckPath: /api/health
+    dockerCommand: uvicorn app.main:app --host 0.0.0.0 --port 10000
+    envVars:
+      - { key: DATABASE_URL, sync: false }            # from Neon
+      - { key: GEMINI_API_KEY, sync: false }
+      - { key: GOOGLE_CLIENT_ID, sync: false }
+      - { key: GOOGLE_CLIENT_SECRET, sync: false }
+      - { key: ALLOWED_EMAILS, sync: false }          # who may sign in, separated by commas
+      - { key: LLM_REQUESTS_PER_MINUTE, value: "10" }
+      - { key: JOB_BACKEND, value: thread }
+      - { key: STUDENT_PORT, value: "0" }             # students use the service below
+      - key: STUDENT_URL
+        fromService: { type: web, name: lectern-quiz, envVarKey: RENDER_EXTERNAL_URL }
+
+  # The quiz page for students' phones. It can't reach lessons or answer keys through its address.
+  - type: web
+    name: lectern-quiz
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: checksPass
+    dockerCommand: uvicorn app.student:app --host 0.0.0.0 --port 10000
+    envVars:
+      - key: DATABASE_URL
+        fromService: { type: web, name: lectern, envVarKey: DATABASE_URL }
