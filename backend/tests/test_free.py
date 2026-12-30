@@ -31,6 +31,7 @@ def models(monkeypatch):
     monkeypatch.setitem(llm._CALLERS, "ollama", caller)
     monkeypatch.setattr(llm, "_resting", {})
     monkeypatch.setattr(llm, "_busy", {})
+    monkeypatch.setattr(llm, "_look_again", {})
     monkeypatch.setattr(llm.time, "sleep", lambda s: None)
     return state, asked
 
@@ -70,6 +71,37 @@ def test_a_busy_model_is_not_waited_for_long_when_others_can_answer(models):
     llm._busy["best"] = time.time() - 1
     state["best"] = "back"
     assert llm.complete("s", "p") == "back"
+
+
+def test_a_model_said_to_be_used_up_is_asked_again_after_a_while(models):
+    state, asked = models
+    state["best"] = llm._DailyLimit(82_800)
+    llm.complete("s", "p"), llm.complete("s", "p")
+    assert asked == ["best", "middle", "middle"]
+    llm._look_again["best"] = time.time() - 1  # half an hour later
+    state["best"] = "back early"
+    assert llm.complete("s", "p") == llm.complete("s", "p") == "back early" and "best" not in llm._resting
+
+
+def test_a_waiting_teacher_gets_the_best_model_then_a_light_one(models, monkeypatch):
+    state, asked = models
+    state["tiny-lite"] = "from tiny"
+    fake = {**llm.settings.__dict__, "llm_chain": ("best", "middle", "small", "tiny-lite")}
+    monkeypatch.setattr(llm, "settings", config.Settings(**fake))
+    patience = []
+    real = llm._ask
+    monkeypatch.setattr(llm, "_ask", lambda *a: (patience.append(llm._patience.get()), real(*a))[1])
+    assert llm.complete("s", "p", quick=True) == "from best"
+    state["best"] = llm._Retryable("the request timed out", stalled=True)
+    assert llm.complete("s", "p", quick=True) == "from tiny" and asked == ["best", "best", "tiny-lite"]
+    assert llm.complete("s", "p", quick=True) == "from middle"  # the best one was silent a moment ago
+    assert patience == [60, 60, None, 60] and llm.complete("s", "p") == "from middle" and patience[-1] is None
+
+
+def test_a_silent_model_is_asked_once_when_others_can_answer(models):
+    state, asked = models
+    state["best"] = llm._Retryable("the request timed out", stalled=True)
+    assert llm.complete("s", "p") == "from middle" and asked == ["best", "middle"]
 
 
 def test_an_overloaded_model_is_asked_again_when_it_is_the_only_one_left(models):

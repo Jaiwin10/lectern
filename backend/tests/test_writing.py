@@ -276,3 +276,26 @@ def test_students_see_the_common_mistakes_but_not_the_teachers_notes():
         node = pdf_text.parse(f"> **{label}:** “X.” Y.").blocks()[0]
         assert not pdf._for_teacher(node)
     assert pdf._for_teacher(pdf_text.parse("> **Nota para el docente:** Escucha.").blocks()[0])
+
+
+BOXES = ("## Light (5 min)\nText.\n\n> **Common mistake:** “Plants only respire at night.” They always respire [S1].\n\n"
+         "## Food (5 min)\n> **Common mistake:** \"Plants take their food from the soil.\" They make it.\n")
+
+
+def test_each_wrong_idea_is_linked_to_the_box_that_corrects_it(lesson):
+    from app import loop_db
+    rows = [{"text": t, "origin": "ai"} for t in ("Plants get their food from the soil.", "Plants only respire at night.", "Seeds are not alive.")]
+    loop_db.replace_misconceptions(lesson["id"], rows)
+    pipeline.link_mistakes({**lesson, "language": "en"}, BOXES)
+    food, night, seeds = loop_db.list_misconceptions(lesson["id"])
+    assert (food["heading"], food["excerpt"]) == ("Food (5 min)", '"Plants take their food from the soil." They make it.')
+    assert night["heading"] == "Light (5 min)" and night["excerpt"].endswith("respire [S1].") and seeds["excerpt"] == ""
+
+
+def test_a_repaired_box_keeps_its_label_and_shape():
+    from app import checks, repair
+    old = '"Plants take their food from the soil." They make it.'
+    fix = repair._fit_box(BOXES, old, '> **Common mistake:** “Plants eat soil.” They make sugar.\n>\n> Weigh the soil: it barely changes.')
+    out = checks.apply_fix(BOXES, {"excerpt": old, "fix": {"type": "replace", "text": fix}})
+    assert out.endswith("## Food (5 min)\n> **Common mistake:** “Plants eat soil.” They make sugar.\n> \n> Weigh the soil: it barely changes.\n")
+    assert repair._fit_box(BOXES, "Text.", "**Bold:** new\nlines") == "**Bold:** new\nlines"  # an ordinary passage is left as it is

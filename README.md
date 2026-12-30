@@ -11,7 +11,7 @@ Lectern researches a topic, writes a cited lesson and has it checked by independ
 6. **Remember.** Results stay apart by class. Lectern suggests when to check an idea again, and a mixed quiz re-tests the most overdue ones.
 7. **Build on it.** A syllabus becomes linked lessons. If a class still gets an earlier idea wrong, the lesson that needs it opens with a refresher.
 
-> **How well does it check facts?** On the five lessons measured with both, the first version caught 20 of 50 planted errors and the current one 49. More lessons are being measured. See [how it was measured and its limits](docs/EVALUATION.md).
+> **How well does it check facts?** Given 130 planted errors in 13 lessons, the current checker caught 124 and the first version 52. See [how it was measured and its limits](docs/EVALUATION.md).
 >
 > **How well does it find evidence?** When a long page is cut to the short excerpt the AI judges, the answer is still there for 95% of unseen test questions, up from 39%. See [what was tuned](docs/TUNING.md).
 >
@@ -167,7 +167,7 @@ Each issue quotes the exact passage and proposes replacement text, so **Apply ch
 
 | Part | How it works |
 |---|---|
-| **Misunderstandings** | Three per lesson, each linked to a passage. "Found in a source" is only claimed when the quoted words are really in that source |
+| **Misunderstandings** | Three per lesson. Each gets a labelled "Common mistake" box, which is the passage a repair rewrites. "Found in a source" is only claimed when the quoted words are really in that source |
 | **Quiz rules** | Plain code checks every quiz: 5 questions, one right answer each, every misunderstanding tested at least twice. Printing locks the quiz |
 | **Reading sheets** | Four corner markers flatten the photo, a QR code identifies the quiz, and each bubble's darkness is measured. Doubtful marks go to the teacher |
 | **What didn't land** | Arithmetic, not AI: linked wrong choices ÷ answers. Flagged at 25% or more, with at least 3 choices |

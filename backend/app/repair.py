@@ -67,6 +67,16 @@ def _verify(lesson: dict[str, Any], texts: dict[str, str]) -> dict[str, dict[str
     return out
 
 
+def _fit_box(content: str, excerpt: str, fix: str) -> str:
+    """A passage inside a "Common mistake" box keeps its label, and its replacement stays in the box."""
+    span = checks.find_span(content, excerpt)
+    if not fix or span is None or not content[content.rfind("\n", 0, span[0]) + 1: span[0]].startswith(">"):
+        return fix
+    fix = re.sub(r"^>[ ]?", "", fix, flags=re.M)
+    fix = re.sub(r"^\*\*[^*\n]{3,40}[:：]\*\*\s*|^\*\*[^*\n]{3,40}\*\*\s*[:：]\s*", "", fix)
+    return fix.replace("\n", "\n> ")
+
+
 @jobs.handler("repair")
 def run(lesson_id: str, quiz_id: str, class_id: str | None = None) -> dict[str, Any]:
     lesson, quiz = db.get_lesson(lesson_id), loop_db.get_quiz(quiz_id)
@@ -83,12 +93,12 @@ def run(lesson_id: str, quiz_id: str, class_id: str | None = None) -> dict[str, 
         heading, excerpt = current_link(lesson["content"], f, live)
         findings.append({**f, "label": f"M{i}", "heading": heading, "excerpt": excerpt, "evidence": _evidence(f)})
 
-    data = llm.complete_json(loop_prompts.DESIGNER_SYSTEM, loop_prompts.repair_prompt(lesson, findings), temperature=0.3)
+    data = llm.complete_json(loop_prompts.DESIGNER_SYSTEM, loop_prompts.repair_prompt(lesson, findings), temperature=0.3, quick=True)
     written = {str(r.get("id")): r for r in data.get("repairs") or [] if isinstance(r, dict)}
     texts = {}
     for f in findings:
         item = written.get(f["label"], {})
-        fix, starter = _tidy(item.get("repair")) if f["excerpt"] else "", _tidy(item.get("starter"))
+        fix, starter = _fit_box(lesson["content"], f["excerpt"], _tidy(item.get("repair"))) if f["excerpt"] else "", _tidy(item.get("starter"))
         if fix:
             texts[f"{f['label']}-repair"] = fix
         if starter:

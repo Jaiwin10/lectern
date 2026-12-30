@@ -55,7 +55,8 @@ STATEMENTS:
 For each, decide exactly as worded:
 - "false": a specialist would call it wrong, and could say why in one sentence.
 - "true": it is correct, or correct at this level.
-- "off_topic": it may be wrong, but it isn't about what this lesson teaches.
+- "off_topic": it may be wrong, but a student could believe it and still do what the lesson teaches correctly.
+- "repeat": it is the same mistake as an earlier statement in this list, in other words or with another example.
 - "unclear": it is debatable, depends on interpretation, or is too vague to be wrong.
 
 Return JSON only: {{"statements": [{{"id": 1, "verdict": "false", "why": "..."}}]}}"""
@@ -197,8 +198,15 @@ def false_prompt(lesson: dict[str, Any], texts: list[str]) -> str:
     )
 
 
-def quiz_prompt(lesson: dict[str, Any], labels: dict[str, dict], counts: dict[str, int] | None, seen: list[dict]) -> str:
-    if counts:
+def quiz_prompt(
+    lesson: dict[str, Any], labels: dict[str, dict], counts: dict[str, int] | None, seen: list[dict], layout: list[list[str]] | None = None,
+) -> str:
+    """`layout` names the ideas each question must include. Models write well and count badly, so the counting is done for them."""
+    if layout:
+        rule = "Tagged options, question by question. Use exactly these IDs, one option each, and no others: " + "; ".join(
+            f"question {i}: {', '.join(ids) or 'none'}" for i, ids in enumerate(layout, 1)
+        )
+    elif counts:
         rule = "Number of questions that must include a tagged option for each idea: " + ", ".join(
             f"{label} exactly {n}" for label, n in counts.items()
         )

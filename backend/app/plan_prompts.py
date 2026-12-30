@@ -89,8 +89,12 @@ PUBLISHED STUDIES ABOUT STUDENTS' MISUNDERSTANDINGS (some may be about other top
 
 Return exactly {need} wrong ideas, in {language}, the most important first.
 - "text": the idea as a student would say it, one clearly false statement. Not a topic or a missing skill.
-- It must matter for this objective, and be something a multiple-choice option could reveal.
-- Prefer ideas that a study above reports. Then give "study" and copy into "quote" the exact words (at least 5) from its
+- A student who believes it would do what the objective says wrongly, in a way a multiple-choice option could reveal. An idea that
+  only shares words with the topic, such as one about schools, careers or policy, is useless here.
+- Start from the mistakes teachers of this subject see every year when students try exactly this.
+- The ideas must be different mistakes. Two wordings or examples of one mistake count as one idea.
+- It must be plainly false, not partly true. "X is the main cause" is no good if X does play a part.
+- If a study above reports one of these ideas, use its version. Never pick an idea just because a study has it. Then give "study" and copy into "quote" the exact words (at least 5) from its
   text that report the idea. If no study reports it, use "" for both. Never stretch a study to fit.
 
 Return JSON only: {{"ideas": [{{"text": "...", "study": "E1", "quote": "..."}}]}}"""

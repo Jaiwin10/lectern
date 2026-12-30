@@ -113,7 +113,7 @@ def test_bad_quiz_gets_one_retry_then_a_clear_error(written, monkeypatch):
     monkeypatch.setattr(llm, "complete_json", fake)
     with pytest.raises(quiz.QuizError, match="follows the rules"):
         quiz.generate(written["id"])
-    assert len(prompts) == quiz.ATTEMPTS and "had these problems" in prompts[1]
+    assert len(prompts) == quiz.MOST_ATTEMPTS and "had these problems" in prompts[1]
 
 
 def scripted(monkeypatch, reviews):
@@ -201,3 +201,11 @@ def test_teachers_own_ideas_are_not_second_guessed(written, monkeypatch):
     quiz.save_misconceptions(written, [{"text": f"My idea number {i}"} for i in range(3)])
     monkeypatch.setattr(llm, "complete_json", lambda s, p, **k: {"links": []} if "collected as" not in p else pytest.fail("checked the teacher"))
     assert quiz.suggest_misconceptions(written["id"]) == {"added": 0}
+
+
+def test_a_second_quiz_is_told_which_ideas_go_in_each_question():
+    from app import loop_prompts
+    labels = {"M1": {"text": "a"}, "M2": {"text": "b"}, "M3": {"text": "c"}}
+    lesson = {"title": "t", "objective": "o", "audience": "", "language": "en", "content": "x"}
+    prompt = loop_prompts.quiz_prompt(lesson, labels, {"M1": 2, "M2": 1, "M3": 1}, [], [["M1", "M3"], ["M2"], [], ["M1"], []])
+    assert "question 1: M1, M3; question 2: M2; question 3: none; question 4: M1; question 5: none" in prompt and "exactly 2" not in prompt

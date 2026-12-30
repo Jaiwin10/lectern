@@ -26,14 +26,14 @@ Before, whole paragraphs were picked by counting shared words, and one that didn
 
 Words now also match by four-letter pieces, which helps where endings change. Hindi lost one point. A search takes about 7 ms instead of 53.
 
-**Words and meaning together.** The two searches used to be merged by position, so a chance word match counted as much as a real answer. Now their scores are added. How often the right page came first, for 100 questions per pair in English, Spanish and Hindi:
+**Words and meaning together.** The two searches used to be merged by position, so a chance word match counted as much as a real answer. Now their scores are added. How often the right page came first, for 80 unseen questions per pair of languages, in English, Spanish and Hindi:
 
 | | Before | Now |
 |---|---|---|
-| Question and file in the same language | 95% | **99%** |
-| Question and file in different languages | 84% | **98%** |
+| Question and file in the same language | 94.6% | **97.5%** |
+| Question and file in different languages | 82.5% | **94.8%** |
 
-These are from the tuning half, because the free allowance ran out. Every weight from 0.1 to 0.5 gave nearly the same result, so it isn't finely fitted. On 80 unseen English questions the new version got 97.5%.
+The weights were chosen on the other half, where every value from 0.1 to 0.5 gave nearly the same result.
 
 **Large files.** The free allowance covers about 100 passages a minute. A big textbook used to stop part-way and never continue, and search then favoured the pages it had reached. Indexing now keeps to the limit, continues by itself, and is used only when the whole file is done.
 
@@ -59,9 +59,33 @@ Plain code now also reads sums written as formulas, such as `$0.999 \times 0.01 
 
 The scores in [EVALUATION.md](EVALUATION.md) are from before this was added.
 
+## Never teaching a mistake by accident
+
+The first full lesson made from the search bar stated two wrong ideas as plain sentences and corrected them only afterwards. A student who skims would learn the mistake. Now every wrong idea sits in a box labelled "Common mistake" in the lesson's language. If the AI forgets the label, code adds it.
+
+Each idea is also linked to its box by code. Before, a lesson's own ideas had no linked passage, so a repair after the quiz had nothing to rewrite until the teacher picked one.
+
+## Choosing the wrong ideas to correct
+
+These ideas decide what the quiz tests and what gets repaired. For one real supply-and-demand lesson, all three were about university degrees and worker shortages, taken from education studies that happen to use the same words. The instructions now ask for mistakes a student would make while doing exactly what the objective says, and a check drops repeats and off-topic ideas.
+
+- **The failing lesson, six tries each:** before, all six tries were about degrees and jobs instead of the objective. Now all six are about shifts, movements along the curve and equilibrium.
+- **Eight other topics:** no difference. Another model graded 20 of 24 ideas as good with both versions.
+
+## Quizzes
+
+- **Speed:** making a quiz took 235 seconds when the strong models were overloaded. The best model now gets one minute, then a lightweight one takes over: 38 seconds in the next run. The rules and the independent answer check apply whichever model writes.
+- **Second quizzes** must test each idea as often as the first. A lightweight model failed at that count, so code now decides which ideas go in each question. It then succeeded in all nine tries, on three lessons.
+
 ## Waiting less
 
-The two reviews never see each other's work, so they now run at the same time. The gain hasn't been timed on real lessons yet.
+Times from real runs on 30 December 2026, on free models that were often overloaded. They vary a lot from one lesson to the next.
+
+- **Research:** 138 seconds in the first run, then 33 to 79. Wikipedia limits how fast shared cloud addresses may ask, and Lectern kept retrying. It now leaves a service alone for a while after three refusals, and fetches books, videos and pictures together.
+- **Overloaded models:** one that refuses twice is skipped for two minutes while another can answer.
+- **"Used up for 23 hours":** a model that said this answered 13 minutes later, so Lectern asks again every half hour.
+- **Silent requests:** some never answer. Of 189 answers from the lightweight model, 99% came within 39 seconds and none took over 56, so it now gives up after 60 seconds instead of 120. Stronger models get 150 seconds instead of 300, and aren't asked twice.
+- **The two reviews** run at the same time.
 
 ## Run it yourself
 

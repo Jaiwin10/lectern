@@ -299,6 +299,26 @@ def mark_mistakes(text: str, lesson: dict[str, Any], ideas: list[str]) -> str:
     return "".join(out)
 
 
+def link_mistakes(lesson: dict[str, Any], text: str) -> None:
+    """Tie each wrong idea to the passage that corrects it, so a repair after the quiz knows what to rewrite."""
+    label = re.escape(mistake_label(lesson))
+    boxes = [m.group(1).strip() for m in re.finditer(rf"^>\s*\*\*{label}\s*[:：]?\*\*\s*[:：]?\s*(.+)$", text, re.M)]
+    ideas = loop_db.list_misconceptions(lesson["id"])
+    free = list(boxes)
+    for idea in ideas:
+        words = set(terms(idea["text"]))
+        # The idea is quoted first, so the start of the box says which one it is.
+        fit = {b: len(words & set(terms(b[: 2 * len(idea["text"]) + 40]))) / max(len(words), 1) for b in free}
+        best = max(fit, key=lambda b: fit[b], default=None)
+        if best is None or fit[best] < 0.6:
+            continue
+        free.remove(best)
+        before = re.findall(r"^##\s+(?!#)(.+?)\s*$", text[: text.find(best)], re.M)
+        idea.update(excerpt=best, heading=before[-1] if before else "")
+    if boxes:
+        loop_db.replace_misconceptions(lesson["id"], ideas)
+
+
 def _correction_note(changed: list[dict[str, Any]]) -> str:
     citations = sum(1 for c in changed if c.get("wrong_citations"))
     parts = [f"{len(changed) - citations} statement(s)"] * (len(changed) > citations) + [f"{citations} citation(s)"] * bool(citations)
@@ -330,6 +350,8 @@ def _draft(lesson: dict[str, Any]) -> None:
         changed = []
     if changed:
         db.save_content(lesson["id"], corrected, _correction_note(changed), "ai")
+        text = corrected
+    link_mistakes(lesson, text)
     # Older reviews no longer describe this text.
     db.update_lesson(lesson["id"], qc_facts=None, qc_teaching=None, qc_class=None)
 

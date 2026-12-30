@@ -7,6 +7,7 @@ readable `LLMError`.
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 import json
 import logging
 import re
@@ -165,8 +166,9 @@ def _gemini(system: str, prompt: str, model: str, json_mode: bool, max_tokens: i
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": config,
         },
-        # Of 189 answers from a lightweight model, 99% came within 39 seconds and none took over 56. Later ones never came.
-        timeout=60 if "-lite" in model else 120 if reason else 300,
+        # Of 189 answers from a lightweight model, 99% came within 39 seconds and none took over 56. The stronger ones took
+        # up to 131. A request that is silent for longer has never been seen to answer. Gemma is slow, not silent.
+        timeout=_patience.get() or (60 if "-lite" in model else 300 if model.startswith("gemma") else 150),
     )
     candidates = data.get("candidates") or []
     if not candidates:
@@ -229,8 +231,10 @@ def complete(
     max_tokens: int = 32000,
     temperature: float = 0.3,
     reason: bool = False,
+    quick: bool = False,
 ) -> str:
-    """`reason` lets the model think before answering. Slower, but it catches more when checking facts."""
+    """`reason` lets the model think before answering. Slower, but it catches more when checking facts.
+    `quick` is for when a teacher is waiting: the best model gets one minute, then the lightweight ones take over."""
     provider = settings.llm_provider
     caller = _CALLERS.get(provider)
     if caller is None:
@@ -238,10 +242,12 @@ def complete(
     if not is_configured():
         raise LLMError(f"No API key is set for {provider}. Add it to .env and restart the server.")
     chain = _chain(model or settings.llm_model)
+    if quick:
+        chain = _quick(chain)
     overloaded: _Retryable | None = None
     too_long = False
     for place, name in enumerate(chain):
-        if _resting.get(name, 0) > time.time():
+        if min(_resting.get(name, 0), _look_again.get(name, 0)) > time.time():
             continue
         if _busy.get(name, 0) > time.time() and any(_resting.get(n, 0) <= time.time() for n in chain[place + 1:]):
             continue  # it was overloaded a moment ago, and another can answer
@@ -251,10 +257,14 @@ def complete(
         try:
             # With another model to turn to, don't wait long for a busy one.
             tries = ATTEMPTS if place == len(chain) - 1 else min(ATTEMPTS, 2)
-            return _ask(caller, name, tries, system, prompt, json_mode, max_tokens, temperature, reason)
+            _patience.set(QUICK if quick and place < len(chain) - 1 else None)
+            text = _ask(caller, name, tries, system, prompt, json_mode, max_tokens, temperature, reason)
+            _resting.pop(name, None)
+            return text
         except _DailyLimit as exc:
             log.warning("%s: %s, back in %.1f hours", name, exc, exc.seconds / 3600)
             _resting[name] = time.time() + exc.seconds
+            _look_again[name] = time.time() + LOOK_AGAIN
         except _Retryable as exc:
             overloaded = exc
             _busy[name] = time.time() + BUSY_REST
@@ -270,8 +280,23 @@ def complete(
 _resting: dict[str, float] = {}
 BUSY_REST = 120  # seconds before trying an overloaded model again while others can answer
 _busy: dict[str, float] = {}
+# Google once said "23 hours" and the model answered 13 minutes later. Asking again costs nothing.
+LOOK_AGAIN = 1800
+_look_again: dict[str, float] = {}
 # The benchmark turns this on: one named model, no stand-ins and no remembered answers.
 PURE = False
+
+
+QUICK = 60  # seconds
+_patience: ContextVar[int | None] = ContextVar("lectern_patience", default=None)
+
+
+def _quick(chain: tuple[str, ...]) -> tuple[str, ...]:
+    """The best model that isn't resting or overloaded, then the lightweight ones."""
+    now = time.time()
+    light = tuple(n for n in chain if "-lite" in n)
+    free = [n for n in chain if n not in light and max(_resting.get(n, 0), _busy.get(n, 0)) <= now]
+    return (*free[:1], *light) if light else chain
 
 
 def _chain(model: str) -> tuple[str, ...]:
@@ -303,8 +328,8 @@ def _ask(caller, model, tries, system, prompt, json_mode, max_tokens, temperatur
             return text
         except _Retryable as exc:
             log.warning("%s failed, attempt %d: %s", model, attempt + 1, exc)
-            if attempt == tries - 1:
-                raise
+            if attempt == tries - 1 or exc.stalled and tries < ATTEMPTS:
+                raise  # a silent model isn't asked twice when another can answer
             if exc.stalled:
                 reason = False  # reasoning sometimes never ends; a plain answer beats none
             time.sleep(min(exc.retry_after or 4 * (attempt + 1) ** 2, 45))

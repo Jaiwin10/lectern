@@ -17,6 +17,7 @@ TARGETS = 3
 SPARE = 2  # extra ideas to ask for, because some turn out to be true
 QUESTIONS = 5
 ATTEMPTS = 3
+MOST_ATTEMPTS = 5
 KEYS = ("A", "B", "C", "D")
 _POSITIONAL = re.compile(r"\b(all|none|both|neither|any) of (the )?(above|these|them)\b|\b(both|neither) [A-D] (and|nor|or) [A-D]\b", re.I)
 
@@ -336,13 +337,21 @@ def _write(lesson, targets, counts, before, seen) -> tuple[list[dict[str, Any]],
     """Write a quiz, check it against the rules and an independent answer, and keep the best attempt."""
     labels = {f"M{i}": m for i, m in enumerate(targets, 1)}
     wanted = {label: counts[m["id"]] for label, m in labels.items()} if counts else None
-    prompt = loop_prompts.quiz_prompt(lesson, labels, wanted, [*(before or []), *seen])
+    layout = None
+    if before:
+        # The same ideas together as in the first quiz, one place further on.
+        by_id = {m["id"]: label for label, m in labels.items()}
+        layout = [sorted({by_id[o["misconception_id"]] for o in q["options"] if o["misconception_id"] in by_id}) for q in before]
+        layout = layout[-1:] + layout[:-1]
+    prompt = loop_prompts.quiz_prompt(lesson, labels, wanted, [*(before or []), *seen], layout)
     wrong: list[str] = []
     best: tuple[list, list] | None = None  # (questions, warnings) with the fewest warnings so far
-    for _ in range(ATTEMPTS):
+    for attempt in range(MOST_ATTEMPTS):
+        if best and attempt >= ATTEMPTS:
+            break  # usable, though not perfect; more tries are only for quizzes that break a rule
         extra = "\n\nYour last attempt had these problems. Fix them:\n- " + "\n- ".join(wrong) if wrong else ""
         data = llm.complete_json(
-            loop_prompts.DESIGNER_SYSTEM, prompt + extra, model=settings.llm_model, temperature=0.4, list_key="questions",
+            loop_prompts.DESIGNER_SYSTEM, prompt + extra, model=settings.llm_model, temperature=0.4, list_key="questions", quick=True,
         )
         questions = _parse(data, labels)
         wrong = problems(questions, targets, before, seen)
