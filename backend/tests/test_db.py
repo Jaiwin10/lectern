@@ -78,9 +78,9 @@ def test_a_dead_workers_claim_expires(lesson):
 def test_mark_interrupted_leaves_live_workers_alone(lesson):
     db.claim(lesson["id"])
     db.set_step(lesson["id"], "draft", "running")
-    db.mark_interrupted(older_than=db.STALE_AFTER)
-    assert db.get_lesson(lesson["id"])["steps"]["draft"]["status"] == "running"
     db.mark_interrupted()
+    assert db.get_lesson(lesson["id"])["steps"]["draft"]["status"] == "running"
+    db.mark_interrupted(everything=True)
     assert db.get_lesson(lesson["id"])["steps"]["draft"]["status"] == "failed"
     assert not db.is_claimed(lesson["id"])
 

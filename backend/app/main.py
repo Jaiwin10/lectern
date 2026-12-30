@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import (
-    accounts, answers, checks, course_api, db, derived, documents, export, library_api, llm, locale_data, loop_api, loop_db, pdf_api, phones, pipeline, student, timing,
+    accounts, answers, checks, course_api, db, derived, documents, export, jobs, library_api, llm, locale_data, loop_api, loop_db, pdf_api, phones, pipeline, student, timing,
 )
 from .config import ROOT, settings
 from .scripts import count_words, has_han
@@ -37,7 +37,7 @@ async def lifespan(_: FastAPI):
 def _tidy(startup: bool = False) -> None:
     """Clear work that was cut off and old pictures, and continue lessons that waited for a free allowance."""
     threads_restarted = startup and settings.job_backend == "thread"
-    db.mark_interrupted(older_than=0 if threads_restarted else db.STALE_AFTER)
+    pipeline.carry_on(db.mark_interrupted(everything=threads_restarted))
     loop_db.purge_crops()
     answers.purge()
     pipeline.resume_waiting()
@@ -45,9 +45,13 @@ def _tidy(startup: bool = False) -> None:
 
 
 def _tidy_often(stop: threading.Event) -> None:
-    while not stop.wait(600):
+    minutes = 0
+    while not stop.wait(60):
+        minutes += 1
         try:
-            _tidy()
+            # Dead work is looked for every minute, because a teacher may be watching it. The rest can wait.
+            pipeline.carry_on(db.mark_interrupted()) if minutes % 10 else _tidy()
+            jobs.deliver_again()
         except Exception:
             logging.getLogger("lectern").exception("tidy-up failed")
 

@@ -13,8 +13,9 @@ from .config import settings
 celery = Celery("lectern", broker=settings.redis_url)
 celery.conf.update(
     task_ignore_result=True,        # job state lives in the database
-    task_acks_late=True,            # a job is re-delivered if its worker dies
-    task_reject_on_worker_lost=True,
+    # A job leaves the queue when a worker takes it. If that worker dies, the database notices (db.mark_interrupted) and the
+    # lesson goes on from its last finished step. Leaving that to the queue made workers crash whenever Redis restarted.
+    task_acks_late=False,
     worker_prefetch_multiplier=1,   # AI jobs are long, so don't hoard them
     broker_connection_retry_on_startup=True,
     broker_transport_options={"visibility_timeout": 3 * 3600, "socket_connect_timeout": 3},

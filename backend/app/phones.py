@@ -23,7 +23,7 @@ from reportlab.graphics.barcode.qr import QrCodeWidget
 
 from . import classes, db, loop_db, quiz, swap
 from .config import settings
-from .schema import links, quizzes, responses
+from .schema import lessons, links, quizzes, responses
 
 LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I/L, which are misread from a board
 CODE_LENGTH = 6
@@ -230,11 +230,33 @@ def _find(code: str) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     code = code.strip().upper()
     with db.read() as conn:
         link = db.one(conn, sa.select(links).where(links.c.code == code)) if len(code) == CODE_LENGTH else None
-    found = loop_db.get_quiz(link["quiz_id"]) if link else None
-    lesson = db.get_lesson(found["lesson_id"]) if found else None
-    if not (link and found and lesson):
+    paper = _paper(link["quiz_id"]) if link else None
+    if not (link and paper):
         raise HTTPException(404, "No quiz has this code.")
-    return link, found, lesson
+    return link, *paper
+
+
+KEEP = 30  # seconds
+_papers: dict[str, tuple[float, tuple[dict[str, Any], dict[str, Any]]]] = {}
+
+
+def _paper(quiz_id: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """The quiz, and the lesson's title and language. A whole class asks every few seconds and a used quiz can't
+    change, so it is read from the database twice a minute, not for every phone."""
+    now = time.monotonic()
+    kept = _papers.get(quiz_id)
+    if kept and kept[0] > now:
+        return kept[1]
+    with db.read() as conn:
+        found = db.one(conn, sa.select(quizzes).where(quizzes.c.id == quiz_id))
+        lesson = db.one(conn, sa.select(lessons.c.id, lessons.c.title, lessons.c.language).where(lessons.c.id == found["lesson_id"])) if found else None
+    if not (found and lesson):
+        return None
+    if found["frozen_at"]:
+        for old in [k for k, (until, _) in list(_papers.items()) if until <= now]:
+            _papers.pop(old, None)
+        _papers[quiz_id] = (now + KEEP, (found, lesson))
+    return found, lesson
 
 
 def _view(link: dict[str, Any], found: dict[str, Any], lesson: dict[str, Any], mine: dict[str, Any] | None) -> dict[str, Any]:

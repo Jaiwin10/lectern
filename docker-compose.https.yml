@@ -1,0 +1,24 @@
+# Puts Lectern on the internet with HTTPS. Caddy gets and renews the certificates by itself, for free.
+#   DOMAIN=lectern.example.org docker compose -f docker-compose.yml -f docker-compose.https.yml up --build -d
+# Before that, point DOMAIN and quiz.DOMAIN at this server, and turn on accounts (docs/DEPLOY.md).
+services:
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { DOMAIN: "${DOMAIN:?Set DOMAIN to your address, such as lectern.example.org}" }
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificates:/data"]
+    depends_on: [api, students]
+  api: &named
+    environment:
+      PUBLIC_URL: https://${DOMAIN}
+      STUDENT_URL: https://quiz.${DOMAIN}
+  worker: *named
+  worker-quick: *named
+  students:
+    ports: !reset []   # only through HTTPS
+    environment:
+      PUBLIC_URL: https://${DOMAIN}
+      STUDENT_URL: https://quiz.${DOMAIN}
+volumes:
+  certificates:

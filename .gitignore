@@ -9,3 +9,4 @@ __pycache__/
 *.zip
 backend/evals/runs/.unfinished/
 backend/evals/.data/
+backups/

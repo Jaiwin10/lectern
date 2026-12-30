@@ -143,7 +143,7 @@ def test_interrupted_steps_become_retryable():
     db.init_db()
     lesson = db.create_lesson("T", "Explain something useful here", "")
     db.set_step(lesson["id"], "research", "running")
-    db.mark_interrupted()
+    db.mark_interrupted(everything=True)
     step = db.get_lesson(lesson["id"])["steps"]["research"]
     assert step["status"] == "failed" and "Retry" in step["error"]
 

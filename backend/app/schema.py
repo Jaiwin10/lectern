@@ -84,6 +84,7 @@ jobs = sa.Table(
     sa.Column("result", json_type()),
     sa.Column("created_at", sa.Double, nullable=False),
     sa.Column("started_at", sa.Double),
+    sa.Column("beat", sa.Double),            # a running job writes the time here every few seconds
     sa.Column("finished_at", sa.Double),
     sa.Index("jobs_lesson", "lesson_id", "created_at"),
 )

@@ -40,8 +40,35 @@ jobs:
       - run: npm ci
       - run: npm run build
 
-  image:
+  # The production setup, really running: API, students' server, two workers, Postgres and Redis.
+  stack:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t lectern .
+      - run: |
+          printf 'LLM_PROVIDER=ollama\nOLLAMA_URL=http://localhost:1\n' > .env
+          docker compose up --build --detach --wait --wait-timeout 180
+      - name: A class of 150 answers at once, and no answer is lost
+        run: docker compose exec -T api python -m evals.phones 150
+      - name: A lesson whose worker is killed goes on by itself
+        run: |
+          docker compose exec -T api python -m evals.kill start
+          docker compose kill worker && docker compose start worker
+          docker compose exec -T api python -m evals.kill wait
+      - name: A lesson survives a wiped queue
+        run: |
+          docker compose stop worker
+          docker compose exec -T api python -m evals.kill queue
+          docker compose exec -T queue redis-cli flushall
+          docker compose start worker
+          docker compose exec -T api python -m evals.kill found
+      - name: A backup can be restored, and a damaged one changes nothing
+        run: |
+          count() { docker compose exec -T api python -c "from app import db; print(len(db.list_lessons()))"; }
+          before=$(count); ./backup.sh; saved=$(ls backups/*.gz)
+          docker compose exec -T api python -c "from app import db; db.create_lesson('Later', 'Explain one more thing now.', '')"
+          (gunzip -c "$saved" | head -60; echo 'NOT SQL;') | gzip > damaged.gz
+          ! ./backup.sh restore damaged.gz && [ "$(count)" = $((before + 1)) ]
+          ./backup.sh restore "$saved" && [ "$(count)" = "$before" ]
+      - if: failure()
+        run: docker compose logs --tail 100

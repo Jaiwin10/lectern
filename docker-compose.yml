@@ -5,6 +5,7 @@
 x-app: &app
   build: .
   env_file: [{ path: .env, required: false }]
+  restart: unless-stopped   # after a crash or a reboot
   environment: &env
     DATABASE_URL: postgresql://lectern:lectern@db:5432/lectern
     REDIS_URL: redis://queue:6379/0
@@ -40,11 +41,13 @@ services:
     command: celery -A app.worker worker --loglevel=info -Q quick -n quick@%h --concurrency=2
   db:
     image: pgvector/pgvector:pg16
+    restart: unless-stopped
     environment: { POSTGRES_USER: lectern, POSTGRES_PASSWORD: lectern, POSTGRES_DB: lectern }
     volumes: [db:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U lectern"], interval: 5s, retries: 10 }
   queue:
     image: redis:7-alpine
+    restart: unless-stopped
     command: redis-server --appendonly yes
     volumes: [queue:/data]
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 10 }

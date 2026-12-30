@@ -60,7 +60,7 @@ Lectern works without accounts on your own computer. With Google sign-in, each t
 - Lectern asks Google only for a name, email and picture. It stores no Google token, and only a hash of the session.
 - Every request is checked twice: once by its address, and again inside each database query.
 - Anyone can delete their account with everything in it. Students never need an account.
-- On a public address, set `PUBLIC_URL` and `ALLOWED_EMAILS`, and put https in front. Everyone who signs in shares your AI key.
+- To share one Lectern on the internet, with HTTPS and backups, follow [docs/DEPLOY.md](docs/DEPLOY.md). Everyone who signs in shares your AI key.
 
 ### Classes, material and courses
 
@@ -210,7 +210,8 @@ Each issue quotes the exact passage and proposes replacement text, so **Apply ch
 | Rate limit, 5xx error or timeout from the LLM | Up to 7 attempts with growing waits (respects `Retry-After`), then a readable error and **Retry** |
 | Truncated, empty or non-JSON model output | Rejected with a clear message. JSON gets one automatic repair attempt |
 | A research provider fails | Falls back to the next provider and records a note on the Sources tab |
-| Server stopped mid-run | Interrupted steps become *failed: retry this step* on the next start |
+| Server or worker stopped mid-run | The lesson goes on by itself from the step it was at. After three times in a day it waits for you |
+| The job queue is lost | The database knows what is waiting and sends it again within two minutes |
 | Unsaved edits | Warning before leaving the page. A copy is kept in the browser. QC fixes are blocked until you save, so they can't overwrite your edits |
 
 ## Project structure

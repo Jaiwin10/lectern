@@ -45,13 +45,20 @@
 
 ## The cost: more flags
 
-The current version also marked 52 passages we hadn't changed, 4 per lesson on average. The first version marked none. Reading through them:
+The current version also marked 52 passages we hadn't changed, 4 per lesson on average. The first version marked none. An AI assistant from a different model family than the checker sorted all 52 against the lessons' sources:
 
-- **Some are real mistakes** in the AI-written lessons. The contract lesson credited "intention to create legal relations" to Section 10 of the Indian Contract Act, which doesn't mention it. The binary search lesson said searching for 23 in `[23, 2, 38, 5, 12]` would fail; it happens to succeed.
-- **Many are about citations**, where the sentence is true but the source doesn't say it. Lectern shows these as low priority.
-- **Some are false alarms**, such as flagging a sentence that describes a common mistake.
+| What the mark was | Passages |
+|---|---|
+| A real mistake in the AI-written lesson | 6 |
+| Wrong only because of an error planted just before it | 1 |
+| True, but the cited source doesn't say it | 25 |
+| Arguable | 4 |
+| **False alarm** | **16, about 1.2 per lesson** |
 
-No subject expert has sorted them, so we don't give a false-alarm rate.
+- **Real mistakes** include a teacher's note saying that false positives cover "99% of the healthy population", and a Section 10 requirement that the Indian Contract Act doesn't contain.
+- **Citation problems** are shown to the teacher as low priority. The sentence stays and only the wrong citation is removed.
+
+No subject expert has reviewed the sorting. Every passage is in `backend/evals/flags.json` with the reason, so anyone can disagree.
 
 In normal use the same checker also corrected real errors, such as a claim that the Bank of England gained sole control of interest rates in 1992 (it was 1998).
 

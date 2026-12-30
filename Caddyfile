@@ -1,0 +1,15 @@
+# Teachers use DOMAIN. Students' phones use quiz.DOMAIN, which can only show a quiz and take answers.
+{$DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 100MB
+	}
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy api:8420
+}
+
+quiz.{$DOMAIN} {
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy students:8421
+}

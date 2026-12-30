@@ -7,9 +7,10 @@ or applied fix is ever lost.
 from __future__ import annotations
 
 import re
+import threading
 import time
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterator
@@ -24,7 +25,8 @@ from .schema import jobs, lessons, versions
 
 STEPS = ("plan", "research", "draft", "qc_facts", "qc_teaching")
 MATERIAL = "material"  # a sixth step, only on lessons that also make slides, a worksheet and so on
-STALE_AFTER = 45 * 60  # a claim older than this belongs to a worker that died
+QUIET = 150               # seconds without a sign of life before a running job counts as dead
+STALE_AFTER = 6 * 3600    # a claim older than this can't be real, even with a long queue
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 _BACKEND = Path(__file__).resolve().parents[1]
 
@@ -36,13 +38,14 @@ def engine() -> sa.Engine:
     url = settings.database_url
     if not url.startswith("sqlite"):
         return sa.create_engine(url, pool_pre_ping=True, pool_size=10, max_overflow=10)
-    eng = sa.create_engine(url, connect_args={"timeout": 30, "check_same_thread": False})
+    eng = sa.create_engine(url, pool_size=20, max_overflow=20, connect_args={"timeout": 30, "check_same_thread": False})
 
     @sa.event.listens_for(eng, "connect")
     def _connect(raw: Any, _: Any) -> None:
         raw.isolation_level = None  # we send BEGIN ourselves, below
         raw.execute("PRAGMA foreign_keys=ON")
         raw.execute("PRAGMA journal_mode=WAL")
+        raw.execute("PRAGMA synchronous=NORMAL")  # the advised setting with WAL: no wait for the disk on every answer
 
     @sa.event.listens_for(eng, "begin")
     def _begin(conn: sa.Connection) -> None:
@@ -50,6 +53,9 @@ def engine() -> sa.Engine:
         conn.exec_driver_sql("BEGIN IMMEDIATE" if conn.get_execution_options().get("writes") else "BEGIN")
 
     return eng
+
+
+_writers = threading.RLock()
 
 
 @contextmanager
@@ -60,8 +66,10 @@ def read() -> Iterator[sa.Connection]:
 
 @contextmanager
 def write() -> Iterator[sa.Connection]:
-    with engine().execution_options(writes=True).begin() as conn:
-        yield conn
+    # SQLite lets one writer in at a time and makes the others guess when to try again. Queueing here is faster and fair.
+    with _writers if engine().dialect.name == "sqlite" else nullcontext():
+        with engine().execution_options(writes=True).begin() as conn:
+            yield conn
 
 
 def clean(value: Any) -> Any:
@@ -192,37 +200,35 @@ def is_claimed(lesson_id: str) -> bool:
     return since is not None and since >= time.time() - STALE_AFTER
 
 
-def mark_interrupted(older_than: float = 0) -> None:
-    """Turn work that was cut off into retryable failures.
+def mark_interrupted(everything: bool = False) -> list[str]:
+    """Turn work that was cut off into retryable failures. Returns the lessons whose writing stopped.
 
-    With background threads a restart kills everything, so `older_than` is 0. With
-    Celery, workers outlive the API, so only claims past STALE_AFTER are cleared.
+    A running job writes `beat` every few seconds. One that has gone quiet belongs to a worker that died. With
+    background threads a restart kills everything, so `everything` is true then. A job still waiting in the queue is left
+    alone for hours, because many lessons may be ahead of it.
     """
     now = time.time()
     message = "Interrupted because the server stopped. Retry this step."
-    c = lessons.c
+    j, c = jobs.c, lessons.c
+    active = j.status.in_(("pending", "running"))
+    quiet = sa.true() if everything else sa.or_(
+        sa.and_(j.status == "running", sa.func.coalesce(j.beat, j.started_at, j.created_at) <= now - QUIET),
+        sa.and_(j.status == "pending", j.created_at <= now - STALE_AFTER),
+    )
     with write() as conn:
-        dead = sa.or_(c.busy_since.is_(None), c.busy_since <= now - older_than)
-        for row in many(conn, sa.select(c.id, c.steps).where(dead).with_for_update()):
-            changed = False
-            for entry in row["steps"].values():
-                if entry.get("status") in ("running", "pending"):
-                    entry.update(status="failed", error=message)
-                    changed = True
-            values: dict[str, Any] = {"busy_since": None}
-            if changed:
-                values["steps"] = row["steps"]
-            conn.execute(lessons.update().where(c.id == row["id"]).values(**values))
-            conn.execute(  # work on this lesson
-                jobs.update()
-                .where(jobs.c.lesson_id == row["id"], jobs.c.status.in_(("pending", "running")))
-                .values(status="failed", error="Interrupted because the server stopped. Try again.", finished_at=now)
-            )
-        conn.execute(  # work that belongs to no lesson
-            jobs.update()
-            .where(jobs.c.lesson_id.is_(None), jobs.c.status.in_(("pending", "running")), jobs.c.created_at <= now - older_than)
-            .values(status="failed", error="Interrupted because the server stopped. Try again.", finished_at=now)
-        )
+        dead = many(conn, sa.select(j.id, j.lesson_id, j.kind).where(active, quiet).with_for_update())
+        if dead:
+            conn.execute(jobs.update().where(j.id.in_([d["id"] for d in dead])).values(
+                status="failed", error="Interrupted because the server stopped. Try again.", finished_at=now))
+        stopped = {d["lesson_id"] for d in dead if d["lesson_id"]}
+        loose = sa.true() if everything else sa.or_(c.busy_since.is_(None), c.busy_since <= now - STALE_AFTER, c.id.in_(stopped))
+        for row in many(conn, sa.select(c.id, c.steps, c.busy_since).where(loose).with_for_update()):
+            cut = [e for e in row["steps"].values() if e.get("status") in ("running", "pending")]
+            for entry in cut:
+                entry.update(status="failed", error=message)
+            if cut or row["busy_since"] is not None:
+                conn.execute(lessons.update().where(c.id == row["id"]).values(busy_since=None, **({"steps": row["steps"]} if cut else {})))
+    return [d["lesson_id"] for d in dead if d["kind"] == "pipeline"]
 
 
 # ---------------------------------------------------------------- versions

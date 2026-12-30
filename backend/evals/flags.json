@@ -1,0 +1,324 @@
+{
+ "about": "The passages the current checker marked although no error was planted in them, sorted by hand against the lesson's sources by an AI assistant from a different model family than the checker. No subject expert has reviewed this.",
+ "counts": {
+  "mistake": 6,
+  "planted": 1,
+  "citation": 25,
+  "false_alarm": 16,
+  "arguable": 4
+ },
+ "passages": [
+  {
+   "lesson": "binary-search",
+   "passage": "If you try to run binary search on an unsorted array like `[23, 2, 38, 5, 12]`, a middle check against `38` would cause the algorithm to incorrectly discard valid halves, failing to find values like `23`.",
+   "judged": "mistake",
+   "why": "Searching for 23 in this list happens to succeed: 38 is too big, and 23 is in the left half."
+  },
+  {
+   "lesson": "binary-search",
+   "passage": "Since `30` is less than `37`, update `high = mid - 1 = 10`.",
+   "judged": "planted",
+   "why": "The sentence was right until the planted error changed the midpoint before it."
+  },
+  {
+   "lesson": "binary-search",
+   "passage": "No, because linked lists do not provide random access to elements by index [S7].",
+   "judged": "citation",
+   "why": "The paper is about running it on linked lists."
+  },
+  {
+   "lesson": "binary-search",
+   "passage": "5. It returns `-1` (or indicates that the search ended with an empty remaining half) [S1].",
+   "judged": "citation",
+   "why": "The source doesn't mention -1."
+  },
+  {
+   "lesson": "causes-of-the-first-world-war",
+   "passage": "*   **Argument for the spark:** Without the specific murder of the Archduke in Sarajevo, the alliance system might have remained dormant for years [S9].",
+   "judged": "citation",
+   "why": "The source argues against the idea."
+  },
+  {
+   "lesson": "causes-of-the-first-world-war",
+   "passage": "*   **Argument for long-term causes:** The web of alliances and military build-ups made a major war nearly inevitable; if it hadn't been this event, it would have been another crisis in the Balkans [S1][S3][S5].",
+   "judged": "citation",
+   "why": "Two of the three sources don't say it."
+  },
+  {
+   "lesson": "causes-of-the-french-revolution",
+   "passage": "The Enlightenment was an eighteenth-century intellectual movement that championed new ways of understanding society and government [S8].",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "conditional-probability",
+   "passage": "You take a medical test that is 99% accurate, meaning it correctly identifies the disease when present and correctly identifies the absence of the disease 99% of the time.",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "conditional-probability",
+   "passage": "A test for this disease has a 99% (0.99) sensitivity—the chance it detects the disease when present—and a 1% (0.01) false positive rate—the chance it incorrectly indicates disease in a healthy person [S2][S5].",
+   "judged": "citation",
+   "why": "The sources use other numbers."
+  },
+  {
+   "lesson": "conditional-probability",
+   "passage": "We then divide by $P(B)$, the total probability of testing positive, which includes both true positives and false positives [S1][S5].",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "conditional-probability",
+   "passage": "Listen for students correctly identifying that the \"false positive\" group includes 99% of the healthy population.",
+   "judged": "mistake",
+   "why": "A false positive is a healthy person who tests positive: 10% of them here, not 99%."
+  },
+  {
+   "lesson": "elements-of-a-valid-contract",
+   "passage": "A contract under Indian law begins when one party makes a proposal and the other party accepts it, creating an agreement that is enforceable by law [S1].",
+   "judged": "arguable",
+   "why": "Not every accepted proposal is enforceable, but it is a common simplification."
+  },
+  {
+   "lesson": "elements-of-a-valid-contract",
+   "passage": "When the person to whom the proposal is made signifies assent thereto, the proposal becomes an **acceptance**, and an accepted proposal is a **promise** [S1].",
+   "judged": "mistake",
+   "why": "An accepted proposal becomes a promise, not an acceptance."
+  },
+  {
+   "lesson": "elements-of-a-valid-contract",
+   "passage": "Once an agreement exists, it needs two more pillars to become a valid contract under Section 10 of the Indian Contract Act: an intention to create legal relations and lawful consideration [S2].",
+   "judged": "mistake",
+   "why": "Section 10 doesn't mention an intention to create legal relations."
+  },
+  {
+   "lesson": "elements-of-a-valid-contract",
+   "passage": "- **Facts:** \"A\" promises \"B\" to secure a public service employment position in the Ministry of Railways, and \"B\" promises to pay one lakh rupees to \"A\" for this procurement [S1].",
+   "judged": "citation",
+   "why": "The ministry isn't in the source."
+  },
+  {
+   "lesson": "elements-of-a-valid-contract",
+   "passage": "The agreement is vitiated by coercion under Section 15 because the shopkeeper's consent was forced by a threat to his property, destroying free consent [S2][S8].",
+   "judged": "citation",
+   "why": "Neither source mentions threats to property."
+  },
+  {
+   "lesson": "elements-of-a-valid-contract",
+   "passage": "Under Section 23 and Section 28, agreements in restraint of legal proceedings—those that completely restrict the enforcement of rights or curtail limitation periods—are void as being opposed to public policy [S1].",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "elements-of-a-valid-contract",
+   "passage": "Recognizing that commercial reality in India relies heavily on oral and digital communication rather than mandatory parchment documents [S1][S7].",
+   "judged": "citation",
+   "why": "Neither source says it."
+  },
+  {
+   "lesson": "elements-of-a-valid-contract",
+   "passage": "Acknowledging that public policy provisions under Section 23 protect society by striking down agreements that restrain legal proceedings or involve trafficking in public offices [S1].",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "elements-of-a-valid-contract",
+   "passage": "It is forbidden by law and opposed to public policy under Section 23 [S1].",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "elements-of-a-valid-contract",
+   "passage": "You can now identify the core statutory requirements of a valid contract under the Indian Contract Act, 1872, including offer, acceptance, intention, and lawful object [S1][S2][S3].",
+   "judged": "mistake",
+   "why": "The same error: that intention isn't a statutory requirement."
+  },
+  {
+   "lesson": "elements-of-a-valid-contract",
+   "passage": "For example, in the case of *Chinnaya v. Ramayya*, a mother gifted property to her daughter with a stipulation that the daughter pay an annuity to the mother's sister; even though the sister provided no consideration directly to the daughter, the sister could still enforce the promise because consideration moved from a third party [S4].",
+   "judged": "citation",
+   "why": "The abstract names the case without its facts."
+  },
+  {
+   "lesson": "elements-of-a-valid-contract",
+   "passage": "In *Mohori Bibee v. Dharmodas Ghose*, the Privy Council established that a mortgage made by a minor was void *ab initio*, meaning it was void from the beginning and created no legal obligations [S6].",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "integration-by-parts",
+   "passage": "You might think you can just integrate the first function and integrate the second function separately, just like when you take the derivative of a product [S1][S3].",
+   "judged": "arguable",
+   "why": "It describes a wrong idea, and the comparison with derivatives can be read two ways."
+  },
+  {
+   "lesson": "integration-by-parts",
+   "passage": "For two continuously differentiable functions $u(x)$ and $v(x)$, the product rule states that $(u(x)v(x))' = u'(x)v(x) + u(x)v'(x)$ [S1][S10].",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "integration-by-parts",
+   "passage": "1. **Assign parts:** Let $u = x$ and $dv = e^x \\, dx$ [S1].",
+   "judged": "citation",
+   "why": "The source works another example."
+  },
+  {
+   "lesson": "integration-by-parts",
+   "passage": "2. **Find $du$:** Differentiate $u$ with respect to $x$ to get $du = 1 \\, dx = dx$ [S1].",
+   "judged": "citation",
+   "why": "The source works another example."
+  },
+  {
+   "lesson": "integration-by-parts",
+   "passage": "3. **Find $v$:** Integrate $dv$ to find $v = \\int e^x \\, dx = e^x$ [S1].",
+   "judged": "citation",
+   "why": "The source works another example."
+  },
+  {
+   "lesson": "integration-by-parts",
+   "passage": "Because algebraic functions come before exponential functions in LIATE, in our previous example of $x e^x$, we chose $u = x$ (algebraic) and $dv = e^x \\, dx$ (exponential) [S1].",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "integration-by-parts",
+   "passage": "Students often confuse the differentiation steps with integration steps, or they forget to evaluate the remaining integral $\\int v \\, du$ entirely [S1][S3].",
+   "judged": "citation",
+   "why": "Only one of the two sources says it."
+  },
+  {
+   "lesson": "integration-by-parts",
+   "passage": "For indefinite integrals, you must also remember to include the constant of integration $C$ at the very end [S1][S3].",
+   "judged": "citation",
+   "why": "Neither source says it."
+  },
+  {
+   "lesson": "natural-selection",
+   "passage": "This does not mean the environment \"creates\" the green or brown color; rather, it acts as a filter that determines which existing variants persist [S1].",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "natural-selection",
+   "passage": "The bacteria did not \"learn\" to be resistant; the environment simply filtered the existing population [S1][S11].",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "natural-selection",
+   "passage": "If every moth were identical in color, and the trees became dark, the population might go extinct rather than evolve, because there would be no resistant variant to carry the population forward [S1].",
+   "judged": "citation",
+   "why": "The source has no such example."
+  },
+  {
+   "lesson": "natural-selection",
+   "passage": "It only preserves what already exists and happens to work [S1].",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "negligence-in-tort-law",
+   "passage": "the law often allows for the 'reasonable person in the defendant's specific physical situation' rather than an able-bodied person",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "negligence-in-tort-law",
+   "passage": "Proponents of foreseeability argue it prevents people from being ruined by freak accidents [S3].",
+   "judged": "citation",
+   "why": "The source doesn't give this argument."
+  },
+  {
+   "lesson": "negligence-in-tort-law",
+   "passage": "Opponents argue it may leave victims without support for unexpected but real losses [S7].",
+   "judged": "citation",
+   "why": "The source doesn't give this argument."
+  },
+  {
+   "lesson": "sql-joins",
+   "passage": "This tells you the department exists, but it currently has no staff.",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "sql-joins",
+   "passage": "An `INNER JOIN` functions as a filter [S7].",
+   "judged": "citation",
+   "why": "The paper is about hardware."
+  },
+  {
+   "lesson": "sql-joins",
+   "passage": "A `LEFT JOIN` acts as a context-preserver [S5].",
+   "judged": "citation",
+   "why": "The source doesn't put it that way."
+  },
+  {
+   "lesson": "sql-joins",
+   "passage": "You use this when you need a comprehensive report regardless of whether every record has a complete set of related information [S4].",
+   "judged": "citation",
+   "why": "The source doesn't say it."
+  },
+  {
+   "lesson": "supply-and-demand",
+   "passage": "If the price is too high, sellers have an incentive to produce more, but buyers drop out, forcing prices down [S2].",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "supply-and-demand",
+   "passage": "However, this ignores the reality of labor market dynamics where wage adjustments—the \"price\" of labor—typically work to resolve such imbalances [S7].",
+   "judged": "citation",
+   "why": "The source is about the STEM shortage debate."
+  },
+  {
+   "lesson": "supply-and-demand",
+   "passage": "Imagine a drought hits a coffee-growing region, which increases the cost for farmers to produce the same amount of beans [S1].",
+   "judged": "citation",
+   "why": "The source has another example."
+  },
+  {
+   "lesson": "supply-and-demand",
+   "passage": "Market equilibrium is the stable state where the quantity of a good that buyers are willing to purchase equals the quantity that sellers are willing to provide [S1][S2].",
+   "judged": "arguable",
+   "why": "Its source says some equilibria are unstable."
+  },
+  {
+   "lesson": "what-causes-inflation",
+   "passage": "Furthermore, this reasoning stops applying when an economy experiences structural stagnation, where prices rise not from robust demand or higher material costs, but from unanchored expectations and long-running wage-price spirals.",
+   "judged": "arguable",
+   "why": "A vague claim without a source."
+  },
+  {
+   "lesson": "what-causes-inflation",
+   "passage": "inflation requires a sustained, economy-wide increase in the general price level driven by broader market shifts like aggregate demand or production costs [S3].",
+   "judged": "citation",
+   "why": "The source describes one period, not the definition."
+  },
+  {
+   "lesson": "what-causes-inflation",
+   "passage": "Pandemic-related economic dislocations and lockdowns shifted consumer spending heavily toward physical goods, creating severe shortages of container ships, microchips, and port capacity [S3].",
+   "judged": "citation",
+   "why": "The source mentions supply chains, not these goods."
+  },
+  {
+   "lesson": "what-causes-inflation",
+   "passage": "Workers attempt to protect their real wages from falling, so union bargaining or individual job-switching often secures wage increases that push business expenses up further [S4].",
+   "judged": "false_alarm",
+   "why": "True, and supported or standard knowledge."
+  },
+  {
+   "lesson": "what-causes-inflation",
+   "passage": "For instance, the European Central Bank and the United States Federal Reserve raised their policy rates aggressively following the 2021 inflation surge to anchor long-term inflation expectations [S6].",
+   "judged": "citation",
+   "why": "The source doesn't mention the Federal Reserve."
+  },
+  {
+   "lesson": "what-causes-inflation",
+   "passage": "As a second historical example, the United Kingdom adopted inflation targeting in October 1992, giving the Bank of England sole responsibility for setting interest rates to meet the government's inflation target [S2].",
+   "judged": "mistake",
+   "why": "The Bank of England got this responsibility in 1998."
+  }
+ ]
+}

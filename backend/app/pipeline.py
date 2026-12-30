@@ -88,6 +88,21 @@ def resume_waiting(now: float | None = None) -> int:
     return resumed
 
 
+def carry_on(lesson_ids: list[str]) -> int:
+    """Continue lessons that a stopped server cut off, from the step they were at.
+
+    One that keeps being cut off may be the reason, so after three times in a day it waits for the teacher.
+    """
+    started = 0
+    for lesson_id in dict.fromkeys(lesson_ids):
+        lesson = db.get_lesson(lesson_id)
+        if lesson is None or jobs.cut_off(lesson_id) > 3:
+            continue
+        steps = [s for s in all_steps(lesson) if lesson["steps"].get(s, {}).get("status") in ("failed", "blocked")]
+        started += bool(steps) and start(lesson_id, steps)
+    return started
+
+
 @jobs.handler("pipeline")
 def _run(lesson_id: str, steps: list[str]) -> None:
     # The two reviews never see each other's work, so they run side by side.
