@@ -220,7 +220,35 @@ def clean_markdown(text: str) -> str:
     if first_h2 > 0:
         head = re.sub(r"\n(?=\*\*)", "\n\n", text[:first_h2])
         text = re.sub(r"\n{3,}", "\n\n", head) + text[first_h2:]
-    return repair_tables(text)
+    return repair_diagrams(repair_tables(text))
+
+
+_ARROW = re.compile(r"(\s*(?:<?-{2,}>|-{3,}|-\.+->?|={2,}>)(?:\s*\|[^|]*\|)?\s*)")
+
+
+def repair_diagrams(text: str) -> str:
+    """Flowcharts whose steps are only quoted labels ("Sun" --> "Moon") don't draw. Give each label a name."""
+    def block(m: re.Match[str]) -> str:
+        names: dict[str, str] = {}
+
+        def step(part: str) -> str:
+            label = re.fullmatch(r'"([^"]+)"', part)
+            if not label:
+                return part
+            if part in names:
+                return names[part]
+            names[part] = f"step{len(names) + 1}"
+            return f"{names[part]}[{part}]"
+
+        lines = []
+        for line in m[2].split("\n"):
+            parts = _ARROW.split(line.strip())
+            if len(parts) > 2 and any(p.startswith('"') for p in parts[::2]):
+                line = "    " + "".join(p if i % 2 else step(p) for i, p in enumerate(parts))
+            lines.append(line)
+        return m[1] + "\n".join(lines)
+
+    return re.sub(r"(```mermaid\s*\n\s*(?:graph|flowchart)\b[^\n]*\n)(.*?)(?=```)", block, text, flags=re.S)
 
 
 def repair_tables(text: str) -> str:

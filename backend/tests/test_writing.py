@@ -299,3 +299,19 @@ def test_a_repaired_box_keeps_its_label_and_shape():
     out = checks.apply_fix(BOXES, {"excerpt": old, "fix": {"type": "replace", "text": fix}})
     assert out.endswith("## Food (5 min)\n> **Common mistake:** “Plants eat soil.” They make sugar.\n> \n> Weigh the soil: it barely changes.\n")
     assert repair._fit_box(BOXES, "Text.", "**Bold:** new\nlines") == "**Bold:** new\nlines"  # an ordinary passage is left as it is
+
+
+def test_flowcharts_with_only_quoted_labels_are_repaired():
+    from app.pdf_media import diagram
+    bad = '```mermaid\ngraph LR\n    "Sun" --> "Moon (day side)"\n    "Moon (day side)" -->|light| "Earth"\n```\n'
+    fixed = pipeline.clean_markdown("# T\n\n" + bad)
+    assert 'step1["Sun"] --> step2["Moon (day side)"]' in fixed and 'step2 -->|light| step3["Earth"]' in fixed
+    assert diagram(fixed.split("```mermaid\n")[1].split("```")[0])
+    good = '# T\n\n```mermaid\nflowchart TD\n  A["One"] -- "says" --> B[Two]\n  subgraph "Group"\n  C\n  end\n```'
+    assert pipeline.clean_markdown(good) == good
+
+
+def test_a_hook_or_recap_is_never_padded():
+    plan = {"sections": [{"title": "Puzzle", "kind": "hook"}, {"title": "Why", "kind": "explain"}, {"title": "Recap", "kind": "recap"}]}
+    timed = pipeline.timing.estimate("## Puzzle (4 min)\nShort.\n\n## Why (10 min)\nShort.\n\n## Recap (3 min)\nShort.", 17, plan)
+    assert [s["heading"] for s in pipeline.prompts.thin_sections(timed)] == ["Why"]

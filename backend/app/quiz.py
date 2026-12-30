@@ -19,6 +19,7 @@ QUESTIONS = 5
 ATTEMPTS = 3
 MOST_ATTEMPTS = 5
 KEYS = ("A", "B", "C", "D")
+_WORKING = re.compile(r"\(M\d\)|\b(?:believe|idea|misconception)\s+M\d\b", re.I)  # the prompt's own labels
 _POSITIONAL = re.compile(r"\b(all|none|both|neither|any) of (the )?(above|these|them)\b|\b(both|neither) [A-D] (and|nor|or) [A-D]\b", re.I)
 
 
@@ -68,6 +69,8 @@ def problems(
             found.append(f"Question {i} links its correct option to a misunderstanding.")
         if any(o["misconception_id"] and o["misconception_id"] not in known for o in options):
             found.append(f"Question {i} links to a misunderstanding this lesson doesn't have.")
+        if any(_WORKING.search(t) for t in (q["text"], *(o["text"] for o in options))):
+            found.append(f"Question {i} shows an ID such as M1 to students. Write only the answer itself.")
         if any(_POSITIONAL.search(o["text"]) for o in options):
             found.append(f"Question {i} has an option that refers to other options.")
     counts = tested_in(questions)
@@ -233,8 +236,11 @@ def _parse(data: dict[str, Any], labels: dict[str, dict]) -> list[dict[str, Any]
     return questions
 
 
-def review(lesson: dict[str, Any], questions: list[dict[str, Any]], labels: dict[str, dict]) -> list[dict[str, str]]:
-    """A second model call answers the quiz without the key. Disagreement means the key may be wrong."""
+def review(lesson: dict[str, Any], questions: list[dict[str, Any]], labels: dict[str, dict]) -> tuple[list[dict[str, str]], dict[str, list[str]]]:
+    """A second model call answers the quiz without the key or the links. Disagreement means they may be wrong.
+
+    Returns the warnings about the key, and the options whose link it didn't find for itself.
+    """
     try:
         data = llm.complete_json(
             loop_prompts.CHECK_SYSTEM, loop_prompts.review_prompt(lesson, questions, labels),
@@ -243,7 +249,8 @@ def review(lesson: dict[str, Any], questions: list[dict[str, Any]], labels: dict
     except llm.LLMError:
         data = {}
     said = {str(r.get("id")): r for r in data.get("questions") or [] if isinstance(r, dict)}
-    warnings = []
+    names = {m["id"]: label for label, m in labels.items()}
+    warnings, doubted = [], {}
     for q in questions:
         r = said.get(q["id"])
         if r is None or not isinstance(r.get("right"), list):
@@ -255,11 +262,20 @@ def review(lesson: dict[str, Any], questions: list[dict[str, Any]], labels: dict
         if right != [key]:
             found = "no option to be fully correct" if not right else "the answer to be " + " or ".join(right)
             warnings.append({"question_id": q["id"], "note": f"The key says {key}, but a second check found {found}. {detail}".strip()})
-        linked = {o["key"] for o in q["options"] if o["misconception_id"]}
-        weak = sorted(linked & {str(k).strip().upper() for k in r.get("bad_links") or []})
-        if weak:
-            warnings.append({"question_id": q["id"], "note": f"Option {' and '.join(weak)} may not show the misunderstanding it's linked to. {detail}".strip()})
-    return warnings
+        shows = r.get("shows")
+        if isinstance(shows, dict):
+            said_of = {str(k).strip().upper(): str(v or "").strip().upper() for k, v in shows.items()}
+            weak = [o["key"] for o in q["options"] if o["misconception_id"] and said_of.get(o["key"], "") != names[o["misconception_id"]]]
+            if weak:
+                doubted[q["id"]] = weak
+    return warnings, doubted
+
+
+def drop_links(questions: list[dict[str, Any]], doubted: dict[str, list[str]]) -> list[dict[str, Any]]:
+    """Treat doubtful options as ordinary mistakes, so nobody is counted as holding an idea they didn't show."""
+    return [
+        {**q, "options": [{**o, "misconception_id": None} if o["key"] in doubted.get(q["id"], ()) else o for o in q["options"]]} for q in questions
+    ]
 
 
 @jobs.handler("quiz")
@@ -359,7 +375,14 @@ def _write(lesson, targets, counts, before, seen) -> tuple[list[dict[str, Any]],
             continue
         # Shuffle before the check, so the right answer's usual position gives nothing away.
         questions = shuffle(questions, db.new_id())
-        warnings = review(lesson, questions, labels)
+        warnings, doubted = review(lesson, questions, labels)
+        for qid, keys in doubted.items():
+            for key in keys:
+                fair = drop_links(questions, {qid: [key]})
+                if problems(fair, targets, before, seen):  # too few questions would be left on that idea
+                    warnings.append({"question_id": qid, "note": f"Option {key} may not show the misunderstanding it's linked to."})
+                else:
+                    questions = fair
         if best is None or len(warnings) < len(best[1]):
             best = (questions, warnings)
         if not warnings:

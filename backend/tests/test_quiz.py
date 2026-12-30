@@ -126,7 +126,7 @@ def scripted(monkeypatch, reviews):
         if "haven't been given the answer key" in prompt:
             assert "correct\"" not in prompt and "*" not in prompt.split("QUIZ:")[1].split("For every")[0]
             calls.append(prompt)
-            return {"questions": [{"id": q["id"], "right": ["A"], "bad_links": [], **reviews[len(calls) - 1].get(q["id"], {})} for q in QUESTIONS]}
+            return {"questions": [{"id": q["id"], "right": ["A"], **reviews[len(calls) - 1].get(q["id"], {})} for q in QUESTIONS]}
         return {"questions": [{**q, "options": [{**o, "misconception": labels.get(o["misconception_id"], "")} for o in q["options"]]} for q in QUESTIONS]}
     monkeypatch.setattr(llm, "complete_json", fake)
     return calls
@@ -144,7 +144,7 @@ def test_quiz_is_rewritten_when_the_checker_disagrees_with_the_key(written, monk
 
 
 def test_disagreement_that_remains_is_shown_until_the_question_is_edited(written, monkeypatch):
-    bad = {"Q2": {"right": []}, "Q4": {"bad_links": ["B", "D"]}}
+    bad = {"Q2": {"right": []}, "Q4": {"shows": {"B": "", "D": ""}}}
     scripted(monkeypatch, [bad, bad, bad])
     made = loop_db.get_quiz(quiz.generate(ready(written))["quiz_id"])
     assert [w["question_id"] for w in made["warnings"]] == ["Q2", "Q4"]
@@ -154,6 +154,27 @@ def test_disagreement_that_remains_is_shown_until_the_question_is_edited(written
     changed[1]["text"] = "Can others read a POST body?"
     quiz.edit(made, changed)
     assert [w["question_id"] for w in loop_db.get_quiz(made["id"])["warnings"]] == ["Q4"]
+
+
+def test_an_option_that_does_not_show_its_idea_is_no_longer_counted(written, monkeypatch):
+    calls = scripted(monkeypatch, [{}])
+    monkeypatch.setattr(quiz, "ATTEMPTS", 1)
+    quiz.generate(ready(written))
+    assert "linked to" not in calls[0].split("QUIZ:")[1]  # the checker decides without being told
+    linked = {q["id"]: [o["key"] for o in q["options"] if o["misconception_id"]] for q in QUESTIONS}
+    ids = [o["misconception_id"] for q in QUESTIONS for o in q["options"] if o["misconception_id"]]
+    fair = quiz.drop_links(QUESTIONS, {"Q1": linked["Q1"]})
+    assert [o["misconception_id"] for q in fair for o in q["options"] if o["misconception_id"]] == ids[len(linked["Q1"]):]
+    assert [o["text"] for o in fair[0]["options"]] == [o["text"] for o in QUESTIONS[0]["options"]]
+
+
+def test_only_agreed_links_survive_the_check(monkeypatch):
+    labels = {"M1": {"id": "a", "text": "x"}, "M2": {"id": "b", "text": "y"}}
+    options = [{"key": k, "text": k, "correct": k == "A", "misconception_id": m} for k, m in zip("ABCD", (None, "a", "b", "a"))]
+    said = {"id": "Q1", "right": ["A"], "shows": {"b": "m1", "C": "M1"}}
+    monkeypatch.setattr(llm, "complete_json", lambda *a, **k: {"questions": [said]})
+    question = {"id": "Q1", "text": "t", "options": options}
+    assert quiz.review({"research": {}}, [question], labels) == ([], {"Q1": ["C", "D"]})
 
 
 def test_an_unchecked_quiz_says_so(written, monkeypatch):
@@ -209,3 +230,11 @@ def test_a_second_quiz_is_told_which_ideas_go_in_each_question():
     lesson = {"title": "t", "objective": "o", "audience": "", "language": "en", "content": "x"}
     prompt = loop_prompts.quiz_prompt(lesson, labels, {"M1": 2, "M2": 1, "M3": 1}, [], [["M1", "M3"], ["M2"], [], ["M1"], []])
     assert "question 1: M1, M3; question 2: M2; question 3: none; question 4: M1; question 5: none" in prompt and "exactly 2" not in prompt
+
+
+def test_working_notes_never_reach_students():
+    def with_option(text):
+        return [{**q, "options": [{**o, "text": text} if (i, o["key"]) == (0, "B") else o for o in q["options"]]} for i, q in enumerate(QUESTIONS)]
+    assert any("ID such as M1" in p for p in quiz.problems(with_option("I believe M2, so I answer soil."), TARGETS))
+    assert any("ID such as M1" in p for p in quiz.problems(with_option("Soil (M2)"), TARGETS))
+    assert quiz.problems(with_option("The M1 motorway"), TARGETS) == []  # M1 is also a road, a galaxy and a measure of money

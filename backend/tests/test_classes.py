@@ -152,7 +152,7 @@ def test_review_quiz_covers_several_lessons(client, two, monkeypatch):
     def ai(system, prompt, **k):
         prompts.append(prompt)
         if "answer key" in prompt:
-            return {"questions": [{"id": f"Q{i}", "right": [], "bad_links": []} for i in range(1, 6)]}
+            return {"questions": [{"id": f"Q{i}", "right": []} for i in range(1, 6)]}
         # The first three picked ideas are M1 to M3; the shared questions follow the same pattern.
         tags = {t["id"]: f"M{i}" for i, t in enumerate(TARGETS, 1)}
         return {"questions": [{"text": "Fresh: " + q["text"], "options": [

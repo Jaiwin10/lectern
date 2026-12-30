@@ -32,7 +32,7 @@ class FakeAI:
             right = {o["text"] for q in QUESTIONS for o in q["options"] if o["correct"]}
             blocks = prompt.split("QUIZ:")[1].split("For every question")[0].strip().split("\n\n")
             return {"questions": [
-                {"id": f"Q{i}", "right": [ln.strip()[0] for ln in b.split("\n")[1:] if ln.strip()[3:] in right], "bad_links": []}
+                {"id": f"Q{i}", "right": [ln.strip()[0] for ln in b.split("\n")[1:] if ln.strip()[3:] in right]}
                 for i, b in enumerate(blocks, 1)]}
         if "Check each text" in prompt:
             return {"results": [{"id": f"M1-{k}", "verdict": self.verdict, "note": "wrong port"} for k in ("repair", "starter")]}

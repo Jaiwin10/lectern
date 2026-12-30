@@ -89,6 +89,7 @@ Write to be read at a glance in a classroom:
 
 What each kind of section contains:
 - Never write the words "Why it seems right" or "Why it fails". Explain it in natural sentences.
+- Never mention a photo, picture, handout or video that isn't in the lesson text itself.
 - A diagram must show at least three connected steps or parts, and only if it makes something clearer than words do.
 - hook: a concrete situation, puzzle or surprising fact that makes the question matter. End with the question the lesson answers.
 - refresher: a short task that brings back a wrong idea from an earlier lesson and lets students correct it, then the right idea in two sentences.
@@ -134,6 +135,7 @@ Write a fuller version of about {target} words. Keep what is good and add depth 
 - a question to put to the class.
 The section is also printed for students. Anything only the teacher should see, such as the answer to listen for, goes in its own
 "> **Teacher note:**" quote (label translated into {language}), never in an ordinary paragraph.
+Every new example must be physically and logically right when followed step by step. Leave one out rather than guess.
 Don't pad, repeat yourself, or repeat other sections. Recheck every value and calculation.
 Cite the sources the same way ([S1]) and only for what they say. Add nothing the sources or standard knowledge don't support.
 

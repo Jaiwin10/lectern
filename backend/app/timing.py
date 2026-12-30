@@ -26,6 +26,7 @@ from .scripts import count_words
 
 WPM = 130
 SECONDS_PER_CODE_LINE = 8
+TALKED_KINDS = {"hook", "recap"}  # mostly the class talking, so they take their planned time and are never padded
 MINUTES_PER_BLOCK = 0.5
 TALK = 0.6  # questions and pauses, as a share of the reading time
 TARGET = 45
@@ -98,7 +99,7 @@ def estimate(markdown: str, minutes: int = TARGET, plan: dict[str, Any] | None =
         code = code_lines(body)
         reading = words / wpm + code * SECONDS_PER_CODE_LINE / 60 + blocks(body) * MINUTES_PER_BLOCK
         kind = kinds.get(bare(heading).casefold())
-        active = kind in ACTIVE_KINDS if kind else bool(ACTIVE.search(heading))
+        active = kind in ACTIVE_KINDS | TALKED_KINDS if kind else bool(ACTIVE.search(heading))
         # Talk fills a section up to its planned time and never pushes it over.
         talk = max(0.0, min(reading * TALK, (planned or 0) - reading))
         estimated = max(reading, planned or 0) if active else reading + talk

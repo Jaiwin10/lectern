@@ -78,8 +78,10 @@ LESSON>>>
 Rules:
 - Exactly 5 questions, 4 options each, exactly one correct according to the lesson.
 - A student who holds a wrong idea should be drawn to the option tagged with its ID. Tag an option
-  only if choosing it really shows that idea. Otherwise use "" (an ordinary mistake). The correct
-  option always has "".
+  only if a student would choose it because they believe that idea. Sharing a topic isn't enough.
+  Otherwise use "" (an ordinary mistake). The correct option always has "".
+  A tagged option is the answer to this question that the belief leads to. State only the answer itself:
+  never the IDs, "I believe" or "because students think".
 - {counts}
 - Test understanding in new situations. Don't ask for a sentence from the lesson word for word.
 - Every option is plausible, similar in length and clearly different. No "all of the above",
@@ -113,12 +115,13 @@ For every question:
 - "right": the letters of ALL options a knowledgeable person could defend as correct. Be strict about
   wording: "always", "never", "prevents" or "ensures" can make an option wrong. If no option is
   fully correct, return an empty list.
-- "bad_links": letters whose linked wrong idea isn't really shown by choosing that option, for example
-  because the option is about something else.
+- "shows": for each option that isn't right, the wrong idea a student must believe to choose it: its ID, or "" if it is only an
+  ordinary mistake. Finish this sentence for each: "I choose this because I believe that ...". Give an ID only if the ending is that
+  wrong idea. Sharing a topic or a word with it isn't enough, and an option that says the opposite of the idea gets "".
 - "note": one short sentence on any problem, or empty.
 
 Return JSON only:
-{{"questions": [{{"id": "Q1", "right": ["B"], "bad_links": [], "note": ""}}]}}"""
+{{"questions": [{{"id": "Q1", "right": ["B"], "shows": {{"A": "M1", "C": "", "D": "M2"}}, "note": ""}}]}}"""
 
 REPAIR_PROMPT = """A class was taught this lesson and then took a short quiz. The quiz suggests some wrong ideas survived.
 For each one, repair the passage that was meant to correct it, and write a 5-minute starter for the next class.
@@ -221,11 +224,9 @@ def quiz_prompt(
 
 
 def review_prompt(lesson: dict[str, Any], questions: list[dict[str, Any]], labels: dict[str, dict]) -> str:
-    names = {m["id"]: label for label, m in labels.items()}
-
+    # The links aren't shown, so the checker has to work out for itself what each option reveals.
     def option(o: dict[str, Any]) -> str:
-        link = f"   (linked to {names[o['misconception_id']]})" if o["misconception_id"] else ""
-        return f"  {o['key']}. {o['text']}{link}"
+        return f"  {o['key']}. {o['text']}"
 
     return REVIEW_PROMPT.format(
         sources=source_pack(lesson["research"] or {}),
