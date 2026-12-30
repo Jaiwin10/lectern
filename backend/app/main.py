@@ -89,8 +89,8 @@ def _serialise(lesson: dict[str, Any]) -> dict[str, Any]:
                 issue["fix"]["type"] != "none" and (issue.get("check") or {}).get("ok") is not False and checks.find_span(lesson["content"], issue["excerpt"]) is not None
             )
     lesson["timing"] = timing.of(lesson) if lesson["content"] else None
-    lesson["busy"] = pipeline.is_busy(lesson["id"])
-    lesson.pop("busy_since", None)
+    # From the same read as the steps. Asking again could say "finished" beside steps that were still waiting.
+    lesson["busy"] = db.claimed(lesson.pop("busy_since", None))
     lesson.pop("owner_id", None)
     lesson["version_count"] = db.count_versions(lesson["id"])
     return lesson

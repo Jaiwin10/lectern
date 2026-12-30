@@ -197,6 +197,10 @@ def release(lesson_id: str) -> None:
 def is_claimed(lesson_id: str) -> bool:
     with read() as conn:
         since = conn.execute(sa.select(lessons.c.busy_since).where(lessons.c.id == lesson_id)).scalar()
+    return claimed(since)
+
+
+def claimed(since: float | None) -> bool:
     return since is not None and since >= time.time() - STALE_AFTER
 
 

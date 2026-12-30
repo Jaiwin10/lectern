@@ -159,3 +159,18 @@ def test_clean_markdown_splits_header_lines():
     out = pipeline.clean_markdown("# T\n**A:** x\n**B:** y\n\n## S (3 min)\nbody **bold**\n**C:** z")
     assert out.startswith("# T\n\n**A:** x\n\n**B:** y")
     assert "body **bold**\n**C:** z" in out  # only the header block changes
+
+
+def test_a_lesson_never_says_it_is_finished_beside_waiting_steps(monkeypatch):
+    from app import main
+    db.init_db()
+    lesson = db.create_lesson("T", "Explain something useful here", "")
+    db.claim(lesson["id"])
+    db.set_step(lesson["id"], "draft", "pending")
+    read = db.get_lesson(lesson["id"])
+    db.set_step(lesson["id"], "draft", "done")  # the work ends just after the lesson was read
+    db.release(lesson["id"])
+    out = main._serialise(read)
+    assert out["busy"] and out["steps"]["draft"]["status"] == "pending"
+    again = main._serialise(db.get_lesson(lesson["id"]))
+    assert not again["busy"] and again["steps"]["draft"]["status"] == "done"
