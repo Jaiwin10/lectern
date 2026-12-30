@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from .locale_data import language, level, students
+from .locale_data import language, level, mistake_label, students
 from .plan_prompts import DATA_RULE, FORMS, earlier
 from .timing import TALK
 
@@ -63,8 +63,9 @@ SECTIONS. Use exactly these ## headings, in this order, including the minutes in
 THE LESSON MUST ANSWER THESE QUESTIONS from the sources given for each:
 {needs}
 
-WRONG IDEAS STUDENTS OFTEN HOLD. Correct each one in the section where it fits best: state the idea, say why it seems
-right, and show why it fails. Do it in one or two self-contained sentences that name the idea.
+WRONG IDEAS STUDENTS OFTEN HOLD. Correct each one in the section where it fits best, in a box of its own on one line:
+> **{mistake}:** "the wrong idea in quotation marks" Then one to three sentences: why it seems right, and why it fails.
+Never state a wrong idea anywhere else as if it were true. If it is partly true, say which part.
 {ideas}
 
 USE THESE FORMS where they help the subject:
@@ -87,7 +88,7 @@ Write to be read at a glance in a classroom:
 - Stay within the number of words given for a section. The teacher will talk, ask and pause, so the words needn't fill the minutes.
 
 What each kind of section contains:
-- Correct wrong ideas in natural, varied sentences. Don't announce them with a stock phrase such as "Some students think".
+- Never write the words "Why it seems right" or "Why it fails". Explain it in natural sentences.
 - A diagram must show at least three connected steps or parts, and only if it makes something clearer than words do.
 - hook: a concrete situation, puzzle or surprising fact that makes the question matter. End with the question the lesson answers.
 - refresher: a short task that brings back a wrong idea from an earlier lesson and lets students correct it, then the right idea in two sentences.
@@ -338,7 +339,7 @@ def writer_prompt(lesson: dict[str, Any], plan: dict[str, Any], ideas: list[dict
         language=language(lesson)["name"], country=country, minutes=lesson["minutes"], earlier=earlier(lesson),
         sections="\n".join(section(s) for s in plan["sections"]) + "\nThe notes in [square brackets] are for you. Leave them out of the headings.",
         needs="\n".join(need(n) for n in plan["needs"]),
-        ideas="\n".join(f"- {m['text']}" for m in ideas) or "- (none listed)",
+        mistake=mistake_label(lesson), ideas="\n".join(f"- {m['text']}" for m in ideas) or "- (none listed)",
         forms="\n".join(f"- {FORMS[f]}" for f in plan["forms"]),
         sources=source_pack(research, 3500), images=pictures, videos=video_pack(research),
     )

@@ -29,6 +29,7 @@ from reportlab.platypus import (
 from . import pdf_art as art
 from . import pdf_media as media
 from .checks import cited_ids
+from .locale_data import MISTAKE
 from .pdf_para import Para, line_of_text, mirrored, set_language
 from .pdf_text import BOLD, CITE, MONO, SANS, Node, displayed, fonts, inline, loose, parse, set_aside_math, tidy, unreadable, words, words_only
 from .pdf_words import ANSWERS
@@ -283,6 +284,8 @@ def _for_teacher(node: Node) -> bool:
     """A quote that opens with a bold label is a teacher's note, whatever the language."""
     if _TEACHER_NOTE.match(node.text()):
         return True
+    if node.text().lstrip().startswith(tuple(MISTAKE.values())):
+        return False  # students need these most
     first = next((k for b in node.blocks()[:1] for k in b.kids if not isinstance(k, str) or k.strip()), None)
     return node.tag == "blockquote" and isinstance(first, Node) and first.tag == "strong" and (first.text().strip().endswith((":", "：")) or node.text().strip()[len(first.text()) :].startswith((":", " :", "：")))
 

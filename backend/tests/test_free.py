@@ -30,6 +30,7 @@ def models(monkeypatch):
     monkeypatch.setattr(llm, "settings", config.Settings(**fake))
     monkeypatch.setitem(llm._CALLERS, "ollama", caller)
     monkeypatch.setattr(llm, "_resting", {})
+    monkeypatch.setattr(llm, "_busy", {})
     monkeypatch.setattr(llm.time, "sleep", lambda s: None)
     return state, asked
 
@@ -64,7 +65,20 @@ def test_the_next_model_takes_over_and_the_first_is_left_alone(models):
 def test_a_busy_model_is_not_waited_for_long_when_others_can_answer(models):
     state, asked = models
     state["best"] = llm._Retryable("busy")
-    assert llm.complete("s", "p") == "from middle" and asked.count("best") == 3
+    assert llm.complete("s", "p") == "from middle" and asked.count("best") == 2
+    assert llm.complete("s", "p") == "from middle" and asked.count("best") == 2  # overloaded a moment ago
+    llm._busy["best"] = time.time() - 1
+    state["best"] = "back"
+    assert llm.complete("s", "p") == "back"
+
+
+def test_an_overloaded_model_is_asked_again_when_it_is_the_only_one_left(models):
+    state, asked = models
+    state.update(best=llm._Retryable("busy"), middle=llm._DailyLimit(9000), small=llm._DailyLimit(9000))
+    with pytest.raises(llm.LLMError, match="overloaded"):
+        llm.complete("s", "p")
+    state["best"] = "back"
+    assert llm.complete("s", "p") == "back"
 
 
 def test_when_everything_is_used_up_it_says_when(models):

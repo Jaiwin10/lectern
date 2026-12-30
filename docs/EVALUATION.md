@@ -2,29 +2,39 @@
 
 "AI-checked" means little without a number. We put known errors into real Lectern lessons and count how many the checker finds.
 
-## Result so far
+## Result
 
-13 lessons, two in each of six subjects plus one in Spanish, with 10 planted errors each: 130 in total. All checks use `gemini-3.1-flash-lite`. The free daily limit stopped the run part-way, so a dash means not measured yet.
+13 lessons, two in each of six subjects plus one in Spanish, with 10 planted errors each: 130 in total. All checks use the free model `gemini-3.1-flash-lite`, one run each.
 
-| Subject | Lesson | First version | Current version |
-|---|---|---|---|
-| Coding | Binary search * | 3 of 10 | 10 of 10 |
-| Coding | SQL joins | – | – |
-| Maths | Integration by parts | 4 of 10 | 10 of 10 |
-| Maths | Conditional probability | – | – |
-| Biology | Photosynthesis | – | – |
-| Biology | Natural selection | – | – |
-| History | Causes of the French Revolution | – | 10 of 10 |
-| History | Causes of the First World War | 7 of 10 | 10 of 10 |
-| Economics | What causes inflation | – | – |
-| Economics | Supply and demand | – | – |
-| Law | Elements of a valid contract (India) | 3 of 10 | 10 of 10 |
-| Law | Negligence in tort law (UK) | – | – |
-| Spanish | El ciclo del agua * | 3 of 10 | 9 of 10 |
+**The first version caught 52 of 130 (40%). The current one catches 124 of 130 (95%).**
 
-On the five lessons measured with both, the first version caught **20 of 50** and the current one **49 of 50**.
+| Subject | Lesson | First version | Current version | Other passages it marks |
+|---|---|---|---|---|
+| Coding | Binary search * | 3 of 10 | 10 of 10 | 4 |
+| Coding | SQL joins | 5 of 10 | 10 of 10 | 4 |
+| Maths | Integration by parts | 4 of 10 | 10 of 10 | 8 |
+| Maths | Conditional probability | 4 of 10 | 10 of 10 | 4 |
+| Biology | Photosynthesis | 6 of 10 | 9 of 10 | 0 |
+| Biology | Natural selection | 3 of 10 | 9 of 10 | 4 |
+| History | Causes of the French Revolution | 4 of 10 | 10 of 10 | 1 |
+| History | Causes of the First World War | 7 of 10 | 10 of 10 | 2 |
+| Economics | What causes inflation | 3 of 10 | 9 of 10 | 6 |
+| Economics | Supply and demand | 3 of 10 | 8 of 10 | 4 |
+| Law | Elements of a valid contract (India) | 3 of 10 | 10 of 10 | 12 |
+| Law | Negligence in tort law (UK) | 4 of 10 | 10 of 10 | 3 |
+| Spanish | El ciclo del agua * | 3 of 10 | 9 of 10 | 0 |
 
-\* The checker was adjusted after seeing results on these two, so they flatter it. On the three others measured with both, it's **14 of 30 before and 30 of 30 after**. The checker has been frozen since, so every remaining lesson is a fair test.
+\* The checker was adjusted after seeing results on these two, so they flatter it. On the other eleven it's **46 of 110 before and 105 of 110 after**. It has been frozen since those two.
+
+| Kind of error | First version | Current version |
+|---|---|---|
+| The meaning reversed | 16 of 47 | 43 of 47 |
+| Two things swapped | 23 of 47 | 46 of 47 |
+| A changed number or date | 4 of 19 | 18 of 19 |
+| Overstated | 6 of 11 | 11 of 11 |
+| Something invented | 3 of 6 | 6 of 6 |
+
+**What it still misses.** All 6 misses are sentences that look ordinary: "producing coffee is now more expensive" shifting supply to the right, debtors gaining from a rise in the real value of their debt, or plants respiring "12 hours a day". Two of them are in one economics lesson.
 
 ## What changed
 
@@ -35,7 +45,7 @@ On the five lessons measured with both, the first version caught **20 of 50** an
 
 ## The cost: more flags
 
-On the first four lessons measured, the current version also marked 24 passages we hadn't changed (4 in binary search, 0 in the Spanish lesson, 12 in contracts, 8 in integration). The two history lessons had 1 and 2. The first version marked none. Reading through them:
+The current version also marked 52 passages we hadn't changed, 4 per lesson on average. The first version marked none. Reading through them:
 
 - **Some are real mistakes** in the AI-written lessons. The contract lesson credited "intention to create legal relations" to Section 10 of the Indian Contract Act, which doesn't mention it. The binary search lesson said searching for 23 in `[23, 2, 38, 5, 12]` would fail; it happens to succeed.
 - **Many are about citations**, where the sentence is true but the source doesn't say it. Lectern shows these as low priority.
@@ -47,9 +57,10 @@ In normal use the same checker also corrected real errors, such as a claim that 
 
 ## Limits
 
-- **Small.** 13 lessons, one run each, with seven still to measure.
+- **Small.** 13 lessons, one run each.
 - **The planted errors were written by an AI assistant** from a different model family than the checker, not by teachers. Planted slips may be easier to find than natural ones.
-- **One model.** Free daily limits stopped the same test on `gemini-3.5-flash-lite`. With the earlier prompts it caught 5 of 10 on one lesson.
+- **One model.** Free daily limits stopped the same test on `gemini-3.5-flash-lite`. With the earlier prompts it caught 5 of 10 on one lesson. On `gemma-4-31b-it`, only the first version of the checker could be tested, on five lessons, because the model was nearly always overloaded: it caught 36 of 50.
+- **Sum checking has improved since.** These scores are from before code could read sums inside formulas (see [TUNING.md](TUNING.md)).
 - **Finding planted errors isn't proof that a lesson is error-free.** The teacher still decides.
 
 ## Run it yourself

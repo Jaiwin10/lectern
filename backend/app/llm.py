@@ -165,7 +165,8 @@ def _gemini(system: str, prompt: str, model: str, json_mode: bool, max_tokens: i
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": config,
         },
-        timeout=120 if reason else 300,
+        # Of 189 answers from a lightweight model, 99% came within 39 seconds and none took over 56. Later ones never came.
+        timeout=60 if "-lite" in model else 120 if reason else 300,
     )
     candidates = data.get("candidates") or []
     if not candidates:
@@ -242,18 +243,21 @@ def complete(
     for place, name in enumerate(chain):
         if _resting.get(name, 0) > time.time():
             continue
+        if _busy.get(name, 0) > time.time() and any(_resting.get(n, 0) <= time.time() for n in chain[place + 1:]):
+            continue  # it was overloaded a moment ago, and another can answer
         if not _fits(name, system + prompt):
             too_long = True
             continue
         try:
             # With another model to turn to, don't wait long for a busy one.
-            tries = ATTEMPTS if place == len(chain) - 1 else min(ATTEMPTS, 3)
+            tries = ATTEMPTS if place == len(chain) - 1 else min(ATTEMPTS, 2)
             return _ask(caller, name, tries, system, prompt, json_mode, max_tokens, temperature, reason)
         except _DailyLimit as exc:
             log.warning("%s: %s, back in %.1f hours", name, exc, exc.seconds / 3600)
             _resting[name] = time.time() + exc.seconds
         except _Retryable as exc:
             overloaded = exc
+            _busy[name] = time.time() + BUSY_REST
     if overloaded is not None:
         raise LLMError(f"The AI models are overloaded right now ({overloaded}). Retry in a few minutes.")
     waits = [_resting[n] for n in chain if _resting.get(n, 0) > time.time()]
@@ -264,6 +268,8 @@ def complete(
 
 # When each model's daily allowance comes back, as the provider reported it.
 _resting: dict[str, float] = {}
+BUSY_REST = 120  # seconds before trying an overloaded model again while others can answer
+_busy: dict[str, float] = {}
 # The benchmark turns this on: one named model, no stand-ins and no remembered answers.
 PURE = False
 
@@ -278,7 +284,9 @@ def _chain(model: str) -> tuple[str, ...]:
 
 def name_for(model: str) -> str:
     """The model that is answering for `model` at the moment, for the record on a review."""
-    names = [n for n in _chain(model) if _resting.get(n, 0) <= time.time()]
+    now = time.time()
+    names = [n for n in _chain(model) if _resting.get(n, 0) <= now]
+    names.sort(key=lambda n: _busy.get(n, 0) > now)  # stable, so the best free one stays first
     return f"{settings.llm_provider}/{names[0] if names else model}"
 
 

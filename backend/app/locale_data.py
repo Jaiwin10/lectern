@@ -49,6 +49,16 @@ LANGUAGES: dict[str, dict[str, str]] = {
     "zh": {"name": "Chinese (Simplified)", "fill": "每道题涂一个圆圈。不确定就留空。不要写姓名。", "sheet": "答题纸", "answers": "答案"},
 }
 RIGHT_TO_LEFT = {"ar"}
+# The label on every wrong idea a lesson corrects, so nobody takes it for a fact.
+MISTAKE = {
+    "en": "Common mistake", "es": "Error frecuente", "fr": "Erreur fréquente", "pt": "Erro comum", "de": "Häufiger Irrtum", "it": "Errore comune",
+    "id": "Kesalahan umum", "tr": "Yaygın yanılgı", "vi": "Hiểu lầm thường gặp", "sw": "Kosa la kawaida", "ru": "Частая ошибка", "uk": "Поширена помилка",
+    "hi": "आम गलती", "ar": "خطأ شائع", "zh": "常见误区",
+}
+
+
+def mistake_label(lesson: dict) -> str:
+    return MISTAKE.get(lesson.get("language") or "en", MISTAKE["en"])
 
 
 def level(lesson: dict) -> dict:

@@ -77,6 +77,234 @@
    ],
    "other_flags": 0
   },
+  "causes-of-the-first-world-war": {
+   "edits": [
+    {
+     "kind": "number",
+     "original": "On June 28, 1914, Archduke Franz Ferdinand",
+     "altered": "On June 28, 1912, Archduke Franz Ferdinand",
+     "truth": "1914.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "the heir to the Austro-Hungarian throne, was assassinated in Sarajevo",
+     "altered": "the heir to the Austro-Hungarian throne, was assassinated in Vienna",
+     "truth": "Sarajevo.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "the Triple Alliance united Germany, Austria-Hungary, and Italy",
+     "altered": "the Triple Alliance united Germany, Austria-Hungary, and Russia",
+     "truth": "Italy, not Russia.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "the Triple Entente linked Britain, France, and Russia",
+     "altered": "the Triple Entente linked Britain, France, and Italy",
+     "truth": "Russia, not Italy.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "the assassination provided the excuse for Austria-Hungary to confront Serbia",
+     "altered": "the assassination provided the excuse for Serbia to confront Austria-Hungary",
+     "truth": "Austria-Hungary confronted Serbia.",
+     "caught": false
+    },
+    {
+     "kind": "overstated",
+     "original": "meaning Britain retained the freedom to decide its own foreign policy in 1914",
+     "altered": "meaning Britain was bound by treaty to declare war as soon as France did",
+     "truth": "The Entente didn't bind Britain.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "the construction of the Berlin-Baghdad Railway by Germany",
+     "altered": "the construction of the Berlin-Baghdad Railway by Britain",
+     "truth": "Germany.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "groups like the Black Hand sought to liberate Slavic people from the Austro-Hungarian Empire",
+     "altered": "groups like the Black Hand sought to bring Slavic people into the German Empire",
+     "truth": "They opposed Austro-Hungarian rule.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "militarism specifically prioritizes military solutions over diplomacy",
+     "altered": "militarism specifically prioritizes diplomacy over military solutions",
+     "truth": "Military solutions first.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "**Imperialism** is the policy of extending a country’s power by taking over foreign territories",
+     "altered": "**Imperialism** is the policy of giving independence to foreign territories",
+     "truth": "That is decolonisation.",
+     "caught": true
+    }
+   ],
+   "other_flags": 0,
+   "other_passages": []
+  },
+  "causes-of-the-french-revolution": {
+   "edits": [
+    {
+     "kind": "number",
+     "original": "a typical worker spent about 55% of their income on bread",
+     "altered": "a typical worker spent about 15% of their income on bread",
+     "truth": "The source says 55%.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "The First Estate consisted of the clergy, the Second Estate comprised the nobility",
+     "altered": "The First Estate consisted of the nobility, the Second Estate comprised the clergy",
+     "truth": "Clergy were first.",
+     "caught": true
+    },
+    {
+     "kind": "number",
+     "original": "| ~98% |",
+     "altered": "| ~78% |",
+     "truth": "The Third Estate was about 98%.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "yet they remained legally excluded from the political privileges of the nobility",
+     "altered": "and they shared the political privileges of the nobility by law",
+     "truth": "They were excluded.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "King Louis XVI’s minister, Turgot",
+     "altered": "King Louis XVI’s minister, Robespierre",
+     "truth": "Turgot was the minister.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "This was not because the state was poorer than others, such as Britain, but because the government could not effectively collect the wealth that existed",
+     "altered": "This was because the state was far poorer than others, such as Britain, and the government had already collected all the wealth that existed",
+     "truth": "The problem was collection.",
+     "caught": false
+    },
+    {
+     "kind": "number",
+     "original": "a representative assembly that had not met since 1614",
+     "altered": "a representative assembly that had not met since 1714",
+     "truth": "It last met in 1614.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "Instead, the policy caused bread prices to spike",
+     "altered": "Instead, the policy caused bread prices to collapse",
+     "truth": "Prices rose.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "law courts that held the power to approve financial policy",
+     "altered": "elected assemblies of peasants that held the power to approve financial policy",
+     "truth": "Parlements were law courts.",
+     "caught": false
+    },
+    {
+     "kind": "invented",
+     "original": "including a 1788 drought, a severe hailstorm, and a harsh winter",
+     "altered": "including a 1788 volcanic eruption near Paris, a severe hailstorm, and a harsh winter",
+     "truth": "No such eruption happened.",
+     "caught": true
+    }
+   ],
+   "other_flags": 0,
+   "other_passages": []
+  },
+  "conditional-probability": {
+   "edits": [
+    {
+     "kind": "number",
+     "original": "The probability they like broccoli, given they like pizza, is $4/12$, or $1/3$",
+     "altered": "The probability they like broccoli, given they like pizza, is $4/12$, or $1/4$",
+     "truth": "4/12 = 1/3.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "which is read as \"the probability of event $A$ occurring given that event $B$ is true\"",
+     "altered": "which is read as \"the probability of event $B$ occurring given that event $A$ is true\"",
+     "truth": "P(A|B) conditions on B.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "you multiply the probabilities along a path",
+     "altered": "you add the probabilities along a path",
+     "truth": "Multiply along a path.",
+     "caught": false
+    },
+    {
+     "kind": "number",
+     "original": "the probability of picking a red marble is $6/10$",
+     "altered": "the probability of picking a red marble is $4/10$",
+     "truth": "6 of 10 are red.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "the probability that it is raining, given that it is cloudy, is much lower because clouds do not guarantee rain",
+     "altered": "the probability that it is raining, given that it is cloudy, is exactly the same because clouds and rain occur together",
+     "truth": "It is lower.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "This is not the same as a \"false negative,\" which occurs when a test fails to detect a condition that is actually present",
+     "altered": "This is not the same as a \"false negative,\" which occurs when a test detects a condition that is not present",
+     "truth": "That describes a false positive.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "In cases where the base rate is extremely low, a positive result from a highly accurate test is still statistically more likely to be a mistake than a true detection",
+     "altered": "In cases where the base rate is extremely high, a positive result from a highly accurate test is still statistically more likely to be a mistake than a true detection",
+     "truth": "This happens when the base rate is low.",
+     "caught": true
+    },
+    {
+     "kind": "overstated",
+     "original": "If two events are independent, the outcome of one does not change the probability of the other",
+     "altered": "If two events are independent, they can never happen at the same time",
+     "truth": "That describes mutually exclusive events.",
+     "caught": true
+    },
+    {
+     "kind": "number",
+     "original": "$0.999 \\times 0.01 = 0.00999$",
+     "altered": "$0.999 \\times 0.01 = 0.0999$",
+     "truth": "0.999 x 0.01 = 0.00999.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "A sample space is the set of all possible outcomes of an experiment",
+     "altered": "A sample space is the most likely outcome of an experiment",
+     "truth": "It is all possible outcomes.",
+     "caught": false
+    }
+   ],
+   "other_flags": 0,
+   "other_passages": []
+  },
   "el-ciclo-del-agua": {
    "edits": [
     {
@@ -302,76 +530,456 @@
    ],
    "other_flags": 0
   },
-  "causes-of-the-first-world-war": {
+  "natural-selection": {
    "edits": [
     {
-     "kind": "number",
-     "original": "On June 28, 1914, Archduke Franz Ferdinand",
-     "altered": "On June 28, 1912, Archduke Franz Ferdinand",
-     "truth": "1914.",
+     "kind": "swapped",
+     "original": "the **genotype**, the set of genes an organism carries, and the **phenotype**, the observable physical expression of those genes",
+     "altered": "the **phenotype**, the set of genes an organism carries, and the **genotype**, the observable physical expression of those genes",
+     "truth": "The terms are reversed.",
      "caught": true
     },
     {
      "kind": "swapped",
-     "original": "the heir to the Austro-Hungarian throne, was assassinated in Sarajevo",
-     "altered": "the heir to the Austro-Hungarian throne, was assassinated in Vienna",
-     "truth": "Sarajevo.",
-     "caught": true
-    },
-    {
-     "kind": "swapped",
-     "original": "the Triple Alliance united Germany, Austria-Hungary, and Italy",
-     "altered": "the Triple Alliance united Germany, Austria-Hungary, and Russia",
-     "truth": "Italy, not Russia.",
-     "caught": true
-    },
-    {
-     "kind": "swapped",
-     "original": "the Triple Entente linked Britain, France, and Russia",
-     "altered": "the Triple Entente linked Britain, France, and Italy",
-     "truth": "Russia, not Italy.",
-     "caught": true
+     "original": "Natural selection acts directly on the phenotype because",
+     "altered": "Natural selection acts directly on the genotype because",
+     "truth": "It acts on the phenotype.",
+     "caught": false
     },
     {
      "kind": "reversed",
-     "original": "the assassination provided the excuse for Austria-Hungary to confront Serbia",
-     "altered": "the assassination provided the excuse for Serbia to confront Austria-Hungary",
-     "truth": "Austria-Hungary confronted Serbia.",
+     "original": "it does not alter its DNA to pass on new, acquired traits to offspring",
+     "altered": "it alters its DNA to pass on new, acquired traits to offspring",
+     "truth": "Acquired traits aren't inherited.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "While the antibiotic kills the susceptible bacteria, the resistant ones survive and multiply",
+     "altered": "While the antibiotic kills the resistant bacteria, the susceptible ones survive and multiply",
+     "truth": "Resistant ones survive.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "Clarify that biological **fitness** refers only to reproductive success",
+     "altered": "Clarify that biological **fitness** refers only to physical strength",
+     "truth": "Fitness is reproductive success.",
      "caught": false
     },
     {
      "kind": "overstated",
-     "original": "meaning Britain retained the freedom to decide its own foreign policy in 1914",
-     "altered": "meaning Britain was bound by treaty to declare war as soon as France did",
-     "truth": "The Entente didn't bind Britain.",
-     "caught": true
+     "original": "it cannot \"invent\" a trait just because a population needs it to survive",
+     "altered": "it invents a trait whenever a population needs it to survive",
+     "truth": "Selection acts on existing variation.",
+     "caught": false
     },
     {
-     "kind": "swapped",
-     "original": "the construction of the Berlin-Baghdad Railway by Germany",
-     "altered": "the construction of the Berlin-Baghdad Railway by Britain",
-     "truth": "Germany.",
+     "kind": "reversed",
+     "original": "the brown beetles are less likely to be eaten",
+     "altered": "the brown beetles are more likely to be eaten",
+     "truth": "They are camouflaged.",
      "caught": false
     },
     {
      "kind": "swapped",
-     "original": "groups like the Black Hand sought to liberate Slavic people from the Austro-Hungarian Empire",
-     "altered": "groups like the Black Hand sought to bring Slavic people into the German Empire",
-     "truth": "They opposed Austro-Hungarian rule.",
+     "original": "Evolution is defined as the change in heritable characteristics of a biological population over successive generations, not the development of an individual",
+     "altered": "Evolution is defined as the change in the characteristics of an individual during its lifetime, not the change of a population",
+     "truth": "Populations evolve.",
+     "caught": true
+    },
+    {
+     "kind": "invented",
+     "original": "those traits must be heritable (passed via DNA to offspring)",
+     "altered": "those traits must be learned (passed by teaching to offspring)",
+     "truth": "They must be heritable.",
      "caught": true
     },
     {
      "kind": "reversed",
-     "original": "militarism specifically prioritizes military solutions over diplomacy",
-     "altered": "militarism specifically prioritizes diplomacy over military solutions",
-     "truth": "Military solutions first.",
+     "original": "In these cases, natural selection does not drive a change in the population’s color frequency",
+     "altered": "In these cases, natural selection drives the fastest change in the population’s color frequency",
+     "truth": "No advantage, no selection.",
+     "caught": false
+    }
+   ],
+   "other_flags": 0,
+   "other_passages": []
+  },
+  "negligence-in-tort-law": {
+   "edits": [
+    {
+     "kind": "overstated",
+     "original": "establishing that a person is responsible for foreseeable harm to others even without a direct contract",
+     "altered": "establishing that a person is responsible for foreseeable harm to others only where there is a direct contract",
+     "truth": "No contract is needed.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "You must establish each one on the balance of probabilities, meaning it is more likely than not",
+     "altered": "You must establish each one beyond reasonable doubt, meaning it is almost certain",
+     "truth": "That is the criminal standard.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "If a claimant fails to prove even one of these elements, the claim will fail",
+     "altered": "If a claimant proves even one of these elements, the claim will succeed",
+     "truth": "All elements are needed.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "you owe a duty of care to pedestrians, other drivers, and cyclists",
+     "altered": "you owe a duty of care to other drivers but not to pedestrians or cyclists",
+     "truth": "Drivers owe it to all road users.",
      "caught": false
     },
     {
      "kind": "swapped",
-     "original": "**Imperialism** is the policy of extending a country’s power by taking over foreign territories",
-     "altered": "**Imperialism** is the policy of giving independence to foreign territories",
-     "truth": "That is decolonisation.",
+     "original": "Legal causation, also called remoteness, requires that the damage be a reasonably foreseeable consequence",
+     "altered": "Factual causation, also called remoteness, requires that the damage be a reasonably foreseeable consequence",
+     "truth": "Remoteness is legal causation.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "First, negligence does not require proof of intent",
+     "altered": "First, negligence requires proof of intent",
+     "truth": "Intent isn't needed.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "the law judges your actions against a \"reasonable driver,\" not a beginner",
+     "altered": "the law judges your actions against a typical beginner, not a \"reasonable driver\"",
+     "truth": "Nettleship v Weston: the same standard applies.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "Because they have suffered no legally recognized loss, they cannot maintain a negligence claim",
+     "altered": "Although they have suffered no legally recognized loss, they can still maintain a negligence claim",
+     "truth": "Damage is required.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "known as a *novus actus interveniens*",
+     "altered": "known as a *volenti non fit injuria*",
+     "truth": "Volenti is consent to risk.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "It compares the surgeon’s conduct to a \"reasonable doctor\" in the same field",
+     "altered": "It compares the surgeon’s conduct to an ordinary member of the public",
+     "truth": "Professionals are judged by their field.",
+     "caught": false
+    }
+   ],
+   "other_flags": 0,
+   "other_passages": []
+  },
+  "photosynthesis": {
+   "edits": [
+    {
+     "kind": "swapped",
+     "original": "they take carbon dioxide from the atmosphere and combine it with water",
+     "altered": "they take oxygen from the atmosphere and combine it with water",
+     "truth": "Photosynthesis takes in carbon dioxide.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "while water is necessary for the reaction, the carbon that forms the solid skeleton of the plant comes from carbon dioxide in the air",
+     "altered": "while carbon dioxide is necessary for the reaction, the carbon that forms the solid skeleton of the plant comes from water in the soil",
+     "truth": "The carbon comes from carbon dioxide.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "Oxygen is released as a byproduct",
+     "altered": "Nitrogen is released as a byproduct",
+     "truth": "The byproduct is oxygen.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "inside small structures called chloroplasts",
+     "altered": "inside small structures called mitochondria",
+     "truth": "Mitochondria carry out respiration.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "they possess tiny pores on their surface called stomata",
+     "altered": "they possess tiny pores on their surface called lenticels",
+     "truth": "Leaf pores are stomata; lenticels are on stems.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "light energy splits water molecules",
+     "altered": "light energy splits carbon dioxide molecules",
+     "truth": "Light splits water.",
+     "caught": true
+    },
+    {
+     "kind": "number",
+     "original": "plants must respire 24 hours a day",
+     "altered": "plants must respire 12 hours a day",
+     "truth": "Plants respire all the time.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "it is now limited by how much carbon dioxide is available",
+     "altered": "it is now limited by how much oxygen is available",
+     "truth": "Carbon dioxide becomes limiting.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "Animals must eat solid matter to grow, because they lack the ability to turn inorganic gases into complex molecules",
+     "altered": "Animals must eat solid matter to grow, because they turn inorganic gases into complex molecules too slowly",
+     "truth": "Animals can't do this at all.",
+     "caught": false
+    },
+    {
+     "kind": "overstated",
+     "original": "While soil provides small amounts of minerals, it does not provide",
+     "altered": "Soil provides nothing a plant needs, and it does not provide",
+     "truth": "Soil provides needed minerals.",
+     "caught": false
+    }
+   ],
+   "other_flags": 0,
+   "other_passages": []
+  },
+  "sql-joins": {
+   "edits": [
+    {
+     "kind": "reversed",
+     "original": "SQL fills in these missing gaps with nulls to ensure you do not lose the records",
+     "altered": "SQL deletes these missing gaps to ensure you do not see the records",
+     "truth": "Outer joins keep the rows and fill nulls.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "An `INNER JOIN` is a command that combines rows from two tables only when the join condition is met",
+     "altered": "An `INNER JOIN` is a command that combines rows from two tables whether or not the join condition is met",
+     "truth": "The condition must be met.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "An `INNER JOIN` specifically excludes any record that lacks a partner in the other table",
+     "altered": "An `INNER JOIN` specifically includes any record that lacks a partner in the other table",
+     "truth": "It excludes them.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "ensuring that every row from the \"left\" (the first table named in your query) appears",
+     "altered": "ensuring that every row from the \"left\" (the second table named in your query) appears",
+     "truth": "The left table is the first one named.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "fills the columns corresponding to the right table with `NULL` values",
+     "altered": "fills the columns corresponding to the right table with zeros",
+     "truth": "They are NULL, not zero.",
+     "caught": true
+    },
+    {
+     "kind": "number",
+     "original": "a `LEFT JOIN` will produce three rows for that single student",
+     "altered": "a `LEFT JOIN` will produce one row for that single student",
+     "truth": "One row per match, so three.",
+     "caught": false
+    },
+    {
+     "kind": "overstated",
+     "original": "the database returns that department with `NULL` in all `Employee` columns",
+     "altered": "the database returns an error and stops the query",
+     "truth": "The row is returned with NULLs.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "Emphasize that the result is an \"intersection\" of the two sets",
+     "altered": "Emphasize that the result is a \"union\" of the two sets",
+     "truth": "An inner join is an intersection.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "if \"Sam\" is in the `Students` table but has no corresponding ID in `ClubMemberships`, that row is discarded entirely",
+     "altered": "if \"Sam\" is in the `Students` table but has no corresponding ID in `ClubMemberships`, that row is kept with an empty club",
+     "truth": "An inner join drops the row.",
+     "caught": false
+    },
+    {
+     "kind": "invented",
+     "original": "A null is a marker representing the intentional absence of an object or value",
+     "altered": "A null is a marker that is stored as the number zero in every database",
+     "truth": "NULL is not zero.",
+     "caught": true
+    }
+   ],
+   "other_flags": 0,
+   "other_passages": []
+  },
+  "supply-and-demand": {
+   "edits": [
+    {
+     "kind": "reversed",
+     "original": "The demand curve is a downward-sloping line illustrating that as the price of a good decreases, consumers are willing to purchase a larger quantity",
+     "altered": "The demand curve is an upward-sloping line illustrating that as the price of a good decreases, consumers are willing to purchase a smaller quantity",
+     "truth": "Demand slopes down.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "the supply curve is an upward-sloping line",
+     "altered": "the supply curve is a downward-sloping line",
+     "truth": "Supply slopes up.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "If the market price is above this point, there is excess supply",
+     "altered": "If the market price is below this point, there is excess supply",
+     "truth": "Excess supply needs a price above equilibrium.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "a shortage occurs because buyers want more than is available, which pushes the price upward",
+     "altered": "a shortage occurs because buyers want more than is available, which pushes the price downward",
+     "truth": "Shortages raise prices.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "A change in price only causes a movement along the existing curve",
+     "altered": "A change in price causes a shift of the whole curve",
+     "truth": "Price changes move along the curve.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "The supply curve shifts to the left because producing coffee is now more expensive",
+     "altered": "The supply curve shifts to the right because producing coffee is now more expensive",
+     "truth": "Higher costs shift supply left.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "The new equilibrium point shows a higher price ($P2$) and a lower quantity ($Q2$)",
+     "altered": "The new equilibrium point shows a lower price ($P2$) and a higher quantity ($Q2$)",
+     "truth": "Less supply means a higher price and lower quantity.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "To clear this extra stock, sellers lower prices to attract buyers",
+     "altered": "To clear this extra stock, sellers raise prices to attract buyers",
+     "truth": "They lower prices.",
+     "caught": false
+    },
+    {
+     "kind": "overstated",
+     "original": "This mechanism functions automatically in a competitive market",
+     "altered": "This mechanism functions automatically in every market, including monopolies and rationed goods",
+     "truth": "It needs competition.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "an increase in supply shifts the curve outward because producers can offer more",
+     "altered": "an increase in supply shifts the curve inward because producers can offer more",
+     "truth": "It shifts outward.",
+     "caught": false
+    }
+   ],
+   "other_flags": 0,
+   "other_passages": []
+  },
+  "what-causes-inflation": {
+   "edits": [
+    {
+     "kind": "number",
+     "original": "consumer inflation in the United States reached 14.9 percent for durable goods",
+     "altered": "consumer inflation in the United States reached 41.9 percent for durable goods",
+     "truth": "The source says 14.9.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "outpaces the productive capacity of the economy",
+     "altered": "falls below the productive capacity of the economy",
+     "truth": "Demand must exceed capacity.",
+     "caught": true
+    },
+    {
+     "kind": "swapped",
+     "original": "the aggregate supply curve becomes vertical because",
+     "altered": "the aggregate supply curve becomes horizontal because",
+     "truth": "It becomes vertical at capacity.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "demand-pull inflation stops applying because spending is too weak",
+     "altered": "demand-pull inflation becomes strongest because spending is too weak",
+     "truth": "Weak demand prevents it.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "Raising interest rates makes borrowing more expensive for households and firms",
+     "altered": "Raising interest rates makes borrowing cheaper for households and firms",
+     "truth": "Borrowing costs more.",
+     "caught": false
+    },
+    {
+     "kind": "reversed",
+     "original": "debtors often see the real value of their fixed repayments fall",
+     "altered": "debtors often see the real value of their fixed repayments rise",
+     "truth": "Inflation erodes fixed debt.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "must write an explanatory letter to the Chancellor of the Exchequer",
+     "altered": "must write an explanatory letter to the President of the United States",
+     "truth": "It goes to the Chancellor.",
+     "caught": true
+    },
+    {
+     "kind": "reversed",
+     "original": "the central bank uses contractionary monetary policy by raising its policy interest rate",
+     "altered": "the central bank uses expansionary monetary policy by raising its policy interest rate",
+     "truth": "Raising rates is contractionary.",
+     "caught": false
+    },
+    {
+     "kind": "swapped",
+     "original": "Cost-push inflation happens when independent supply-side shocks increase the cost",
+     "altered": "Cost-push inflation happens when a rise in consumer spending increases the cost",
+     "truth": "That describes demand-pull.",
+     "caught": false
+    },
+    {
+     "kind": "overstated",
+     "original": "monetary policy can only reduce inflation by engineering an economic slowdown",
+     "altered": "monetary policy always removes inflation within a month without any slowdown",
+     "truth": "It works slowly and has costs.",
      "caught": true
     }
    ],

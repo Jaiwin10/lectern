@@ -38,7 +38,7 @@ def _name(name: str) -> str:
 
 
 def create(name: str) -> dict[str, Any]:
-    row = {"id": db.new_id(), "name": _name(name), "created_at": time.time(), "owner_id": owner()}
+    row: dict[str, Any] = {"id": db.new_id(), "name": _name(name), "created_at": time.time(), "owner_id": owner()}
     with db.write() as conn:
         taken = conn.execute(sa.select(classes.c.name).where(mine(classes))).scalars()
         if row["name"].casefold() in {n.casefold() for n in taken}:

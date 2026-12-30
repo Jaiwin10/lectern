@@ -157,6 +157,16 @@ def run(lesson: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any]:
     return _result(lesson, plan, evidence, verdicts, notes, trace, asked, tools)
 
 
+def _extra(name: str, nothing: Any, notes: list[str], find: Callable[..., Any], *args: Any) -> Any:
+    """Books, videos and pictures are a bonus. Whatever goes wrong there, the lesson goes on without them."""
+    try:
+        return find(*args)
+    except Exception:
+        log.exception("%s couldn't be searched", name)
+        notes.append(f"{name} couldn't be searched.")
+        return nothing
+
+
 def _result(lesson, plan, evidence, verdicts, notes, trace, asked, tools) -> dict[str, Any]:
     needs = plan["needs"]
     used: dict[str, list[str]] = {}
@@ -186,15 +196,13 @@ def _result(lesson, plan, evidence, verdicts, notes, trace, asked, tools) -> dic
         kept = [ids[k] for k in v["sources"] if k in ids]
         coverage.append({"id": n["id"], "question": n["question"], "status": v["status"] if kept else "none", "sources": kept, "missing": v["missing"]})
 
-    books, book_source = research.find_books(lesson["title"], notes)
-    videos = research.find_videos(lesson["title"], lesson["objective"], notes)
-    images = []
-    if "picture" in plan["forms"]:
-        try:
-            images = providers.pictures(plan.get("picture_query") or plan.get("topic_english") or lesson["title"])
-        except (httpx.HTTPError, ValueError, KeyError) as exc:
-            log.warning("picture search failed: %s", exc)
-            notes.append("Pictures couldn't be searched.")
+    lang = lesson.get("language") or "en"
+    with ThreadPoolExecutor(max_workers=3) as pool:  # none of them needs another
+        books_found = pool.submit(_extra, "Books", ([], "none"), notes, research.find_books, lesson["title"], notes, lang)
+        videos_found = pool.submit(_extra, "Videos", [], notes, research.find_videos, lesson["title"], lesson["objective"], notes, lang)
+        seen = plan.get("picture_query") or plan.get("topic_english") or lesson["title"]
+        images = _extra("Pictures", [], notes, providers.pictures, seen) if "picture" in plan["forms"] else []
+        (books, book_source), videos = books_found.result(), videos_found.result()
     reliable = sum(1 for s in web if s["tier"] in RELIABLE)
     uncovered = sum(1 for c in coverage if c["status"] == "none")
     # Many sources that miss the point are as risky as too few.

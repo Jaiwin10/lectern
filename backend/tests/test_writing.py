@@ -233,3 +233,46 @@ def test_the_two_reviews_run_at_the_same_time(client, monkeypatch):
         monkeypatch.setattr(pipeline, name, lambda lesson, review=review: (both.wait(), review(lesson))[1])
     lesson = settled(client, client.post("/api/lessons", json=BODY).json()["id"])
     assert {s["status"] for s in lesson["steps"].values()} == {"done"} and lesson["qc_facts"] and lesson["qc_teaching"]
+
+
+def test_citations_are_joined_and_removed_tidily():
+    assert pipeline.normalise_citations("A [S1], [S3]. B[S2, S4]. C [S5][S6]। `x[S]`") == "A [S1][S3]. B [S2][S4]. C [S5][S6]। `x[S]`"
+    gone = verify.without_citations
+    assert gone("It is so [S5], [S9]।", {"S5"}) == "It is so [S9]।" and gone("It is so [S1], [S5]।", {"S5"}) == "It is so [S1]।"
+    assert gone("becomes 0.06 [S1][S5].", {"S1"}) == "becomes 0.06 [S5]." and gone("so [S1].", {"S1"}) == "so." and gone("a [S1], b [S2]", {"S2"}) == "a [S1], b"
+
+
+IDEAS = ["The seasons are caused by the Earth being closer to the Sun at certain times of the year.", "Plants only respire at night."]
+PLAN = {"sections": [{"title": "Why", "kind": "explain"}, {"title": "Quiz", "kind": "check"}]}
+
+
+def marked(body, language="en"):
+    return pipeline.mark_mistakes(body, {"language": language, "plan": PLAN}, IDEAS)
+
+
+def test_a_wrong_idea_stated_like_a_fact_gets_a_label():
+    out = marked("## Why (5 min)\nThe seasons are caused by the Earth being closer to the Sun at certain times of the year. It feels right [S1]. But January is closest.\n")
+    assert out == ("## Why (5 min)\n> **Common mistake:** “The seasons are caused by the Earth being closer to the Sun at certain times of the year.” "
+                   "It feels right [S1]. But January is closest.\n")
+    middle = marked("Roots drink. Plants only respire at night [S2]. In fact they always do.", "es")
+    assert middle == "Roots drink.\n\n> **Error frecuente:** “Plants only respire at night.” In fact they always do."
+
+
+@pytest.mark.parametrize("text", [
+    "> **Common mistake:** “Plants only respire at night.” They always respire.",
+    "It is a common mistake to believe that plants only respire at night, when in truth they never stop doing it.",
+    "Plants respire day and night.", "## Quiz (5 min)\n\nPlants only respire at night. True or false?", "1. Plants only respire at night. Is this right?",
+    "```\nPlants only respire at night.\n\nPlants only respire at night.\n```",
+])
+def test_labelled_ideas_tasks_and_code_are_left_alone(text):
+    assert marked(text) == text
+
+
+def test_students_see_the_common_mistakes_but_not_the_teachers_notes():
+    from app import pdf, pdf_text
+    from app.locale_data import LANGUAGES, MISTAKE
+    assert set(MISTAKE) == set(LANGUAGES)
+    for label in MISTAKE.values():
+        node = pdf_text.parse(f"> **{label}:** “X.” Y.").blocks()[0]
+        assert not pdf._for_teacher(node)
+    assert pdf._for_teacher(pdf_text.parse("> **Nota para el docente:** Escucha.").blocks()[0])

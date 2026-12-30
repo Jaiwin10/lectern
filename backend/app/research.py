@@ -21,7 +21,7 @@ UA = {"User-Agent": f"LecternLessonTool/2.0 ({settings.contact or 'educational r
 STOPWORDS = set(
     """a an and are as at be between by can define describe difference differentiate distinguish do does
     explain for from how identify in into is it its learn learners list of on or outline student students
-    that the their them these this to understand use using what when which why will with your you""".split()
+    that the their them these this to we us our me my have has had about understand use using what when which why will with your you""".split()
 )
 PIECE_CHARS = 200       # both chosen in docs/TUNING.md
 PARAGRAPH_WEIGHT = 0.5
@@ -120,10 +120,10 @@ def _pieces(paragraph: str, size: int) -> list[str]:
     return out or [paragraph]
 
 
-def _word_hits(text: str, terms: list[str]) -> int:
+def _word_hits(text: str, wanted: list[str]) -> int:
     words = set(terms(text))
     stems = {w[:-1] if w.endswith("s") and len(w) > 4 else w for w in words}
-    return sum(1 for t in terms if t in words or (t[:-1] if t.endswith("s") and len(t) > 4 else t) in stems)
+    return sum(1 for t in wanted if t in words or (t[:-1] if t.endswith("s") and len(t) > 4 else t) in stems)
 
 
 def _html_text(fragment: str) -> str:
@@ -174,8 +174,15 @@ def _web_mdn(queries: list[str], terms: list[str], title_terms: list[str]) -> li
 
 # ---------------------------------------------------------------- books
 
-def _books_google(query: str) -> list[dict[str, Any]]:
-    params: dict[str, Any] = {"q": query, "maxResults": 10, "printType": "books", "langRestrict": "en", "orderBy": "relevance"}
+# Open Library names languages with three letters. English isn't listed, so English searches stay as wide as they were.
+LIBRARY_CODES = {
+    "es": "spa", "fr": "fre", "pt": "por", "de": "ger", "it": "ita", "id": "ind", "tr": "tur", "vi": "vie", "sw": "swa", "ru": "rus", "uk": "ukr",
+    "hi": "hin", "ar": "ara", "zh": "chi",
+}
+
+
+def _books_google(query: str, language: str = "en") -> list[dict[str, Any]]:
+    params: dict[str, Any] = {"q": query, "maxResults": 10, "printType": "books", "langRestrict": language, "orderBy": "relevance"}
     if settings.google_api_key:
         params["key"] = settings.google_api_key
     resp = _get("https://www.googleapis.com/books/v1/volumes", params=params)
@@ -197,10 +204,10 @@ def _books_google(query: str) -> list[dict[str, Any]]:
     return out
 
 
-def _books_openlibrary(query: str) -> list[dict[str, Any]]:
+def _books_openlibrary(query: str, language: str = "en") -> list[dict[str, Any]]:
     resp = _get(
         "https://openlibrary.org/search.json",
-        params={"q": query, "limit": 10, "fields": "title,author_name,first_publish_year,key,publisher"},
+        params={"q": query, "limit": 10, **({"language": LIBRARY_CODES[language]} if language in LIBRARY_CODES else {}), "fields": "title,author_name,first_publish_year,key,publisher"},
     )
     resp.raise_for_status()
     return [
@@ -238,7 +245,7 @@ def _rank_books(books: list[dict[str, Any]], title_terms: list[str]) -> list[dic
 
 # ---------------------------------------------------------------- videos
 
-# Learners here are taught in English, so skip videos labelled as another language.
+# For an English lesson, skip videos labelled as another language.
 OTHER_LANGUAGE = re.compile(
     r"\b(tamil|hindi|telugu|malayalam|kannada|bangla|bengali|urdu|marathi|gujarati|punjabi|nepali|"
     r"español|espanol|spanish|português|portugues|french|français|deutsch|german|arabic|indonesia|"
@@ -257,11 +264,11 @@ def _iso_duration(value: str) -> int:
     return d * 86400 + h * 3600 + mi * 60 + s
 
 
-def _videos_youtube_api(query: str) -> list[dict[str, Any]]:
+def _videos_youtube_api(query: str, language: str = "en") -> list[dict[str, Any]]:
     key = settings.google_api_key
     resp = _get(
         "https://www.googleapis.com/youtube/v3/search",
-        params={"part": "snippet", "q": query, "type": "video", "maxResults": 12, "relevanceLanguage": "en",
+        params={"part": "snippet", "q": query, "type": "video", "maxResults": 12, "relevanceLanguage": language,
                 "videoEmbeddable": "true", "safeSearch": "strict", "key": key},
     )
     resp.raise_for_status()
@@ -299,11 +306,11 @@ def _video_ids_tavily(query: str) -> list[str]:
     return ids
 
 
-def _video_ids_results_page(query: str) -> list[str]:
+def _video_ids_results_page(query: str, language: str = "en") -> list[str]:
     resp = _get(
         "https://www.youtube.com/results",
-        params={"search_query": query, "hl": "en", "gl": "US"},
-        headers={"Accept-Language": "en-US,en;q=0.9", "User-Agent": "Mozilla/5.0"},
+        params={"search_query": query, "hl": language, "gl": "US"},
+        headers={"Accept-Language": f"{language},en;q=0.5", "User-Agent": "Mozilla/5.0"},
     )
     resp.raise_for_status()
     return list(dict.fromkeys(re.findall(r'"videoId":"([A-Za-z0-9_-]{11})"', resp.text)))[:15]
@@ -325,12 +332,12 @@ def verify_video(video_id: str) -> dict[str, Any] | None:
     return {"title": data.get("title", ""), "channel": data.get("author_name", "")}
 
 
-def _collect_videos(title: str, terms: list[str], notes: list[str]) -> list[dict[str, Any]]:
-    query = f"{title} tutorial explained"
+def _collect_videos(title: str, terms: list[str], notes: list[str], language: str = "en") -> list[dict[str, Any]]:
+    query = f"{title} tutorial explained" if language == "en" else title
     candidates: list[dict[str, Any]] = []
     if settings.google_api_key:
         try:
-            candidates = _videos_youtube_api(query)
+            candidates = _videos_youtube_api(query, language)
         except httpx.HTTPError as exc:
             notes.append(f"YouTube Data API failed ({exc.__class__.__name__}); used fallback search.")
     if not candidates:
@@ -342,7 +349,7 @@ def _collect_videos(title: str, terms: list[str], notes: list[str]) -> list[dict
                 ids = []
         if not ids:
             try:
-                ids = _video_ids_results_page(query)
+                ids = _video_ids_results_page(query, language)
             except httpx.HTTPError as exc:
                 notes.append(f"Could not search YouTube ({exc.__class__.__name__}).")
         candidates = [{"video_id": i, "provider": "YouTube search"} for i in ids]
@@ -355,9 +362,9 @@ def _collect_videos(title: str, terms: list[str], notes: list[str]) -> list[dict
             continue
         c["title"] = c.get("title") or meta["title"]
         c["channel"] = c.get("channel") or meta["channel"]
-        if OTHER_LANGUAGE.search(c["title"]) or NON_LATIN.search(c["title"]):
+        if language == "en" and (OTHER_LANGUAGE.search(c["title"]) or NON_LATIN.search(c["title"])):
             continue
-        text = c["title"].lower()
+        text = bare_letters(c["title"]).lower()
         title_hits = sum(1 for t in title_terms if t in text)
         all_hits = sum(1 for t in terms if t in text)
         if title_hits == 0:
@@ -383,14 +390,14 @@ def _collect_videos(title: str, terms: list[str], notes: list[str]) -> list[dict
     return out
 
 
-def find_books(title: str, notes: list[str]) -> tuple[list[dict[str, Any]], str]:
+def find_books(title: str, notes: list[str], language: str = "en") -> tuple[list[dict[str, Any]], str]:
     title_kw = keywords(title) or [title]
     # Long queries often match nothing in catalogues, so we fall back to shorter ones.
     queries = list(dict.fromkeys([" ".join(title_kw), " ".join(title_kw[:2]), title_kw[0]]))
     for name, fn in (("Google Books", _books_google), ("Open Library", _books_openlibrary)):
         for q in queries:
             try:
-                books = _rank_books(fn(q), title_kw)
+                books = _rank_books(fn(q, language), title_kw)
             except (httpx.HTTPError, ValueError) as exc:
                 code = getattr(getattr(exc, "response", None), "status_code", "")
                 notes.append(f"{name} search failed{f' (HTTP {code})' if code else ''}.")
@@ -401,8 +408,8 @@ def find_books(title: str, notes: list[str]) -> tuple[list[dict[str, Any]], str]
     return [], "none"
 
 
-def find_videos(title: str, objective: str, notes: list[str]) -> list[dict[str, Any]]:
-    videos = _collect_videos(title, keywords(title + " " + objective), notes)
+def find_videos(title: str, objective: str, notes: list[str], language: str = "en") -> list[dict[str, Any]]:
+    videos = _collect_videos(title, keywords(title + " " + objective), notes, language)
     if not videos:
         notes.append("No relevant YouTube videos could be verified.")
     return videos

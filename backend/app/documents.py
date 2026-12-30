@@ -264,8 +264,8 @@ def _by_meaning(document_ids: list[str], query: str, limit: int, also: list[int]
         if conn.dialect.name == "postgresql":
             # Exact comparison within these documents. An approximate index would be faster but can miss passages.
             distance = c.embedding.op("<=>", return_type=sa.Float)(vector)
-            near = conn.execute(sa.select(c.id, distance).where(*where).order_by(distance).limit(limit)).all()
-            near += conn.execute(sa.select(c.id, distance).where(*where, c.id.in_(also))).all()
+            near = list(conn.execute(sa.select(c.id, distance).where(*where).order_by(distance).limit(limit)))
+            near += list(conn.execute(sa.select(c.id, distance).where(*where, c.id.in_(also))))
             return {i: 1 - float(d) for i, d in near}
         rows = conn.execute(sa.select(c.id, c.embedding).where(*where)).all()
     if not rows:

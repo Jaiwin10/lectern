@@ -18,7 +18,9 @@ from typing import Any
 
 from . import agent, checks, db, jobs, llm, loop_db, planner, prompts, timing, verify
 from .config import settings
+from .locale_data import mistake_label
 from .research import ResearchError
+from .scripts import SENTENCE_END, terms
 from .timing import bare
 
 log = logging.getLogger("lectern.pipeline")
@@ -232,11 +234,13 @@ def repair_tables(text: str) -> str:
 
 
 def normalise_citations(text: str) -> str:
-    """[S1, S3] -> [S1][S3] so every citation renders and checks the same way."""
+    """[S1, S3] and [S1], [S3] -> [S1][S3], after one space, so every citation renders and checks the same way."""
     def split(m: re.Match[str]) -> str:
         return "".join(f"[{p}]" for p in re.split(r"\s*[,;]\s*", m.group(1)))
 
-    return re.sub(r"\[((?:[SBV]\d+)(?:\s*[,;]\s*[SBV]\d+)+)\]", split, text)
+    text = re.sub(r"\[((?:[SBV]\d+)(?:\s*[,;]\s*[SBV]\d+)+)\]", split, text)
+    text = re.sub(r"(\[[SBV]\d+\])(?:\s*[,;]\s*(?=\[[SBV]\d+\]))", r"\1", text)  # "[S1], [S3]" as well
+    return re.sub(r"(?<=[^\s\[\](])(?=\[[SBV]\d+\])", " ", text)
 
 
 def match_headings(text: str, plan: dict[str, Any]) -> str:
@@ -268,6 +272,33 @@ def place_pictures(text: str, images: list[dict[str, Any]]) -> str:
     return re.sub(r"!\[([^\]]*)\]\(([^)]*)\)", swap, text)
 
 
+def mark_mistakes(text: str, lesson: dict[str, Any], ideas: list[str]) -> str:
+    """Put a label on any wrong idea the writer stated like a fact. A student who skims must never learn the mistake."""
+    label = mistake_label(lesson)
+    kinds = {bare(s["title"]).casefold(): s["kind"] for s in lesson["plan"]["sections"]}
+    wanted = [set(terms(i)) for i in ideas]
+    out, kind, code = [], "", False
+    for block in re.split(r"(\n\s*\n|^#{1,6} [^\n]*\n?)", text, flags=re.M):
+        heading = None if code else re.match(r"##\s+(?!#)(.+)", block)
+        if heading:
+            kind = kinds.get(bare(heading.group(1)).casefold(), "")
+        inside, code = code, code ^ (block.count("```") % 2 == 1)
+        # Tasks and quizzes may ask students to judge a wrong idea, so those stay as written.
+        if inside or code or "```" in block or kind in ("practice", "activity", "discussion", "check") or re.match(r"\s*(?:[#>|]|[-*+]\s|\d+[.)]\s|$)", block):
+            out.append(block)
+            continue
+        sentences = re.split(SENTENCE_END, block.strip())
+        for n, sentence in enumerate(sentences):
+            said = terms(re.sub(r"\[[SBV]\d+\]", "", sentence))
+            if any(len(i & set(said)) >= 0.8 * len(i) and len(said) <= 1.3 * len(i) + 2 for i in wanted if len(i) > 3):
+                idea = re.sub(r"\s*\[[SBV]\d+\]", "", sentence).strip(" \"“”«»*")
+                before, after = " ".join(sentences[:n]), " ".join(sentences[n + 1:])
+                block = (before + "\n\n" if before else "") + f"> **{label}:** “{idea}” {after}".rstrip() + block[len(block.rstrip()):]
+                break
+        out.append(block)
+    return "".join(out)
+
+
 def _correction_note(changed: list[dict[str, Any]]) -> str:
     citations = sum(1 for c in changed if c.get("wrong_citations"))
     parts = [f"{len(changed) - citations} statement(s)"] * (len(changed) > citations) + [f"{citations} citation(s)"] * bool(citations)
@@ -287,7 +318,7 @@ def _draft(lesson: dict[str, Any]) -> None:
     measured = timing.of(lesson, text)
     if measured["estimated_total"] < lesson["minutes"] * (1 - timing.SLACK) and prompts.thin_sections(measured):
         text = expand_sections(lesson, text, measured)
-    text = place_pictures(text, research.get("images") or [])
+    text = mark_mistakes(place_pictures(text, research.get("images") or []), lesson, [m["text"] for m in ideas])
     note = "AI draft" if not lesson["content"] else "AI draft (regenerated; earlier text kept in history)"
     db.save_content(lesson["id"], text, note, "ai")
 
@@ -346,8 +377,9 @@ def _normalise_issues(raw: list[Any], prefix: str) -> list[dict[str, Any]]:
     for i, item in enumerate(raw or [], 1):
         if not isinstance(item, dict):
             continue
-        fix = item.get("fix") if isinstance(item.get("fix"), dict) else {}
-        fix_type = fix.get("type") if fix.get("type") in ("replace", "insert_after", "none") else "none"
+        fix: dict[str, Any] = item["fix"] if isinstance(item.get("fix"), dict) else {}
+        fix_type = str(fix.get("type"))
+        fix_type = fix_type if fix_type in ("replace", "insert_after") else "none"
         issues.append({
             "id": f"{prefix}{i}",
             "severity": item.get("severity") if item.get("severity") in SEVERITIES else "medium",

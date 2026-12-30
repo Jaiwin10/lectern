@@ -88,7 +88,7 @@ def kinds_from(plan: dict[str, Any] | None) -> dict[str, str]:
 
 
 def estimate(markdown: str, minutes: int = TARGET, plan: dict[str, Any] | None = None, wpm: int = WPM) -> dict[str, Any]:
-    sections = []
+    sections: list[dict[str, Any]] = []
     kinds = kinds_from(plan)
     low, high = minutes * (1 - SLACK), minutes * (1 + SLACK)
     for heading, body in split_sections(markdown):

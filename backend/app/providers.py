@@ -20,19 +20,30 @@ from .research import UA, _html_text, keywords
 from .sources import RESEARCH, UPLOAD
 
 Page = dict[str, Any]
-TRIES = 6
+TRIES = 3
+REST = 30  # seconds to leave a service alone after it refused every try, about until the next round of searches
+_resting: dict[str, float] = {}
 
 
 def _get(url: str, params: dict[str, Any], timeout: float = 20, turn: tuple[str, float] | None = None) -> Any:
-    """GET with polite retries when a service asks us to slow down."""
+    """GET with polite retries when a service asks us to slow down.
+
+    A service that keeps refusing is left alone for a while, so a teacher isn't kept waiting for it again and again.
+    """
+    site = turn[0] if turn else httpx.URL(url).host
+    if _resting.get(site, 0) > time.monotonic():
+        raise httpx.TransportError(f"{site} asked us to slow down a moment ago")
     for attempt in range(TRIES):
         if turn:
             pace.wait_turn(*turn)
         resp = httpx.get(url, params=params, headers=UA, timeout=timeout, follow_redirects=True)
-        if resp.status_code not in (429, 503) or attempt == TRIES - 1:
+        if resp.status_code not in (429, 503):
+            break
+        if attempt == TRIES - 1:
+            _resting[site] = time.monotonic() + REST
             break
         wait = resp.headers.get("retry-after", "")
-        time.sleep(min(float(wait) if wait.isdigit() else 2.0, 8.0) + attempt)
+        time.sleep(min(float(wait) if wait.isdigit() else 2.0, 10.0) + attempt)
     resp.raise_for_status()
     return resp.json()
 

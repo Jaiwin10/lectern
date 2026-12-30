@@ -69,6 +69,13 @@ def relevant(research: dict[str, Any], passage: str, most: int = 6) -> dict[str,
     return {kind: [s for s in research.get(kind, []) if s["id"] in keep] for kind in ("web", "books")}
 
 
+def without_citations(text: str, ids: set[str]) -> str:
+    """Take out citations with the comma or space that belonged to them, and keep the others apart from the word before."""
+    one = r"\[(?:" + "|".join(map(re.escape, sorted(ids))) + r")\]"
+    text = re.sub(rf"(?<=\])\s*[,;]\s*{one}|\s*{one}\s*[,;](?=\s*\[)|\s*{one}", "", text)
+    return re.sub(r"(?<=[^\s\[\](])(?=\[[SBV]\d+\])", " ", text)
+
+
 def _check(lesson: dict[str, Any], content: str, passage: str, model: str) -> list[dict[str, Any]]:
     focused = {**lesson, "research": relevant(lesson["research"] or {}, passage)}
     data = llm.complete_json(prompts.FACTS_SYSTEM, prompts.claims_prompt(focused, passage), model=model, temperature=0.1, reason=REASON, list_key="claims", remember=True)
@@ -88,7 +95,7 @@ def _check(lesson: dict[str, Any], content: str, passage: str, model: str) -> li
         if verdict in SOUND and wrong:
             out[-1].update(
                 wrong_citations=sorted(wrong), note=f"True, but {', '.join(sorted(wrong))} doesn't say it.",
-                fix=re.sub(r"\s*\[(" + "|".join(map(re.escape, wrong)) + r")\]", "", out[-1]["excerpt"]),
+                fix=without_citations(out[-1]["excerpt"], wrong),
             )
     return out
 

@@ -206,7 +206,7 @@ Each issue quotes the exact passage and proposes replacement text, so **Apply ch
 | A bare or misspelt topic, such as "teach me about pythagorus for class 8" | The plan corrects the title and chooses an objective that fits one lesson |
 | Slides, worksheet or notes can't be made | The lesson is kept. **Retry this step** makes only what is missing |
 | No API key | The form explains which key is missing. Nothing is queued |
-| The model reasons for over two minutes | That passage is asked again without reasoning |
+| The model hangs or reasons for too long (a minute for lightweight models) | That passage is asked again without reasoning |
 | Rate limit, 5xx error or timeout from the LLM | Up to 7 attempts with growing waits (respects `Retry-After`), then a readable error and **Retry** |
 | Truncated, empty or non-JSON model output | Rejected with a clear message. JSON gets one automatic repair attempt |
 | A research provider fails | Falls back to the next provider and records a note on the Sources tab |
