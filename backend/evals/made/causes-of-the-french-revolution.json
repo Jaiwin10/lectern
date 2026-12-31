@@ -1,0 +1,186 @@
+{
+ "quiz": {
+  "questions": [
+   {
+    "id": "Q1",
+    "text": "A sudden drought ruins the wheat harvest in a neighboring kingdom, causing widespread starvation. Peasants immediately riot and overthrow the government. Based on the lesson, what is missing from this simple story of revolution?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Philosophers personally leading the hungry crowds into battle.",
+      "correct": false,
+      "misconception_id": "df3274db5d09"
+     },
+     {
+      "key": "B",
+      "text": "Long-term political grievances and new ideas about rights.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "A cruel king who intentionally caused the famine to punish citizens.",
+      "correct": false,
+      "misconception_id": "de7ab747dec4"
+     },
+     {
+      "key": "D",
+      "text": "Spontaneous peasant anger over hunger was the sole cause of the collapse.",
+      "correct": false,
+      "misconception_id": "b23a9a5476be"
+     }
+    ],
+    "explanation": "Hunger provides the immediate urgency, but systemic political issues and Enlightenment ideas are required to transform a riot into a revolution."
+   },
+   {
+    "id": "Q2",
+    "text": "How did Enlightenment thinkers influence the events that took place in Paris during July 1789?",
+    "options": [
+     {
+      "key": "A",
+      "text": "They forced the cruel king to stop hoarding food supplies from the poor.",
+      "correct": false,
+      "misconception_id": "de7ab747dec4"
+     },
+     {
+      "key": "B",
+      "text": "They personally organized and led the mobs during the storming of the Bastille.",
+      "correct": false,
+      "misconception_id": "df3274db5d09"
+     },
+     {
+      "key": "C",
+      "text": "They promised free bread to anyone who joined the street fights.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "They provided the vocabulary and long-term justification to question the old order.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Philosophers contributed intellectual concepts like natural rights, rather than organizing street riots."
+   },
+   {
+    "id": "Q3",
+    "text": "Historians debate why King Louis XVI failed to prevent the 1789 uprising. What was his primary role in the crisis?",
+    "options": [
+     {
+      "key": "A",
+      "text": "He acted as a cruel tyrant who purposefully starved his subjects to secure power.",
+      "correct": false,
+      "misconception_id": "de7ab747dec4"
+     },
+     {
+      "key": "B",
+      "text": "His administration failed to manage economic fallout, and elite blockages stopped reform.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "He marched alongside philosophers to direct the attack on state prisons.",
+      "correct": false,
+      "misconception_id": "df3274db5d09"
+     },
+     {
+      "key": "D",
+      "text": "He ignored all problems because the poor simply decided to revolt on a whim.",
+      "correct": false,
+      "misconception_id": "b23a9a5476be"
+     }
+    ],
+    "explanation": "The king was indecisive and faced institutional stalemate, rather than intentionally starving the population."
+   },
+   {
+    "id": "Q4",
+    "text": "Why did the food crisis of 1789 turn into a complete political collapse rather than a brief riot?",
+    "options": [
+     {
+      "key": "A",
+      "text": "The poor simply got hungry and spontaneously overthrew the government.",
+      "correct": false,
+      "misconception_id": "b23a9a5476be"
+     },
+     {
+      "key": "B",
+      "text": "Enlightenment writers directed the angry citizens through every street battle.",
+      "correct": false,
+      "misconception_id": "df3274db5d09"
+     },
+     {
+      "key": "C",
+      "text": "Economic misery combined with a broken tax system and a loss of state legitimacy.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "Citizens reacted purely to the cruel king's deliberate plot to starve them.",
+      "correct": false,
+      "misconception_id": "de7ab747dec4"
+     }
+    ],
+    "explanation": "Basic hunger acted as a catalyst, but deeper structural and political failures caused the regime to fall."
+   },
+   {
+    "id": "Q5",
+    "text": "Which statement best describes the connection between intellectuals and the revolutionary crowds in France?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Writers offered concepts of popular sovereignty while commoners faced severe economic pressures.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Philosophers marched at the front of the mobs during the attack on the Bastille.",
+      "correct": false,
+      "misconception_id": "df3274db5d09"
+     },
+     {
+      "key": "C",
+      "text": "The revolution occurred purely because hungry people reacted spontaneously without ideas.",
+      "correct": false,
+      "misconception_id": "b23a9a5476be"
+     },
+     {
+      "key": "D",
+      "text": "Intellectuals united with the king to stop the intentional starvation of the public.",
+      "correct": false,
+      "misconception_id": "de7ab747dec4"
+     }
+    ],
+    "explanation": "Intellectuals provided the theoretical framework for change while material hardships drove the timing of the protests."
+   }
+  ],
+  "misconceptions": [
+   {
+    "id": "b23a9a5476be",
+    "text": "The French Revolution happened simply because the poor were hungry and decided to revolt spontaneously.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "df3274db5d09",
+    "text": "The Enlightenment philosophers personally organized and led the mobs during the storming of the Bastille.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "de7ab747dec4",
+    "text": "King Louis XVI was a cruel tyrant who purposefully tried to starve the French people to maintain his power.",
+    "heading": "",
+    "excerpt": ""
+   }
+  ],
+  "warnings": []
+ },
+ "worksheet": {
+  "content": "# Causes of the French Revolution Practice\n\n## Remembering Facts from the Lesson\n\n1. State the total percentage of the population that the Third Estate comprised under the *Ancien Régime*.\n2. Identify the specific environmental disaster, alongside a severe hailstorm and a harsh winter, that struck in 1788 and caused grain harvests to collapse.\n3. Name the two Enlightenment thinkers highlighted in the lesson who argued for natural rights and popular sovereignty.\n4. State the year in which the Estates-General was called by King Louis XVI, noting that it had not met since 1614.\n\n## Applying the Ideas to New Situations\n\n5. Imagine a society where 90% of the population spends 85% of their daily earnings on bread due to collapsed harvests. Based on the lesson, explain what happens to the government's legitimacy when it fails to secure this basic food supply.\n6. Consider a wealthy group of commoners in a stratified society who own significant economic power and account for 10% of the population, yet remain legally excluded from political privileges. Based on the text, identify what this group is called and what they are seeking.\n7. Suppose a regional law court blocks a ruler's attempt at tax reform to protect its own privileges, creating a political stalemate. According to the lesson, what does the ruler's subsequent decision to call a representative assembly demonstrate about his authority?\n8. Imagine soldiers return from fighting in a foreign republic's revolution and observe their own absolute monarchy at home. Using the text, explain what practical test case this situation mirrors.\n\n## Explaining and Judging Causes\n\n9. Weigh whether bread prices alone could explain the political transformation of the state during the French Revolution, using evidence from the lesson.\n10. Evaluate why the financial crisis in 1780s France became a total crisis rather than a simple debt problem, referencing the roles of the elite blockages, the masses, and the bourgeoisie.\n\n## Answers\n\n1. The Third Estate comprised nearly 98% of the population under the *Ancien Régime*.\n2. A 1788 drought was one of the environmental disasters that caused grain harvests to collapse.\n3. John Locke and Jean-Jacques Rousseau were the Enlightenment thinkers highlighted in the lesson.\n4. The Estates-General was called in the year 1789.\n5. The government's legitimacy evaporates because the implied social contract that the state will protect its citizens' welfare is broken.\n6. This group is known as the *bourgeoisie*, and they are seeking the influence and status that their wealth earned them but their birth denied them.\n7. It demonstrates that the ruler's authority is no longer absolute, but dependent on the consent of the representatives of the people.\n8. This mirrors the American Revolution, which served as a practical test case that a monarchy could be challenged and replaced by a representative government.\n9. Bread prices alone do not explain the transformation because, while hunger provided the fuel for riots, it did not provide the ideological blueprint for the new government that eventually emerged.\n10. The crisis became total because the elite blockages collided with the desperation of the masses and the intellectual ambitions of the bourgeoisie.",
+  "notes": []
+ }
+}

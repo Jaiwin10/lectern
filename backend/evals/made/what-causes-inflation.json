@@ -1,0 +1,211 @@
+{
+ "quiz": {
+  "questions": [
+   {
+    "id": "Q1",
+    "text": "How does an economy-wide inflation rate of five percent typically impact the standard of living for the entire population?",
+    "options": [
+     {
+      "key": "A",
+      "text": "It permanently improves economic conditions for every citizen by increasing nominal wages across all sectors.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "It lowers the standard of living for everyone equally by eroding real purchasing power.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "It has varied effects, as debtors may see fixed repayments fall while some workers secure matching wage increases.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "It has zero impact on any individual because prices and incomes always adjust at the exact same time.",
+      "correct": false,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Inflation does not make everyone poorer equally since debtors and workers with strong bargaining power can experience different real outcomes."
+   },
+   {
+    "id": "Q2",
+    "text": "Why do retail prices for clothing surge across the entire market during a period of rising price levels?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Government regulations mandate that clothing stores increase prices by a set percentage each year.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Retailers coordinate their pricing schedules to ensure uniform profits across the retail industry.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "Excess aggregate demand or rising production costs shift price levels across the broader market.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "Firms arbitrarily decide to raise profit margins regardless of what consumers are willing to spend.",
+      "correct": false,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Firms cannot force buyers to pay higher prices unless overall spending power or production costs shift across the entire market."
+   },
+   {
+    "id": "Q3",
+    "text": "What happens when a central bank increases the money supply during a severe economic recession with idle factories?",
+    "options": [
+     {
+      "key": "A",
+      "text": "The entire population instantly suffers a major drop in their overall standard of living.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "The extra money mostly boosts employment and output rather than causing immediate inflation.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "Businesses immediately raise retail prices because greedy corporations take advantage of the funds.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "Prices immediately surge in direct proportion to the new money injected into the economy.",
+      "correct": false,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "As long as an economy has an output gap, an increase in spending mostly boosts employment and output rather than prices."
+   },
+   {
+    "id": "Q4",
+    "text": "When retail prices rise rapidly across an economy, what is the primary underlying driver?",
+    "options": [
+     {
+      "key": "A",
+      "text": "An inevitable law of economics that forces every single citizen into poverty and lower living standards.",
+      "correct": false,
+      "misconception_id": "79bb5aa0d4d0"
+     },
+     {
+      "key": "B",
+      "text": "Unchecked corporate greed driving up sticker prices without any market pressure from buyers.",
+      "correct": false,
+      "misconception_id": "6ba6532503bf"
+     },
+     {
+      "key": "C",
+      "text": "Broader market shifts like excess aggregate demand or higher production costs.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "Instantaneous reactions where every price change matches the money supply change perfectly.",
+      "correct": false,
+      "misconception_id": "a8b0b5ed1aad"
+     }
+    ],
+    "explanation": "Inflation requires a sustained, economy-wide increase in the general price level driven by broader market shifts."
+   },
+   {
+    "id": "Q5",
+    "text": "If a central bank prints money rapidly during a period of economic stagnation, what is the expected outcome?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Prices rise due to complex market pressures, though the exact impact depends on existing output gaps and capacity.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Corporations automatically absorb the extra cash without changing any retail prices.",
+      "correct": false,
+      "misconception_id": "6ba6532503bf"
+     },
+     {
+      "key": "C",
+      "text": "The entire population instantly sees their standard of living cut in half.",
+      "correct": false,
+      "misconception_id": "79bb5aa0d4d0"
+     },
+     {
+      "key": "D",
+      "text": "Inflation rises instantly and proportionally to the money growth, ignoring current economic conditions.",
+      "correct": false,
+      "misconception_id": "a8b0b5ed1aad"
+     }
+    ],
+    "explanation": "Economic conditions like output gaps determine how money supply changes affect prices and output."
+   }
+  ],
+  "misconceptions": [
+   {
+    "id": "79bb5aa0d4d0",
+    "text": "Inflation always makes everyone poorer and necessarily lowers the standard of living for the entire population.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "6ba6532503bf",
+    "text": "Inflation is simply caused by greedy corporations raising prices, regardless of the money supply or aggregate demand.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "a8b0b5ed1aad",
+    "text": "An increase in the money supply will always lead to an immediate and proportional increase in inflation, regardless of economic conditions.",
+    "heading": "",
+    "excerpt": ""
+   }
+  ],
+  "warnings": [
+   {
+    "question_id": "Q4",
+    "note": "Option A may not show the misunderstanding it's linked to."
+   },
+   {
+    "question_id": "Q4",
+    "note": "Option B may not show the misunderstanding it's linked to."
+   },
+   {
+    "question_id": "Q4",
+    "note": "Option D may not show the misunderstanding it's linked to."
+   },
+   {
+    "question_id": "Q5",
+    "note": "Option B may not show the misunderstanding it's linked to."
+   },
+   {
+    "question_id": "Q5",
+    "note": "Option C may not show the misunderstanding it's linked to."
+   },
+   {
+    "question_id": "Q5",
+    "note": "Option D may not show the misunderstanding it's linked to."
+   }
+  ]
+ },
+ "worksheet": {
+  "content": "# Inflation Causes and Central Bank Responses\n\n## Remembering\n\n1. Define the output gap using potential gross domestic product.\n2. State what happens to the aggregate supply curve once an economy reaches full employment.\n3. Identify the monetary policy used by central banks when inflation rises above their target rate.\n\n## Using the Idea\n\n4. A small nation experiences a severe drop in retail sales after a government imposes heavy luxury taxes during an economic slump with widespread idle factories. Is this demand-pull or cost-push inflation?\n5. A local electricity grid failure forces all manufacturing plants in a region to halt operations for a month, causing a severe shortage of finished textiles and a jump in wholesale clothing prices. Is this demand-pull or cost-push inflation?\n6. During a peacetime economic boom, a regional government distributes large tax rebates, causing consumer spending on electronics and appliances to outpace factory shipments. Which type of inflation does this represent?\n7. A country's central bank observes inflation rising above its medium-term target rate. Should the central bank raise or lower its policy interest rate to cool aggregate demand?\n\n## Explaining or Judging\n\n8. Explain why a single local coffee shop doubling the price of a latte does not create inflation across the entire economy.\n9. Describe the mechanism by which an unexpected jump in crude oil prices leads to a price-wage spiral.\n10. Explain why raising interest rates during a supply shock does not physically grow more wheat or repair broken supply chains.\n\n## Answers\n\n1. The output gap is the difference between potential gross domestic product, which corresponds to full employment, and actual gross domestic product.\n2. At full employment, the aggregate supply curve becomes vertical because factories operate at maximum capacity and every willing worker has a job.\n3. When inflation rises above target, the central bank uses contractionary monetary policy by raising its policy interest rate.\n4. This scenario does not describe demand-pull inflation because spending is too weak to press against capacity limits during a slump with idle factories.\n5. This is cost-push inflation because an independent supply-side shock increased production costs and caused severe shortages that forced suppliers to raise prices.\n6. This represents demand-pull inflation because the surge originates from excess aggregate spending rather than an increase in the cost of raw materials.\n7. The central bank should raise its policy interest rate to make borrowing more expensive, which cools aggregate demand and relieves pressure on prices.\n8. A single price increase is just a relative price change between goods, whereas inflation requires a sustained, economy-wide increase in the general price level driven by broader market shifts.\n9. An oil price spike increases production costs and squeezes profit margins until firms raise retail prices, which triggers workers to demand higher nominal wages to cover their cost of living and pushes business expenses up further.\n10. Higher interest rates cannot physically print more oil or grow more wheat, meaning monetary policy can only reduce inflation by engineering an economic slowdown to cool demand.",
+  "notes": []
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "about": "All 65 quiz questions and 126 worksheet answers in evals/made/, solved by hand by an AI assistant from a different model family than Lectern's. No subject expert has reviewed this. Only the ones that aren't clearly right are listed.",
+ "quiz": {
+  "questions": 65, "clearly_right": 62,
+  "others": [
+   {"lesson": "binary-search", "question": "Q5", "judged": "wrong", "flagged": true, "why": "The key says the overflow-safe formula is the risky one. (low + high) / 2 is. Lectern told the teacher so."},
+   {"lesson": "integration-by-parts", "question": "Q3", "judged": "debatable", "flagged": false, "why": "The key says the formula only applies when the remaining integral is simpler. It always applies, but only helps then."},
+   {"lesson": "negligence-in-tort-law", "question": "Q4", "judged": "debatable", "flagged": false, "why": "The key says negligence requires accidental carelessness. Deliberate harm is normally another tort, but lawyers would argue about the wording."}
+  ]
+ },
+ "worksheet": {
+  "answers": 126, "clearly_right": 120,
+  "others": [
+   {"lesson": "binary-search", "answer": 6, "judged": "wrong", "flagged": false, "why": "512 items can need 10 comparisons, not 9. The lesson makes the same mistake with 1,024 items (it says 10; it is 11)."},
+   {"lesson": "photosynthesis", "answer": 10, "judged": "wrong", "flagged": false, "why": "It says plants do both processes constantly, and then that photosynthesis stops in the dark."},
+   {"lesson": "what-causes-inflation", "answer": 4, "judged": "incomplete", "flagged": false, "why": "The task asks which of two kinds it is. The answer only says it isn't one of them, and the situation described is neither."},
+   {"lesson": "natural-selection", "answer": 5, "judged": "incomplete", "flagged": false, "why": "It never says which mice do better."},
+   {"lesson": "conditional-probability", "answer": 10, "judged": "debatable", "flagged": false, "why": "Without a base rate you can still compare hypotheses or try a range of base rates."},
+   {"lesson": "elements-of-a-valid-contract", "answer": 9, "judged": "debatable", "flagged": false, "why": "Walking to the store at the uncle's request could count as consideration under Section 2(d)."}
+  ]
+ },
+ "full_lesson": {
+  "topic": "How vaccines work, with slides, worksheet and notes", "seconds": 381,
+  "slips_the_checker_missed": [
+   "The activity has the antigen-presenting cell show MHC complexes to naive B cells. B cells recognise the antigen itself; only T cells need MHC.",
+   "The diagram draws memory T cells coming from B cells."
+  ]
+ }
+}

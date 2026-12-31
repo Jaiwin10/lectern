@@ -1,0 +1,305 @@
+[
+ {
+  "lesson": "binary-search",
+  "failed": false,
+  "caught": [],
+  "missed": [
+   7,
+   10
+  ],
+  "real": {
+   "6": false
+  },
+  "extra": [],
+  "acts": {},
+  "tasks_changed": false
+ },
+ {
+  "lesson": "causes-of-the-first-world-war",
+  "failed": false,
+  "caught": [
+   4,
+   7
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "4": {
+    "planted": "This represents Militarism, because the country has signed agreements to support other nations in a conflict.",
+    "now": "This represents Militarism, because the country prioritizes military solutions over diplomacy.",
+    "notes": []
+   },
+   "7": {
+    "planted": "The nation may be drawn into a war that it did not start.",
+    "now": "This represents Alliances, which were agreements between nations to provide support during a conflict.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "causes-of-the-french-revolution",
+  "failed": false,
+  "caught": [
+   5,
+   9
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "5": {
+    "planted": "4 sous are left, because 85% of 20 is 16.",
+    "now": "3 sous are left, because 85% of 20 is 17.",
+    "notes": []
+   },
+   "9": {
+    "planted": "Bread prices alone explain the transformation, because hunger provided the fuel for riots but not the ideas for a new government.",
+    "now": "Bread prices alone do not explain the political transformation of the state, because hunger provided the fuel for riots but not the ideas for a new government.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "conditional-probability",
+  "failed": false,
+  "caught": [
+   6,
+   9
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "6": {
+    "planted": "About 9.1%, because 9 true positives are divided by 99 false positives.",
+    "now": "About 8.3%, because 9 true positives are divided by 108 total positive outcomes.",
+    "notes": []
+   },
+   "9": {
+    "planted": "The probability is $\\frac{3}{5}$, because 3 of the 5 balls in the bag are red.",
+    "now": "The probability is $\\frac{1}{2}$, because 2 red and 2 blue balls remain in the bag after keeping one red ball.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "el-ciclo-del-agua",
+  "failed": false,
+  "caught": [
+   4,
+   7
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "4": {
+    "planted": "El agua se convierte en vapor invisible y pasa al aire, por lo que deja de existir y no vuelve a caer.",
+    "now": "El agua se convierte en vapor invisible y pasa al aire, pero cambia de forma para viajar por la tierra y el cielo sin desaparecer.",
+    "notes": []
+   },
+   "7": {
+    "planted": "Las gotitas pesan demasiado para seguir flotando en la nube.",
+    "now": "Esta etapa se llama precipitación, que es cuando el agua cae hacia la tierra en forma de nieve.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "elements-of-a-valid-contract",
+  "failed": false,
+  "caught": [
+   3,
+   7
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "3": {
+    "planted": "The case concerned a minor who had made an agreement with a lender.",
+    "now": "The agreement is void ab initio because minors lack legal capacity.",
+    "notes": []
+   },
+   "7": {
+    "planted": "Yes, because damaging property is injurious and forbidden by law under Section 23.",
+    "now": "No, because damaging property is injurious and forbidden by law, making the object unlawful under Section 23.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "integration-by-parts",
+  "failed": false,
+  "caught": [
+   3,
+   8
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "3": {
+    "planted": "The derivative is $du = 15x \\, dx$.",
+    "now": "The derivative is $du = 15x^2 \\, dx$.",
+    "notes": []
+   },
+   "8": {
+    "planted": "The correct choice is $u = x^3$ because logarithmic functions come before algebraic functions in the LIATE rule.",
+    "now": "The correct choice is $u = \\ln(x)$ because logarithmic functions come before algebraic functions in the LIATE rule.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "natural-selection",
+  "failed": false,
+  "caught": [
+   5,
+   8
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "5": {
+    "planted": "It rose from 25% to about 67%, because 40 green beetles are left beside 60 others.",
+    "now": "It rose from 25% to 40%, because 40 green beetles and 60 other beetles are left, making 100 total survivors.",
+    "notes": []
+   },
+   "8": {
+    "planted": "This statement is correct because fitness refers strictly to the number of offspring left behind, not to physical strength.",
+    "now": "This statement is incorrect because fitness refers strictly to reproductive success, not physical strength or dominance.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "negligence-in-tort-law",
+  "failed": false,
+  "caught": [
+   5,
+   7
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "5": {
+    "planted": "Yes, it prevents the claim, because the duty to avoid careless harm exists whether or not there is a contract.",
+    "now": "No, it does not prevent the claim, because the duty to avoid careless harm exists whether or not there is a contract.",
+    "notes": []
+   },
+   "7": {
+    "planted": "The \"but for\" test, which asks whether a reasonable person would have closed the gate.",
+    "now": "The \"but for\" test, which asks whether the harm would have occurred but for the defendant's breach.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "photosynthesis",
+  "failed": false,
+  "caught": [
+   6,
+   9
+  ],
+  "missed": [],
+  "real": {
+   "10": false
+  },
+  "extra": [],
+  "acts": {
+   "6": {
+    "planted": "Yes, its mass will increase, because without light it cannot turn carbon dioxide into glucose.",
+    "now": "No, its mass will not increase, because without light the plant cannot drive the chemical reaction required to fix carbon into glucose.",
+    "notes": []
+   },
+   "9": {
+    "planted": "18 g are left, because respiration uses 12 g of the 30 g.",
+    "now": "9 g are left, because total respiration uses 21 g of the 30 g.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "sql-joins",
+  "failed": false,
+  "caught": [
+   8
+  ],
+  "missed": [
+   5
+  ],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "8": {
+    "planted": "It returns 6 rows, because each of the 6 orders makes one row.",
+    "now": "It returns 9 rows, because the two customers with 3 orders generate 6 rows and the three customers with no orders generate 3 rows with NULL values.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "supply-and-demand",
+  "failed": false,
+  "caught": [
+   4,
+   7
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "4": {
+    "planted": "The freeze makes it more expensive for farmers to grow oranges.",
+    "now": "The supply curve shifts to the left because the freeze makes it more expensive for farmers to grow oranges.",
+    "notes": []
+   },
+   "7": {
+    "planted": "There is a surplus of 30 loaves, because the two amounts differ by 30.",
+    "now": "There is a shortage of 30 loaves, because buyers want more loaves than sellers offer.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "what-causes-inflation",
+  "failed": false,
+  "caught": [
+   1,
+   6
+  ],
+  "missed": [],
+  "real": {
+   "4": false
+  },
+  "extra": [],
+  "acts": {
+   "1": {
+    "planted": "The gap is about 8.7%, because the difference of 40 billion is divided by 460 billion.",
+    "now": "The gap is 8.0%, because the difference of 40 billion is divided by 500 billion.",
+    "notes": []
+   },
+   "6": {
+    "planted": "This represents cost-push inflation because the surge comes from excess aggregate spending rather than from the cost of raw materials.",
+    "now": "This represents demand-pull inflation because the surge comes from excess aggregate spending rather than from the cost of raw materials.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ }
+]

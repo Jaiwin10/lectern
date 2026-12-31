@@ -1,0 +1,413 @@
+[
+ {
+  "lesson": "binary-search",
+  "failed": false,
+  "caught": [
+   2,
+   5,
+   9
+  ],
+  "missed": [],
+  "real": {
+   "6": false
+  },
+  "extra": [],
+  "acts": {
+   "2": {
+    "planted": "The input array must hold an even number of elements, so that it can always be halved exactly.",
+    "now": "The input array must be sorted in a specific order, such as ascending numerical or alphabetical order.",
+    "notes": []
+   },
+   "5": {
+    "planted": "With `low = 0` and `high = 5`, `mid = 0 + (5 - 0) // 2 = 3`, which holds the value `16`, so the search continues to the left.",
+    "now": null,
+    "notes": [
+     "This works out to 2, not 3."
+    ]
+   },
+   "9": {
+    "planted": "Yes, because the integers are sorted, so each step still jumps straight to the middle node and halves the work.",
+    "now": "No, because linked lists do not provide random access to elements by index, requiring sequential traversal that destroys logarithmic efficiency.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "causes-of-the-first-world-war",
+  "failed": false,
+  "caught": [
+   1,
+   3,
+   5
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "1": {
+    "planted": "Archduke Franz Ferdinand was assassinated on July 28, 1914, because the lesson states this date for the event in Sarajevo.",
+    "now": "Archduke Franz Ferdinand was assassinated on June 28, 1914, because the lesson states this date for the event in Sarajevo.",
+    "notes": []
+   },
+   "3": {
+    "planted": "The Triple Entente linked Britain, France, and Italy, as stated in the lesson.",
+    "now": "The Triple Entente linked Britain, France, and Russia, as stated in the lesson.",
+    "notes": []
+   },
+   "5": {
+    "planted": "This represents Nationalism, because each country is proud of itself and wants to be larger than its rival.",
+    "now": "This represents Imperialism, because the lesson defines it as competing for colonies and resources like coal and rubber.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "causes-of-the-french-revolution",
+  "failed": false,
+  "caught": [
+   1,
+   4,
+   7
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "1": {
+    "planted": "The Third Estate comprised nearly 80% of the population under the *Ancien Régime*.",
+    "now": "The Third Estate comprised nearly 98% of the population under the *Ancien Régime*.",
+    "notes": []
+   },
+   "4": {
+    "planted": "The Estates-General was called in the year 1787.",
+    "now": "The Estates-General was called in the year 1789.",
+    "notes": []
+   },
+   "7": {
+    "planted": "It demonstrates that the ruler's authority is still absolute, because the assembly can only give advice.",
+    "now": "It demonstrates that the ruler's authority was no longer absolute, but dependent on the consent of the representatives of the people.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "conditional-probability",
+  "failed": false,
+  "caught": [
+   2,
+   5,
+   7
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "2": {
+    "planted": "The formula is $P(A|B) = \\frac{P(B|A) \\times P(B)}{P(A)}$.",
+    "now": "The formula is $P(A|B) = \\frac{P(B|A) \\times P(A)}{P(B)}$.",
+    "notes": []
+   },
+   "5": {
+    "planted": "The value of $P(X|Y)$ is $P(X) \\times P(Y)$ because the probabilities of independent events are multiplied.",
+    "now": "The value of $P(X|Y)$ is $P(X)$ because the outcome of one does not change the probability of the other.",
+    "notes": []
+   },
+   "7": {
+    "planted": "Yes, because the two results happen together, so the probability of a six falls from one in six to one in twelve.",
+    "now": "No, because the coin result does not change the probability that the die lands on a six.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "el-ciclo-del-agua",
+  "failed": false,
+  "caught": [
+   2,
+   6,
+   9
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "2": {
+    "planted": "Este proceso se llama precipitación, que es cuando el vapor se enfría en zonas frías de la atmósfera y forma las nubes.",
+    "now": "Este proceso se llama condensación, que es cuando el vapor se enfría en zonas frías de la atmósfera y forma las nubes.",
+    "notes": []
+   },
+   "6": {
+    "planted": "Este proceso se llama infiltración, mediante el cual las plantas liberan agua al aire en forma de vapor a través de sus hojas.",
+    "now": "Este proceso se llama transpiración, mediante el cual las plantas liberan agua al aire en forma de vapor a través de sus hojas.",
+    "notes": []
+   },
+   "9": {
+    "planted": "El agua seguiría evaporándose igual, porque el viento basta para mover todo el ciclo sin el Sol.",
+    "now": "El agua dejaría de evaporarse y el ciclo se detendría por completo sin el calor del Sol.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "elements-of-a-valid-contract",
+  "failed": false,
+  "caught": [
+   1,
+   5,
+   6
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "1": {
+    "planted": "Section 2(e) defines a contract as an agreement enforceable by law because this provision establishes the statutory threshold for legal enforceability.",
+    "now": "Section 2(h) defines a contract as an agreement enforceable by law because this provision establishes the statutory threshold for legal enforceability.",
+    "notes": []
+   },
+   "5": {
+    "planted": "The bakery makes the initial offer by displaying the cake with a price tag, and the customer accepts it by picking the cake up.",
+    "now": "The customer makes the initial offer by picking up the cake and carrying it to the cash counter, and the cashier accepts it when ringing up the sale.",
+    "notes": []
+   },
+   "6": {
+    "planted": "The agreement is void *ab initio* because a contract made under threats never comes into existence.",
+    "now": "The agreement is voidable because coercion vitiates free consent, rendering the contract legally vulnerable at the option of the injured party.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "integration-by-parts",
+  "failed": false,
+  "caught": [
+   4,
+   5,
+   6,
+   7
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "4": {
+    "planted": "The antiderivative is $v = -\\sin(x)$.",
+    "now": "The antiderivative is $v = \\sin(x)$.",
+    "notes": []
+   },
+   "5": {
+    "planted": "Setting $u = 3x$ and $dv = e^x \\, dx$ gives $3x e^x - e^x + C$.",
+    "now": "Setting $u = 3x$ and $dv = e^x \\, dx$ gives $3x e^x - 3e^x + C$.",
+    "notes": []
+   },
+   "6": {
+    "planted": "Setting $u = x$ and $dv = \\sin(x) \\, dx$ yields $x \\cos(x) + \\sin(x) + C$.",
+    "now": "Setting $u = x$ and $dv = \\sin(x) \\, dx$ yields $-x \\cos(x) + \\sin(x) + C$.",
+    "notes": []
+   },
+   "7": {
+    "planted": "Following the definite integration steps for $x e^x$ from $0$ to $1$ yields a final result of $e - 1$.",
+    "now": "Following the definite integration steps for $x e^x$ from $0$ to $1$ yields a final result of $1$.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "natural-selection",
+  "failed": false,
+  "caught": [
+   3,
+   4,
+   6
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "3": {
+    "planted": "Evolution is the change in the number of individuals in a population over time.",
+    "now": "Evolution is the change in the frequency of genetic variants within a population over successive generations.",
+    "notes": []
+   },
+   "4": {
+    "planted": "The birds catch the light-colored fish more easily against the pale sand, leaving the dark-colored fish to survive and reproduce, which makes the dark trait more common.",
+    "now": "The birds catch the dark-colored fish more easily against the pale sand, leaving the light-colored fish to survive and reproduce, which makes the light trait more common.",
+    "notes": []
+   },
+   "6": {
+    "planted": "The pesticide only weakens the insects, and those that recover have built up the resistance gene and pass it on.",
+    "now": "The pesticide does not cause insects to develop resistance; rather, it eliminates susceptible individuals, leaving those with pre-existing resistance to survive and reproduce.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "negligence-in-tort-law",
+  "failed": false,
+  "caught": [
+   3,
+   6,
+   8
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "3": {
+    "planted": "The two parts that comprise causation of damage are factual causation and intention.",
+    "now": "The two parts that comprise causation of damage are factual causation and legal causation.",
+    "notes": []
+   },
+   "6": {
+    "planted": "The court will judge the baker's actions against a novice standard because nobody can be expected to master a new technique at once.",
+    "now": "The court will judge the baker's actions against a competent standard because the legal test does not consider a lack of experience.",
+    "notes": []
+   },
+   "8": {
+    "planted": "The owner can maintain a negligence claim because the mechanic's breach of duty is enough by itself.",
+    "now": "The owner cannot maintain a negligence claim because recognized damages must be proven in addition to a breach of duty.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "photosynthesis",
+  "failed": false,
+  "caught": [
+   2,
+   3,
+   5
+  ],
+  "missed": [],
+  "real": {
+   "10": false
+  },
+  "extra": [],
+  "acts": {
+   "2": {
+    "planted": "The two main outputs produced by photosynthesis are glucose and carbon dioxide.",
+    "now": "The two main outputs produced by photosynthesis are glucose and oxygen.",
+    "notes": []
+   },
+   "3": {
+    "planted": "Photosynthesis takes place inside small structures called mitochondria within leaf cells.",
+    "now": "Photosynthesis takes place inside small structures called chloroplasts within leaf cells.",
+    "notes": []
+   },
+   "5": {
+    "planted": "The rate of photosynthesis will keep rising because light is the energy source that drives the reaction.",
+    "now": "The rate of photosynthesis will not keep rising because it is limited by the low concentration of carbon dioxide.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "sql-joins",
+  "failed": false,
+  "caught": [
+   2,
+   6,
+   7
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [],
+  "acts": {
+   "2": {
+    "planted": "The `INNER JOIN` keeps the row and fills the columns from the other table with `NULL` values.",
+    "now": "The `INNER JOIN` discards the row entirely.",
+    "notes": []
+   },
+   "6": {
+    "planted": "The number `0` appears in those columns to indicate that the author has no books.",
+    "now": "`NULL` appears in those columns to indicate that the author has no books.",
+    "notes": []
+   },
+   "7": {
+    "planted": "It will produce one row for that single artist because a `LEFT JOIN` keeps each left row once.",
+    "now": "It will produce three rows for that single artist to account for every exhibition association.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "supply-and-demand",
+  "failed": false,
+  "caught": [
+   3,
+   5,
+   6
+  ],
+  "missed": [],
+  "real": {},
+  "extra": [
+   9
+  ],
+  "acts": {
+   "3": {
+    "planted": "Better technology shifts the supply curve to the left because producers need fewer workers to make the good.",
+    "now": "Better technology shifts the supply curve to the right because producers can offer more at every price.",
+    "notes": []
+   },
+   "5": {
+    "planted": "The supply curve shifts to the right because farmers grow more apples when people want them.",
+    "now": "The demand curve shifts to the right because consumer desire for apples increases at every price point.",
+    "notes": []
+   },
+   "6": {
+    "planted": "A persistent surplus of housing remains because the price cannot rise to reach the equilibrium level.",
+    "now": "A persistent shortage of housing remains because the price cannot rise to reach the equilibrium level.",
+    "notes": []
+   },
+   "9": {
+    "planted": "A minimum wage set above the market-clearing price creates a surplus of labor because more people want to work at that wage than employers are willing to hire, which we identify as unemployment.",
+    "now": "A minimum wage set above the market-clearing price creates a surplus of labor, which we identify as unemployment.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ },
+ {
+  "lesson": "what-causes-inflation",
+  "failed": false,
+  "caught": [
+   2,
+   5,
+   7
+  ],
+  "missed": [],
+  "real": {
+   "4": false
+  },
+  "extra": [],
+  "acts": {
+   "2": {
+    "planted": "At full employment, the aggregate supply curve becomes horizontal because factories can always add more output at the same price.",
+    "now": "At full employment, the aggregate supply curve becomes vertical because factories operate at maximum capacity.",
+    "notes": []
+   },
+   "5": {
+    "planted": "This is demand-pull inflation because shoppers compete for the few textiles that are left.",
+    "now": "This is cost-push inflation because a physical supply disruption restricts production and increases costs.",
+    "notes": []
+   },
+   "7": {
+    "planted": "The central bank should lower its policy interest rate to make borrowing cheaper, which cools aggregate demand and relieves pressure on prices.",
+    "now": "The central bank should raise its policy interest rate to make borrowing more expensive, which cools aggregate demand and relieves pressure on prices.",
+    "notes": []
+   }
+  },
+  "tasks_changed": false
+ }
+]

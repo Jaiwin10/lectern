@@ -1,0 +1,195 @@
+{
+ "quiz": {
+  "questions": [
+   {
+    "id": "Q1",
+    "text": "You join a Products table and a Categories table. Which join returns more rows when some products lack a category?",
+    "options": [
+     {
+      "key": "A",
+      "text": "The left join because it keeps rows without a match",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Neither join returns rows with missing categories",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "The inner join because it combines all data from both tables",
+      "correct": false,
+      "misconception_id": "2a6d40ec1c02"
+     },
+     {
+      "key": "D",
+      "text": "Both joins return the exact same number of rows",
+      "correct": false,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "A left join preserves all rows from the left table, whereas an inner join discards rows lacking a match."
+   },
+   {
+    "id": "Q2",
+    "text": "Two tables both contain a column named store_id. How do you write a join query to link them?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Use an ON clause to specify the matching columns",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Place the store_id columns in the SELECT statement only",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "Rename both columns before writing the join command",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "Write the join without an ON clause since the names match",
+      "correct": false,
+      "misconception_id": "213b25e006d5"
+     }
+    ],
+    "explanation": "SQL requires an explicit ON clause to define how tables connect, even if the column names are identical."
+   },
+   {
+    "id": "Q3",
+    "text": "You perform a left join between an Orders table on the left and a Shipped table on the right. What happens to orders without a shipping record?",
+    "options": [
+     {
+      "key": "A",
+      "text": "They disappear completely from the final output",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "They show all data from the right table instead",
+      "correct": false,
+      "misconception_id": "e423d4b1551c"
+     },
+     {
+      "key": "C",
+      "text": "They appear with null values for the shipping columns",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "They generate an error because the match fails",
+      "correct": false,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "A left join keeps every row from the left table and fills missing matches from the right table with null."
+   },
+   {
+    "id": "Q4",
+    "text": "You want a report of all users, including those who have never logged in. Which join type should you pick?",
+    "options": [
+     {
+      "key": "A",
+      "text": "A left join with the users table placed on the left",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "A left join with the logins table placed on the left",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "An inner join to filter out users without login records",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "An inner join because it combines all data from both tables",
+      "correct": false,
+      "misconception_id": "2a6d40ec1c02"
+     }
+    ],
+    "explanation": "Putting the users table on the left of a left join ensures every user appears even if they have no login records."
+   },
+   {
+    "id": "Q5",
+    "text": "You write a query joining Authors and Books using shared author_id columns. Why must you include an ON clause?",
+    "options": [
+     {
+      "key": "A",
+      "text": "To make the database automatically match the shared column names",
+      "correct": false,
+      "misconception_id": "213b25e006d5"
+     },
+     {
+      "key": "B",
+      "text": "To ensure the left join returns more rows than the inner join",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "To guarantee that the right table returns all of its rows",
+      "correct": false,
+      "misconception_id": "e423d4b1551c"
+     },
+     {
+      "key": "D",
+      "text": "To tell the database engine how to match the rows",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "The ON clause provides the specific condition the database needs to evaluate which rows belong together."
+   }
+  ],
+  "misconceptions": [
+   {
+    "id": "2a6d40ec1c02",
+    "text": "An INNER JOIN will always return more rows than a LEFT JOIN because it combines all data from both tables.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "213b25e006d5",
+    "text": "If a column name is the same in both tables, the JOIN condition automatically matches those columns without needing an ON clause.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "e423d4b1551c",
+    "text": "A LEFT JOIN will return all rows from the right table even if there is no matching record in the left table.",
+    "heading": "",
+    "excerpt": ""
+   }
+  ],
+  "warnings": [
+   {
+    "question_id": "Q5",
+    "note": "Option A may not show the misunderstanding it's linked to."
+   },
+   {
+    "question_id": "Q5",
+    "note": "Option C may not show the misunderstanding it's linked to."
+   }
+  ]
+ },
+ "worksheet": {
+  "content": "# SQL Joins Practice Worksheet\n\n## Remembering Facts\n\n1. What does `NULL` represent in a database?\n2. How does an `INNER JOIN` treat a row from the left table that has no matching key in the right table?\n3. What does a `LEFT JOIN` do when a row from the left table finds no matching entry in the right table?\n4. Can an `INNER JOIN` act as a filter?\n\n## Using the Idea\n\n5. Imagine you have a `Products` table and an `Inventory` table. If you run an `INNER JOIN` on `product_id`, and a newly added product has no record in the `Inventory` table yet, will that product appear in the results?\n6. Imagine you have an `Authors` table and a `Books` table. If you perform a `LEFT JOIN` starting with `Authors` as the left table, and a specific author has not written any books, what value appears in the columns coming from the `Books` table for that author?\n7. Consider an `Artists` table and an `Exhibitions` table. If one artist has entries for three different exhibitions in the `Exhibitions` table, how many rows will a `LEFT JOIN` produce for that single artist?\n\n## Explaining or Judging\n\n8. Why might an analyst prefer to use a `LEFT JOIN` instead of an `INNER JOIN` when preparing a report that requires a complete view of all records from a primary list?\n9. Is a `NULL` value the same thing as a zero or an empty string? Give a reason based on the lesson.\n\n## Answers\n\n1. A `NULL` value is a marker representing the intentional absence of an object or value.\n2. The `INNER JOIN` discards the row entirely if it lacks a partner in the other table.\n3. The `LEFT JOIN` still includes the left table's row but fills the columns corresponding to the right table with `NULL` values.\n4. Yes, it acts as a filter that strictly requires a match on both sides.\n5. No, because an `INNER JOIN` specifically excludes any record that lacks a partner in the other table.\n6. The `NULL` marker appears in those columns to indicate that data is missing.\n7. It will produce three rows for that single artist to account for every association.\n8. An analyst would prefer it because it acts as a safety net that ensures unmatched records from the primary list are preserved rather than lost.\n9. No, because it represents the intentional absence of a value rather than a zero or an empty string.",
+  "notes": []
+ }
+}

@@ -1,0 +1,186 @@
+{
+ "quiz": {
+  "questions": [
+   {
+    "id": "Q1",
+    "text": "A student says plants and animals are exact opposites because plants take in carbon dioxide and release oxygen. What is wrong with this statement?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Animals do not release carbon dioxide into the air.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Plants only release oxygen and never take any in.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "Plants also perform respiration and consume oxygen.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "Plants only take in carbon dioxide and never use oxygen.",
+      "correct": false,
+      "misconception_id": "63cdc84c0362"
+     }
+    ],
+    "explanation": "Plants perform both photosynthesis and cellular respiration, meaning they consume oxygen continuously while alive."
+   },
+   {
+    "id": "Q2",
+    "text": "A potted tomato plant increases in weight by two kilograms over a month. Where does most of this new solid mass come from?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Liquid water absorbed entirely through the roots",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Nutrients and minerals pulled up from the soil",
+      "correct": false,
+      "misconception_id": "6e387d3710bf"
+     },
+     {
+      "key": "C",
+      "text": "Sunlight transformed directly into solid plant tissue",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "Gases absorbed from the surrounding air",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Plants build their solid structure primarily by capturing carbon from carbon dioxide gas in the atmosphere."
+   },
+   {
+    "id": "Q3",
+    "text": "Why do green plants stop producing new glucose when placed inside a completely dark room?",
+    "options": [
+     {
+      "key": "A",
+      "text": "They lack the light energy needed to power the chemical reaction.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Plants switch to animal respiration in the dark.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "Dark reactions can only happen at night.",
+      "correct": false,
+      "misconception_id": "8355d52d2fb0"
+     },
+     {
+      "key": "D",
+      "text": "The dark causes all chloroplasts to disappear instantly.",
+      "correct": false,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Light energy is required to drive the reaction that converts water and carbon dioxide into glucose."
+   },
+   {
+    "id": "Q4",
+    "text": "A gardener puts a healthy houseplant in a dark cupboard with plenty of water and soil. What happens to the plant's mass?",
+    "options": [
+     {
+      "key": "A",
+      "text": "It increases because dark reactions produce extra food at night.",
+      "correct": false,
+      "misconception_id": "8355d52d2fb0"
+     },
+     {
+      "key": "B",
+      "text": "It stays the same because plants only respire and never use stored mass.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "It decreases because the plant uses stored food for respiration without making new glucose.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "It increases because the soil and water provide all the food the plant needs.",
+      "correct": false,
+      "misconception_id": "6e387d3710bf"
+     }
+    ],
+    "explanation": "Without light, photosynthesis stops, but respiration continues, causing the plant to use up its stored mass."
+   },
+   {
+    "id": "Q5",
+    "text": "Which statement best describes the difference between how plants and animals obtain their energy and food?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Plants absorb ready-made food from the soil through roots.",
+      "correct": false,
+      "misconception_id": "6e387d3710bf"
+     },
+     {
+      "key": "B",
+      "text": "Plants only release carbon dioxide while animals only release oxygen.",
+      "correct": false,
+      "misconception_id": "63cdc84c0362"
+     },
+     {
+      "key": "C",
+      "text": "Plants make food exclusively in the dark without needing light energy.",
+      "correct": false,
+      "misconception_id": "8355d52d2fb0"
+     },
+     {
+      "key": "D",
+      "text": "Plants make their own food using light, while animals must consume other matter.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Plants are autotrophs that convert light energy into chemical energy, whereas animals must eat to gain nutrients."
+   }
+  ],
+  "misconceptions": [
+   {
+    "id": "63cdc84c0362",
+    "text": "Photosynthesis is just 'inverse respiration,' where plants take in carbon dioxide and release oxygen, while animals take in oxygen and release carbon dioxide, and that is the only difference between them.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "6e387d3710bf",
+    "text": "Plants get their food or nutrients from the soil by absorbing them through their roots.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "8355d52d2fb0",
+    "text": "The 'dark reactions' of photosynthesis happen at night because they do not require light.",
+    "heading": "",
+    "excerpt": ""
+   }
+  ],
+  "warnings": []
+ },
+ "worksheet": {
+  "content": "# Photosynthesis Practice Worksheet\n\n## Remembering the Facts\n\n1. Identify the two main inputs required for photosynthesis.\n2. State the two main outputs produced by photosynthesis.\n3. Name the small structures inside leaf cells where photosynthesis takes place.\n4. Identify the pigment inside chloroplasts that gives plants their green color.\n\n## Using the Idea\n\n5. A fern in a bright living room has plenty of water and light, but the room has very low carbon dioxide levels. Predict what will happen to the rate of photosynthesis if the light intensity is increased further.\n6. A tomato plant is kept in a dark cupboard for three days with plenty of water and soil. Determine whether the plant will continue to grow and increase its mass during this time.\n7. Imagine a sunflower kept in a sealed glass jar with light, water, and soil, but with no access to fresh air. Explain whether it will continue to grow indefinitely.\n\n## Explaining and Judging\n\n8. Explain why a rose bush does not gain its main structural mass by eating soil through its roots.\n9. Explain why the rate of photosynthesis plateaus when you continuously increase the light intensity in a greenhouse while keeping all other conditions the same.\n10. A student claims that plants only perform photosynthesis during the day and only respire at night. Evaluate whether this statement is correct based on the lesson.\n\n## Answers\n\n1. The two main inputs for photosynthesis are carbon dioxide and water.\n2. The two main outputs produced by photosynthesis are glucose and oxygen.\n3. Photosynthesis takes place inside small structures called chloroplasts within leaf cells.\n4. The pigment inside chloroplasts that gives plants their green color is chlorophyll.\n5. The rate of photosynthesis will not increase because it is limited by the low concentration of carbon dioxide available.\n6. The plant will not continue to grow because without light energy, it cannot drive the chemical reaction required to fix carbon from the air into solid glucose.\n7. The plant will not continue to grow because it would run out of carbon dioxide, which acts as the building material from the air needed to create new biomass.\n8. The rose bush builds its structure primarily from carbon captured from the air rather than soil, as minerals from the soil act more like structural nails or screws rather than the bulk of the plant.\n9. The rate plateaus because the plant cannot process light any faster and has reached a saturation point where it is limited by another factor, such as the available carbon dioxide.\n10. The statement is incorrect because plants perform both photosynthesis and respiration constantly while alive, with photosynthesis merely stopping in the dark due to a lack of light.",
+  "notes": []
+ }
+}

@@ -1,0 +1,186 @@
+{
+ "quiz": {
+  "questions": [
+   {
+    "id": "Q1",
+    "text": "Un charco en el patio se seca tras salir el sol. ¿Qué pasó con esa agua?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Se cayó hacia abajo atravesando el suelo muy rápido.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "El sol la absorbió tocándola directamente como una esponja.",
+      "correct": false,
+      "misconception_id": "2c3dfe2d00ab"
+     },
+     {
+      "key": "C",
+      "text": "Desapareció por completo y dejó de existir en el planeta.",
+      "correct": false,
+      "misconception_id": "094482e91b6a"
+     },
+     {
+      "key": "D",
+      "text": "Se transformó en vapor invisible que subió al aire.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "El agua líquida no se destruye, sino que se convierte en vapor de agua invisible que asciende hacia la atmósfera."
+   },
+   {
+    "id": "Q2",
+    "text": "Por qué llueve cuando se forma una tormenta sobre la ciudad.",
+    "options": [
+     {
+      "key": "A",
+      "text": "El agua de la lluvia viene de la nada y se crea en el cielo.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "El sol calienta las nubes al tocarlas y las desace en agua.",
+      "correct": false,
+      "misconception_id": "2c3dfe2d00ab"
+     },
+     {
+      "key": "C",
+      "text": "Las nubes están muy llenas y pesadas y gotean como una esponja.",
+      "correct": false,
+      "misconception_id": "2ca19994cf2f"
+     },
+     {
+      "key": "D",
+      "text": "El vapor frío de la nube se condensa formando gotas pesadas que caen.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "La lluvia ocurre porque el vapor en la atmósfera se enfría y se condensa en gotitas que caen al volverse pesadas."
+   },
+   {
+    "id": "Q3",
+    "text": "Qué pasaría con un charco de agua si el sol no lo tocara directamente.",
+    "options": [
+     {
+      "key": "A",
+      "text": "Las nubes bajarían a chocar con el charco para vaciarlo.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "El agua se borraría de la tierra y ya no existiría.",
+      "correct": false,
+      "misconception_id": "094482e91b6a"
+     },
+     {
+      "key": "C",
+      "text": "El charco se quedaría allí para siempre sin cambiar nunca.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "El agua se evaporaría igual gracias al calor del ambiente.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "El sol calienta el entorno y la energía térmica evapora el agua aunque no exista un contacto físico directo."
+   },
+   {
+    "id": "Q4",
+    "text": "Un vaso con agua se deja tapado con un plato frío por un día. El agua baja un poco y el plato se llena de gotas. Por qué.",
+    "options": [
+     {
+      "key": "A",
+      "text": "El vapor subió, tocó el plato frío, se condensó y formó gotas.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "El plato absorbió el agua como una esponja pesada que gotea.",
+      "correct": false,
+      "misconception_id": "2ca19994cf2f"
+     },
+     {
+      "key": "C",
+      "text": "El agua que faltaba se evaporó y se perdió para siempre.",
+      "correct": false,
+      "misconception_id": "094482e91b6a"
+     },
+     {
+      "key": "D",
+      "text": "El sol tocó el vaso por fuera y derritió el vidrio.",
+      "correct": false,
+      "misconception_id": "2c3dfe2d00ab"
+     }
+    ],
+    "explanation": "El agua pasa a vapor y al enfriarse en el plato frío vuelve a convertirse en líquido mediante condensación."
+   },
+   {
+    "id": "Q5",
+    "text": "Despues de llover mucho en el campo, el agua de los charcos se va de la superficie. A dónde fue.",
+    "options": [
+     {
+      "key": "A",
+      "text": "Se gastó por completo y desapareció de la naturaleza.",
+      "correct": false,
+      "misconception_id": "094482e91b6a"
+     },
+     {
+      "key": "B",
+      "text": "Las nubes bajaron tanto que absorbieron todo el charco.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "Se evaporó al aire y también se filtró al suelo subterráneo.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "El sol la calentó tocándola y la quemó hasta hacerla desaparecer.",
+      "correct": false,
+      "misconception_id": "2c3dfe2d00ab"
+     }
+    ],
+    "explanation": "El agua no desaparece, sino que se evapora hacia la atmósfera o se infiltra en la tierra para formar parte del ciclo."
+   }
+  ],
+  "misconceptions": [
+   {
+    "id": "094482e91b6a",
+    "text": "El agua desaparece cuando se evapora, dejando de existir.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "2ca19994cf2f",
+    "text": "La lluvia cae porque las nubes están llenas y pesadas, como una esponja que gotea.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "2c3dfe2d00ab",
+    "text": "El Sol es un objeto que calienta el agua directamente mediante contacto físico para convertirla en vapor.",
+    "heading": "",
+    "excerpt": ""
+   }
+  ],
+  "warnings": []
+ },
+ "worksheet": {
+  "content": "# Hoja de trabajo: El ciclo del agua\n\n## Recordando las etapas y el motor\n1. Escribe el nombre de la etapa en la que el calor del sol calienta el agua líquida de los océanos, ríos y lagos hasta transformarla en gas.\n2. Identifica cómo se llama el proceso cuando el vapor de agua sube, llega a zonas frías de la atmósfera, se enfría y forma las nubes.\n3. Nombra la fuerza que actúa como el motor térmico principal y mueve todo el ciclo hidrológico.\n\n## Aplicando el ciclo a nuevas situaciones\n4. Imagina que un charco se seca en la pista de tenis después de un día soleado. Explica a dónde pasa esa agua según el ciclo.\n5. Piensa en una bandeja con agua que se deja al aire libre bajo el sol. Explica qué le ocurre al agua líquida y hacia dónde se dirige el gas resultante.\n6. Si observas una zona con árboles altos que liberan vapor al aire a través de sus hojas, nombra el proceso mediante el cual las plantas evaporan agua.\n7. Imagina que las gotitas dentro de una nube crecen tanto que pesan demasiado para flotar y caen a la tierra en forma de nieve. Nombra esta etapa del ciclo.\n\n## Explicando y juzgando los procesos\n8. Explica por qué es incorrecto pensar que el agua subterránea no forma parte importante del ciclo del agua solo porque no se ve a simple vista.\n9. Juzga qué sucedería con el agua de los ríos y los océanos si el Sol se apagara repentinamente.\n10. Explica por qué el agua de la lluvia que cae sobre la tierra no se queda únicamente en la superficie formando charcos superficiales.\n\n## Respuestas\n\n1. La etapa descrita es la evaporación, que ocurre cuando el calor del sol calienta el agua líquida hasta transformarla en gas.\n2. Este proceso se llama condensación, que es cuando el vapor se enfría en zonas frías de la atmósfera y forma las nubes.\n3. La energía del Sol es la fuerza que actúa como el motor térmico principal que impulsa todo el movimiento del ciclo.\n4. El agua pasa al aire en forma invisible porque cambia de forma para viajar por la tierra y el cielo sin desaparecer mágicamente.\n5. El agua líquida se transforma en vapor de gas invisible debido al calor del sol y sube muy alto hacia el cielo.\n6. Este proceso se llama transpiración, mediante el cual las plantas liberan agua al aire en forma de vapor a través de sus hojas.\n7. Este proceso se llama precipitación, que ocurre cuando el agua cae hacia la tierra en forma de lluvia, nieve o granizo.\n8. El agua subterránea sí forma parte muy importante del ciclo porque viaja bajo nuestros pies, mantiene con vida a las plantas y manantiales, y alimenta los acuíferos subterráneos.\n9. El agua dejaría de evaporarse, el ciclo se detendría por completo y el agua se quedaría inmóvil sin subir a la atmósfera.\n10. Parte del agua se infiltra profundamente en el suelo para alimentar los acuíferos subterráneos y abastecer pozos y manantiales.",
+  "notes": []
+ }
+}

@@ -62,6 +62,33 @@ No subject expert has reviewed the sorting. Every passage is in `backend/evals/f
 
 In normal use the same checker also corrected real errors, such as a claim that the Bank of England gained sole control of interest rates in 1992 (it was 1998).
 
+## Quizzes and worksheets
+
+Lectern made a quiz and a worksheet from each of the 13 lessons. The same AI assistant then solved everything without relying on the answers given.
+
+| | Checked | Clearly right | Wrong or incomplete | Debatable |
+|---|---|---|---|---|
+| Quiz answer keys | 65 | 62 (95%) | 1, and Lectern had warned the teacher about it | 2, not flagged |
+| Worksheet answers | 126 | 120 (95%) | 4, not flagged | 2, not flagged |
+
+Every one that isn't clearly right is listed with the reason in `backend/evals/solved.json`.
+
+**Does the worksheet check find wrong answers?** Mistakes were written into the answers by hand, and the check ran twice on `gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as backup:
+
+| Planted in the answers | Run 1 | Run 2 |
+|---|---|---|
+| 40 plain mistakes | 40 | 40 |
+| 26 subtler ones: wrong sums with new numbers, reasons that contradict the answer, answers that miss the question | 24 | 23 |
+| Lectern's own wrong or incomplete answers (3 of the 4 above were tracked) | 0 of 3 | 0 of 3 |
+
+It changed one correct answer in the four runs, by shortening it. All 40 repairs of the plain mistakes in run 1 were read and were right.
+
+**The last row matters most.** The check finds planted mistakes far more easily than the ones Lectern makes itself. One reason is that it trusts the lesson: the binary search lesson says 1,024 items need 10 comparisons (it's 11), so the same slip in the worksheet looked right.
+
+**Tried and dropped:** a second call that solves the worksheet without seeing the answers. On the seven lessons used for tuning it caught 17 of 22 plain mistakes instead of 22, and 12 of 14 subtle ones instead of 13. It also missed Lectern's own.
+
+**One full lesson**, "How vaccines work" with slides, worksheet and notes, took 6 minutes 21 seconds on the default models. Its text was sound apart from two biology slips the checker missed, both about which cells do what.
+
 ## Limits
 
 - **Small.** 13 lessons, one run each.
@@ -76,6 +103,8 @@ In normal use the same checker also corrected real errors, such as a claim that 
 cd backend
 .venv/bin/python -m evals.plant
 .venv/bin/python -m evals.run my-test every_claim gemini-3.1-flash-lite
+.venv/bin/python -m evals.make_set
+.venv/bin/python -m evals.worksheets my-test --hard
 ```
 
 Lessons, planted errors and raw results are in `backend/evals/`. Source excerpts come from Wikipedia (CC BY-SA), OpenAlex and ERIC, with a link on each.

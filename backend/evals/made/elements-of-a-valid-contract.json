@@ -1,0 +1,186 @@
+{
+ "quiz": {
+  "questions": [
+   {
+    "id": "Q1",
+    "text": "A father promises his daughter a car for graduating. She graduates, but he refuses. Can she sue him successfully?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Yes, because every family promise is a binding contract.",
+      "correct": false,
+      "misconception_id": "c4a6973e813e"
+     },
+     {
+      "key": "B",
+      "text": "Yes, because she completed the required condition.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "No, because social agreements lack legal intent.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "No, because the agreement was not written down.",
+      "correct": false,
+      "misconception_id": "6ef887fd2287"
+     }
+    ],
+    "explanation": "Social and domestic arrangements lack the intention to create legal relations, so they are not binding contracts."
+   },
+   {
+    "id": "Q2",
+    "text": "Two friends make a verbal deal for one to buy the other's laptop. Can they back out immediately without consequences?",
+    "options": [
+     {
+      "key": "A",
+      "text": "No, because a valid contract was formed when promises were exchanged.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Yes, because either party can cancel a deal before work begins.",
+      "correct": false,
+      "misconception_id": "6e3f6a373cb4"
+     },
+     {
+      "key": "C",
+      "text": "Yes, because no paper document was signed.",
+      "correct": false,
+      "misconception_id": "6ef887fd2287"
+     },
+     {
+      "key": "D",
+      "text": "Yes, because verbal agreements between friends are never legally enforceable.",
+      "correct": false,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "A binding contract is formed the moment valid offers and acceptances are exchanged with consideration."
+   },
+   {
+    "id": "Q3",
+    "text": "An accountant agrees orally to audit her client's taxes for a set fee. Is this verbal agreement enforceable?",
+    "options": [
+     {
+      "key": "A",
+      "text": "No, because all business deals must be written on paper.",
+      "correct": false,
+      "misconception_id": "6ef887fd2287"
+     },
+     {
+      "key": "B",
+      "text": "Yes, because oral agreements with consideration are fully valid.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "No, because any party can cancel before the work starts.",
+      "correct": false,
+      "misconception_id": "6e3f6a373cb4"
+     },
+     {
+      "key": "D",
+      "text": "Yes, because any agreement between people creates a contract.",
+      "correct": false,
+      "misconception_id": "c4a6973e813e"
+     }
+    ],
+    "explanation": "The law does not require a formal written document for every transaction as long as core statutory elements are present."
+   },
+   {
+    "id": "Q4",
+    "text": "A buyer orders goods over the phone but cancels the next day before shipment. Are there legal consequences?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Yes, because a contract was formed upon mutual agreement.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "No, because changing your mind before the deal starts carries no penalty.",
+      "correct": false,
+      "misconception_id": "6e3f6a373cb4"
+     },
+     {
+      "key": "C",
+      "text": "No, because oral phone deals are always automatically invalid.",
+      "correct": false,
+      "misconception_id": "6ef887fd2287"
+     },
+     {
+      "key": "D",
+      "text": "Yes, because all promises between citizens are legally binding.",
+      "correct": false,
+      "misconception_id": "c4a6973e813e"
+     }
+    ],
+    "explanation": "Changing your mind after a valid contract is formed constitutes a breach of contract."
+   },
+   {
+    "id": "Q5",
+    "text": "A neighbor promises to help paint a house next weekend for free. Can the homeowner sue if the neighbor stays home?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Yes, because any promise made between people is a contract.",
+      "correct": false,
+      "misconception_id": "c4a6973e813e"
+     },
+     {
+      "key": "B",
+      "text": "Yes, because the agreement was not printed on official paper.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "No, because you can cancel any deal before the work begins.",
+      "correct": false,
+      "misconception_id": "6e3f6a373cb4"
+     },
+     {
+      "key": "D",
+      "text": "No, because social promises without consideration lack legal enforceability.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "A gratuitous social promise without lawful consideration cannot be enforced as a contract."
+   }
+  ],
+  "misconceptions": [
+   {
+    "id": "c4a6973e813e",
+    "text": "Any agreement between two people, including a promise made between friends or family members, is automatically a legally binding contract.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "6ef887fd2287",
+    "text": "For a contract to be valid, it must be written on paper and signed by both parties.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "6e3f6a373cb4",
+    "text": "If I change my mind about a deal before we start, I can legally cancel the contract without any consequences.",
+    "heading": "",
+    "excerpt": ""
+   }
+  ],
+  "warnings": []
+ },
+ "worksheet": {
+  "content": "# Elements of a Valid Contract Worksheet\n\n## Remembering Facts\n\n1. State the section of the Indian Contract Act, 1872 that defines a contract as an agreement enforceable by law.\n2. Identify the section of the Act that defines consideration as an act, abstinence, or promise made at the desire of the promisor.\n3. Name the legal status of an agreement made with a minor, as established in the case of *Mohori Bibee v. Dharmodas Ghose*.\n4. List two vitiating factors that can destroy free consent under Section 14.\n\n## Using the Idea\n\n5. Suppose a customer enters a bakery, picks up a pre-packaged cake bearing a fixed price tag, and hands the exact money to the cashier who rings up the sale. Who makes the initial offer in this transaction?\n6. An adult of sound mind enters into a commercial lease agreement under the pressure of physical threats made to their personal safety. Is this agreement void *ab initio* or voidable?\n7. A person promises to pay an acquaintance five thousand rupees in exchange for damaging a competitor's storefront window. Does this agreement have a lawful object?\n\n## Explaining and Judging\n\n8. Explain why an oral agreement to perform home painting services for a set fee is fully enforceable without a signed parchment document.\n9. Judge whether a contract is formed when an elderly uncle promises to buy his adult nephew a television if the nephew walks across town to the store, and the nephew walks there.\n10. A lender seeks to recover loan money from a borrower who signed a contract as a minor. Explain why the lender cannot recover the money through standard contract enforcement.\n\n## Answers\n\n1. Section 2(h) defines a contract as an agreement enforceable by law because this provision establishes the statutory threshold for legal enforceability.\n2. Section 2(d) defines consideration as an act, abstinence, or promise made at the desire of the promisor by the promisee or any other person because this wording permits past and third-party contributions.\n3. The agreement is void *ab initio* because minors lack legal capacity under Section 11, preventing the formation of any binding obligation from the beginning.\n4. Coercion and undue influence (or fraud, misrepresentation, or mistake) destroy free consent because Section 14 requires uncoerced, voluntary agreement for a valid contract.\n5. The customer makes the initial offer when picking up the item and bringing it to the counter, because goods displayed with price tags are treated as invitations to make an offer.\n6. The agreement is voidable because a contract tainted by coercion is initially formed with capable parties but remains legally vulnerable when free will is broken.\n7. No, because the object of damaging property is injurious to property and forbidden by law, making the consideration and object unlawful under Section 23.\n8. The Indian Contract Act does not require a formal written document, and an oral agreement containing clear offer, acceptance, intention, and lawful consideration is fully enforceable.\n9. No binding contract is formed because walking to the store is just a condition attached to a gratuitous promise rather than consideration, as the nephew provides nothing of value in exchange.\n10. The lender cannot recover the money because agreements with minors are void *ab initio* under Section 11 and *Mohori Bibee v. Dharmodas Ghose*, meaning no valid contract ever existed.",
+  "notes": []
+ }
+}

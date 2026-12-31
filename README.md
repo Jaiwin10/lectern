@@ -11,7 +11,7 @@ Lectern researches a topic, writes a cited lesson and has it checked by independ
 6. **Remember.** Results stay apart by class. Lectern suggests when to check an idea again, and a mixed quiz re-tests the most overdue ones.
 7. **Build on it.** A syllabus becomes linked lessons. If a class still gets an earlier idea wrong, the lesson that needs it opens with a refresher.
 
-> **How well does it check facts?** Given 130 planted errors in 13 lessons, the current checker caught 124 and the first version 52. See [how it was measured and its limits](docs/EVALUATION.md).
+> **How well does it check facts?** Given 130 planted errors in 13 lessons, the current checker caught 124 and the first version 52. Of the quiz answer keys and worksheet answers it wrote for those lessons, 95% were clearly right (62 of 65 and 120 of 126). See [how it was measured and its limits](docs/EVALUATION.md).
 >
 > **How well does it find evidence?** When a long page is cut to the short excerpt the AI judges, the answer is still there for 95% of unseen test questions, up from 39%. See [what was tuned](docs/TUNING.md).
 >

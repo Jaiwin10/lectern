@@ -1,0 +1,186 @@
+{
+ "quiz": {
+  "questions": [
+   {
+    "id": "Q1",
+    "text": "A test for a rare allergy has a 95 percent chance of being positive if you have the allergy. If a person tests positive, what is the probability they have the allergy?",
+    "options": [
+     {
+      "key": "A",
+      "text": "It is exactly 95 percent because the test is that accurate.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "It is very high because medical tests are designed to be trusted completely over statistics.",
+      "correct": false,
+      "misconception_id": "4337201a704e"
+     },
+     {
+      "key": "C",
+      "text": "It is 95 percent because the probability given a positive test equals the test accuracy.",
+      "correct": false,
+      "misconception_id": "f6e58a4bce0d"
+     },
+     {
+      "key": "D",
+      "text": "It depends heavily on the base rate of the allergy in the population.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Test accuracy alone does not determine the chance of having a condition; the base rate of the condition in the population must be included."
+   },
+   {
+    "id": "Q2",
+    "text": "A screening tool for a rare workplace safety violation has a 90 percent chance of flagging a violator. If an employee is flagged, can you assume there is a 90 percent chance they violated safety rules?",
+    "options": [
+     {
+      "key": "A",
+      "text": "No, because most employees do not violate safety rules, creating many false positives.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Yes, because the probability of testing positive given a violation is the same as having a violation given a positive test.",
+      "correct": false,
+      "misconception_id": "f6e58a4bce0d"
+     },
+     {
+      "key": "C",
+      "text": "Yes, because a 90 percent accuracy rate means we can ignore how common violations are overall.",
+      "correct": false,
+      "misconception_id": "53d9bc7f8313"
+     },
+     {
+      "key": "D",
+      "text": "No, because workers who feel honest in their daily tasks should override the warning system.",
+      "correct": false,
+      "misconception_id": "4337201a704e"
+     }
+    ],
+    "explanation": "When a condition is rare, the large group of healthy or compliant individuals generates more false alarms than true detections."
+   },
+   {
+    "id": "Q3",
+    "text": "Why must we include the prior probability when evaluating a positive result from a rare disease test?",
+    "options": [
+     {
+      "key": "A",
+      "text": "It is not really needed if the test accuracy is already very high.",
+      "correct": false,
+      "misconception_id": "53d9bc7f8313"
+     },
+     {
+      "key": "B",
+      "text": "It is optional since mathematical base rates matter less than personal health history.",
+      "correct": false,
+      "misconception_id": "4337201a704e"
+     },
+     {
+      "key": "C",
+      "text": "It acts as a filter because a large healthy population generates many false positives.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "It is needed because the chance of being sick given a positive test equals the chance of a positive test given sickness.",
+      "correct": false,
+      "misconception_id": "f6e58a4bce0d"
+     }
+    ],
+    "explanation": "The prior probability or base rate is vital because it establishes the proportion of the population that can produce false alarms."
+   },
+   {
+    "id": "Q4",
+    "text": "A rare genetic condition occurs in 1 out of 10,000 people. A test correctly identifies it 99 percent of the time. A person tests positive. Should they panic?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Yes, because a positive test means there is a 99 percent chance they have the condition.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "No, because the vast majority of positive results are false positives due to the very low base rate.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "Yes, because the chance of having the condition given a positive test is the same as the test sensitivity.",
+      "correct": false,
+      "misconception_id": "f6e58a4bce0d"
+     },
+     {
+      "key": "D",
+      "text": "No, because personal intuition and a healthy lifestyle should always override a positive laboratory test.",
+      "correct": false,
+      "misconception_id": "4337201a704e"
+     }
+    ],
+    "explanation": "Even with high accuracy, a very low base rate means false positives outnumber true positives by a large margin."
+   },
+   {
+    "id": "Q5",
+    "text": "An automated radar detects speeding cars with 98 percent accuracy. Out of all passing cars, 1 percent are actually speeding. If the radar flags a car, what should we conclude?",
+    "options": [
+     {
+      "key": "A",
+      "text": "The car is still unlikely to be speeding because the number of non-speeding cars is massive.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "We should ignore the radar and trust that most drivers follow the rules on this specific road.",
+      "correct": false,
+      "misconception_id": "4337201a704e"
+     },
+     {
+      "key": "C",
+      "text": "There is a 98 percent chance because the probability of a positive flag given speeding equals the probability of speeding given a flag.",
+      "correct": false,
+      "misconception_id": "f6e58a4bce0d"
+     },
+     {
+      "key": "D",
+      "text": "There is a 98 percent chance the car is speeding because radar accuracy dictates the final probability.",
+      "correct": false,
+      "misconception_id": "53d9bc7f8313"
+     }
+    ],
+    "explanation": "The large number of non-speeding cars ensures that 2 percent false alarms outweigh the true detections of actual speeders."
+   }
+  ],
+  "misconceptions": [
+   {
+    "id": "f6e58a4bce0d",
+    "text": "The probability of A given B is the same as the probability of B given A (e.g., the probability of having a disease given a positive test is the same as the probability of testing positive given you have the disease).",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "4337201a704e",
+    "text": "Personal beliefs or external biases should override the mathematical evidence when calculating the likelihood of an event.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "53d9bc7f8313",
+    "text": "The outcome of a condition is independent of previous events or base rates, allowing me to ignore the 'prior' probability when using new information.",
+    "heading": "",
+    "excerpt": ""
+   }
+  ],
+  "warnings": []
+ },
+ "worksheet": {
+  "content": "# Conditional Probability Practice Worksheet\n\n## Remembering Definitions and Formulas\n1. Define what conditional probability means.\n2. Write the formula for Bayes' theorem as presented in the lesson.\n3. State what a prior probability represents.\n4. Explain what happens to the sample space when you calculate $P(A|B)$.\n\n## Using the Idea in New Situations\n5. If events $X$ and $Y$ are independent, what is the value of $P(X|Y)$?\n6. Suppose a screening test for a rare condition has a 10% false positive rate and is applied to a population where 1% of people have the condition. Explain why a positive result is statistically more likely to be a mistake than a true detection.\n7. If a student rolls a fair six-sided die and flips a coin, does the coin result change the probability that the die lands on a six?\n8. Why are $P(A|B)$ and $P(B|A)$ rarely the same?\n\n## Explaining and Judging\n9. Why does a high-accuracy test still produce many false positives when the base rate of a disease is very low?\n10. Can Bayes' Theorem be useful if the base rate is completely unknown?\n\n## Answers\n\n1. Conditional probability is the probability of an event occurring, given that another event has already happened.\n2. The formula is $P(A|B) = \\frac{P(B|A) \\times P(A)}{P(B)}$.\n3. A prior is your initial belief about how likely an event is before seeing new evidence.\n4. Knowing $B$ has occurred restricts your focus to the sample space of event $B$ and effectively discards all outcomes that are not part of $B$.\n5. The value of $P(X|Y)$ is simply equal to $P(X)$ because independent events do not affect each other.\n6. A positive result is more likely a mistake because the vast majority of the population is healthy, so a 10% error rate applied to that large group generates many false alarms that overwhelm the few true detections.\n7. No, because the coin result and the die roll are independent events where the outcome of one does not change the probability of the other.\n8. They are rarely the same because the direction of the condition changes, just as the probability of being cloudy given rain is different from the probability of rain given clouds.\n9. This happens because the healthy group is so large that even a small error rate creates more false positives than true positives.\n10. No, it stops being useful because you would have no starting point to anchor your calculation.",
+  "notes": []
+ }
+}

@@ -1,0 +1,186 @@
+{
+ "quiz": {
+  "questions": [
+   {
+    "id": "Q1",
+    "text": "A driver runs a red light and hits a pedestrian. The pedestrian suffers a broken leg. Is the driver liable for negligence?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Yes, because someone got hurt in an accident caused by the driver.",
+      "correct": false,
+      "misconception_id": "724c9b1cd866"
+     },
+     {
+      "key": "B",
+      "text": "No, unless the driver intended to injure the pedestrian.",
+      "correct": false,
+      "misconception_id": "8d8bbe7847d7"
+     },
+     {
+      "key": "C",
+      "text": "No, if the driver was following the speed limit that day.",
+      "correct": false,
+      "misconception_id": "32a1844a6b8d"
+     },
+     {
+      "key": "D",
+      "text": "Yes, because all four required legal elements of negligence are proven.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Liability requires proving all four elements: duty, breach, causation, and recognized damages, not just the fact that an injury occurred."
+   },
+   {
+    "id": "Q2",
+    "text": "A factory follows all local safety regulations. Still, an unusual machine malfunction injures a worker. Can the factory be liable?",
+    "options": [
+     {
+      "key": "A",
+      "text": "No, because the factory followed every required safety rule.",
+      "correct": false,
+      "misconception_id": "32a1844a6b8d"
+     },
+     {
+      "key": "B",
+      "text": "Yes, if a reasonable person would have taken extra precautions.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "No, because the machine malfunction was intentional.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "Yes, because an injury happened on the property.",
+      "correct": false,
+      "misconception_id": "724c9b1cd866"
+     }
+    ],
+    "explanation": "Following industry standards or minimum rules does not automatically protect a defendant if a reasonable person would have done more."
+   },
+   {
+    "id": "Q3",
+    "text": "A store clerk accidentally knocks over a display, but no one is hurt and no items break. Can the customer sue for negligence?",
+    "options": [
+     {
+      "key": "A",
+      "text": "No, because there are no recognized damages or losses.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Yes, because the clerk wanted to cause a mess.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "No, if the store followed all safety regulations.",
+      "correct": false,
+      "misconception_id": "32a1844a6b8d"
+     },
+     {
+      "key": "D",
+      "text": "Yes, because the clerk acted carelessly in the store.",
+      "correct": false,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Negligence requires recognized physical, property, or psychiatric damage. Without a loss, a claim cannot succeed."
+   },
+   {
+    "id": "Q4",
+    "text": "A chef ruins a private dinner party by serving spoiled food on purpose to upset guests. Can the guests sue for negligence?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Yes, because the chef acted with malice.",
+      "correct": false,
+      "misconception_id": "8d8bbe7847d7"
+     },
+     {
+      "key": "B",
+      "text": "Yes, because someone got sick at the party.",
+      "correct": false,
+      "misconception_id": "724c9b1cd866"
+     },
+     {
+      "key": "C",
+      "text": "No, if the kitchen met all health code standards.",
+      "correct": false,
+      "misconception_id": "32a1844a6b8d"
+     },
+     {
+      "key": "D",
+      "text": "No, because negligence requires accidental carelessness, not intent.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Negligence is about a failure to exercise reasonable care, not about intentional or malicious acts."
+   },
+   {
+    "id": "Q5",
+    "text": "A cyclist wears a helmet and follows every traffic law, but swerves suddenly to avoid a stray dog and hits a wall. Is the cyclist liable?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Yes, because the cyclist hit the wall and caused damage.",
+      "correct": false,
+      "misconception_id": "724c9b1cd866"
+     },
+     {
+      "key": "B",
+      "text": "No, because following all traffic laws completely prevents liability.",
+      "correct": false,
+      "misconception_id": "32a1844a6b8d"
+     },
+     {
+      "key": "C",
+      "text": "Yes, because the cyclist crashed on purpose.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "No, if the cyclist acted as a reasonable person would in that emergency.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Compliance with general rules is not a shield if the conduct falls below the standard of care, but here the emergency reaction may meet the reasonable person test."
+   }
+  ],
+  "misconceptions": [
+   {
+    "id": "724c9b1cd866",
+    "text": "If someone is hurt in an accident, the person who caused it is automatically liable for negligence.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "8d8bbe7847d7",
+    "text": "Negligence is based on whether the defendant actually intended to cause harm or acted with malice.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "32a1844a6b8d",
+    "text": "If a person follows all safety rules and regulations, they cannot be held liable for negligence.",
+    "heading": "",
+    "excerpt": ""
+   }
+  ],
+  "warnings": []
+ },
+ "worksheet": {
+  "content": "# Negligence in Tort Law Practice Worksheet\n\n## Remembering the Elements\n\n1. State the number of essential legal elements that a claimant must prove to succeed in a negligence claim under English law.\n\n2. Identify the legal term used for the objective benchmark of conduct representing how a prudent, typical member of the community would act in the same circumstances.\n\n3. Name the two parts that comprise the third element of negligence, which is causation of damage.\n\n4. List three examples of losses that the law identifies as recognized damages in a negligence claim.\n\n## Applying the Ideas\n\n5. Imagine a delivery driver who accidentally drops a heavy box on a customer's foot, breaking two bones. Explain whether the absence of any prior contract between the delivery driver and the customer prevents a negligence claim.\n\n6. Consider a baker who uses a completely new technique without any experience. If the baker ruins a batch of pastries, state whether the court will judge their actions against a novice standard or a competent professional standard.\n\n7. Picture a pet owner who leaves a gate open, allowing a dog to run onto a sports field and knock over a referee, who then suffers a sprained ankle. Identify which test is used to determine factual causation in this situation.\n\n8. Suppose a mechanic forgets to tighten a wheel on a vehicle, and the vehicle sits parked quietly in a garage overnight without causing any injury or property damage. Determine whether the owner can maintain a negligence claim based on this event.\n\n## Explaining and Judging\n\n9. Explain why the law insists on an objective standard for the \"reasonable person\" rather than looking at the defendant's actual, subjective state of mind or personal limitations.\n\n10. Discuss why a manufacturer holds a duty of care to a consumer who purchased a product through a third party, such as in the case of the snail in the ginger beer bottle.\n\n## Answers\n\n1. A claimant must prove four essential elements to succeed in a negligence claim under English law.\n2. The legal term for this objective benchmark of conduct is the \"reasonable person.\"\n3. The two parts that comprise causation of damage are factual causation and legal causation.\n4. Three examples of recognized damages are physical injury, property damage, and recognized psychiatric illness.\n5. The absence of a contract does not prevent a negligence claim because tort law imposes an obligation to avoid causing harm through carelessness regardless of whether a contract exists.\n6. The court will judge the baker's actions against a competent standard because the law expects individuals to meet the standard of a competent person regardless of their personal background or lack of experience.\n7. Factual causation is determined by using the \"but for\" test to ask whether the harm would have occurred but for the defendant's breach.\n8. The owner cannot maintain a negligence claim because negligence requires recognized damages, and zero injury or property damage means no legally recognized loss has been suffered.\n9. The law insists on an objective standard to provide consistency and predictability, ensuring individuals are held to a baseline of community safety rather than their varying personal capabilities or intentions.\n10. A manufacturer holds a duty of care to a consumer because a person is responsible for foreseeable harm to others even without a direct contract, moving beyond private agreements to impose an obligation to avoid carelessness.",
+  "notes": []
+ }
+}

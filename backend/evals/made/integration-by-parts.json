@@ -1,0 +1,186 @@
+{
+ "quiz": {
+  "questions": [
+   {
+    "id": "Q1",
+    "text": "What is the integral of x multiplied by sin(x) with respect to x?",
+    "options": [
+     {
+      "key": "A",
+      "text": "x multiplied by (-cos(x)) minus the integral of (-cos(x)) with respect to x",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "sin(x) multiplied by the integral of x with respect to x",
+      "correct": false,
+      "misconception_id": "052acd09143f"
+     },
+     {
+      "key": "C",
+      "text": "1 multiplied by (-cos(x)) plus C",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "sin(x) multiplied by (-cos(x)) plus C",
+      "correct": false,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Integration by parts uses the formula uv minus the integral of v du, not the product of separate integrals."
+   },
+   {
+    "id": "Q2",
+    "text": "How should you evaluate the integral of x multiplied by e to the power of 2x using parts?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Choose u as x and dv as e to the power of 2x multiplied by dx",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Choose u as e to the power of 2x and dv as x multiplied by dx",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "Differentiate both functions and add their results together",
+      "correct": false,
+      "misconception_id": "59d5db77a235"
+     },
+     {
+      "key": "D",
+      "text": "Integrate x and e to the power of 2x separately and multiply them",
+      "correct": false,
+      "misconception_id": "052acd09143f"
+     }
+    ],
+    "explanation": "Algebraic functions come before exponential functions in LIATE, so u should be the algebraic term."
+   },
+   {
+    "id": "Q3",
+    "text": "Can you use integration by parts to find the integral of any product of two functions?",
+    "options": [
+     {
+      "key": "A",
+      "text": "No, because the formula only applies when the residual integral is simpler",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Yes, by integrating the first function and multiplying by the integral of the second",
+      "correct": false,
+      "misconception_id": "052acd09143f"
+     },
+     {
+      "key": "C",
+      "text": "No, unless the first term in the expression is chosen as u",
+      "correct": false,
+      "misconception_id": "41e0548a97ef"
+     },
+     {
+      "key": "D",
+      "text": "Yes, because integration by parts reverses the product rule",
+      "correct": false,
+      "misconception_id": "59d5db77a235"
+     }
+    ],
+    "explanation": "Integration by parts is a strategic method, not a universal guarantee for all products."
+   },
+   {
+    "id": "Q4",
+    "text": "When finding the integral of cos(x) multiplied by x, what is the best first step?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Multiply the integral of cos(x) by the integral of x",
+      "correct": false,
+      "misconception_id": "052acd09143f"
+     },
+     {
+      "key": "B",
+      "text": "Assume integration applies directly since products work like derivatives",
+      "correct": false,
+      "misconception_id": "59d5db77a235"
+     },
+     {
+      "key": "C",
+      "text": "Set u as cos(x) because it is written first in the integrand",
+      "correct": false,
+      "misconception_id": "41e0548a97ef"
+     },
+     {
+      "key": "D",
+      "text": "Set u as x because algebraic terms have higher priority than trigonometric terms",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "The LIATE priority rule places algebraic terms above trigonometric terms for choosing u."
+   },
+   {
+    "id": "Q5",
+    "text": "Why does the integral of x multiplied by cos(x) not equal the integral of x times the integral of cos(x)?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Because integration is the exact inverse of multiplication",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Because the first term must always be assigned to dv instead of u",
+      "correct": false,
+      "misconception_id": "41e0548a97ef"
+     },
+     {
+      "key": "C",
+      "text": "Because the product rule for derivatives produces a sum of two distinct terms",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "Because you forgot to include the constant of integration",
+      "correct": false,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Integration fails for products because the product rule derivative expands into a sum."
+   }
+  ],
+  "misconceptions": [
+   {
+    "id": "052acd09143f",
+    "text": "The integral of a product is the product of the integrals.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "59d5db77a235",
+    "text": "Integration by parts is simply the inverse of the product rule for differentiation, so I can use it to integrate any product of two functions.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "41e0548a97ef",
+    "text": "I should always choose the first term in the expression as 'u' and the second term as 'dv'.",
+    "heading": "",
+    "excerpt": ""
+   }
+  ],
+  "warnings": []
+ },
+ "worksheet": {
+  "content": "# Integration by Parts Practice Worksheet\n\n## Remembering Facts and Formulas\n\n1. State the standard indefinite integral formula for integration by parts.\n2. List the five function categories in the exact order of the LIATE priority rule.\n3. Identify the derivative $du$ if $u = 3x^2$.\n4. Identify the antiderivative $v$ if $dv = \\cos(x) \\, dx$.\n\n## Using the Idea\n\n5. Evaluate the indefinite integral $\\int 3x e^x \\, dx$ by applying integration by parts.\n6. Evaluate the indefinite integral $\\int x \\sin(x) \\, dx$ using the integration by parts formula.\n7. Find the value of the definite integral $\\int_{0}^{1} x e^x \\, dx$ using integration by parts.\n8. Determine the correct choice for $u$ when evaluating $\\int x^3 \\ln(x) \\, dx$ using the LIATE rule.\n\n## Explaining and Judging\n\n9. Explain why you cannot correctly evaluate $\\int x e^x \\, dx$ by separately integrating $x$ and $e^x$ and multiplying the results together.\n10. Explain the error if a student solves $\\int x \\cos(x) \\, dx$ and writes only $x \\sin(x)$ as the final answer without including any further terms.\n\n## Answers\n\n1. The standard formula is $\\int u \\, dv = uv - \\int v \\, du$.\n2. The order is Logarithmic, Inverse trigonometric, Algebraic, Trigonometric, and Exponential.\n3. The derivative is $du = 6x \\, dx$.\n4. The antiderivative is $v = \\sin(x)$.\n5. Setting $u = 3x$ and $dv = e^x \\, dx$ gives $3x e^x - 3e^x + C$.\n6. Setting $u = x$ and $dv = \\sin(x) \\, dx$ yields $-x \\cos(x) + \\sin(x) + C$.\n7. Following the definite integration steps for $x e^x$ from $0$ to $1$ yields a final result of $1$.\n8. The correct choice is $u = \\ln(x)$ because logarithmic functions appear before algebraic functions in the LIATE priority rule.\n9. Integration is not linear with respect to multiplication, meaning the derivative of a product produces a sum of two terms rather than a simple product of individual derivatives.\n10. The student omitted the required residual integral $\\int v \\, du$, which ignores half of the mathematical theorem.",
+  "notes": []
+ }
+}

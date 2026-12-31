@@ -1,0 +1,186 @@
+{
+ "quiz": {
+  "questions": [
+   {
+    "id": "Q1",
+    "text": "Imagine a world in 1914 without the secret alliances, arms races, and colonies. What would likely happen after the archduke was killed?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Every country would fight because they always hated each other.",
+      "correct": false,
+      "misconception_id": "f7c0ce7913e0"
+     },
+     {
+      "key": "B",
+      "text": "A world war would still happen because of the murder.",
+      "correct": false,
+      "misconception_id": "2157b27baa57"
+     },
+     {
+      "key": "C",
+      "text": "Germany would still attack the whole world for power.",
+      "correct": false,
+      "misconception_id": "56da7ceaeb4e"
+     },
+     {
+      "key": "D",
+      "text": "It would stay a small local fight.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Without long-term tensions like alliances and militarism, the assassination would not have escalated into a global war."
+   },
+   {
+    "id": "Q2",
+    "text": "Why did a single murder in Sarajevo turn into a massive world war across Europe?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Long-term tensions and alliances made the region ready to explode.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "The murder was the only reason the war started.",
+      "correct": false,
+      "misconception_id": "2157b27baa57"
+     },
+     {
+      "key": "C",
+      "text": "Germany wanted to conquer every country on earth.",
+      "correct": false,
+      "misconception_id": "56da7ceaeb4e"
+     },
+     {
+      "key": "D",
+      "text": "European countries had fought non-stop for centuries, making war certain.",
+      "correct": false,
+      "misconception_id": "f7c0ce7913e0"
+     }
+    ],
+    "explanation": "The assassination was just the trigger; the underlying tensions of the MAIN factors caused the wider war."
+   },
+   {
+    "id": "Q3",
+    "text": "Historians debate the main reasons for the 1914 war. Which statement best describes the root causes?",
+    "options": [
+     {
+      "key": "A",
+      "text": "The archduke's death was the sole reason nations fought.",
+      "correct": false,
+      "misconception_id": "2157b27baa57"
+     },
+     {
+      "key": "B",
+      "text": "Germany planned to take over the entire planet.",
+      "correct": false,
+      "misconception_id": "56da7ceaeb4e"
+     },
+     {
+      "key": "C",
+      "text": "Centuries of endless warfare meant fighting was completely unavoidable.",
+      "correct": false,
+      "misconception_id": "f7c0ce7913e0"
+     },
+     {
+      "key": "D",
+      "text": "Years of military build-up, empires, and alliances created a powder keg.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "The MAIN factors created a fragile environment where a crisis could easily turn into a world war."
+   },
+   {
+    "id": "Q4",
+    "text": "If the leaders in 1914 had chosen peace during the July Crisis, could the war have been avoided?",
+    "options": [
+     {
+      "key": "A",
+      "text": "No, because the murder of the archduke forced a world war.",
+      "correct": false,
+      "misconception_id": "2157b27baa57"
+     },
+     {
+      "key": "B",
+      "text": "No, because European countries were trapped in centuries of fighting.",
+      "correct": false,
+      "misconception_id": "f7c0ce7913e0"
+     },
+     {
+      "key": "C",
+      "text": "No, because Germany was determined to conquer the globe.",
+      "correct": false,
+      "misconception_id": "56da7ceaeb4e"
+     },
+     {
+      "key": "D",
+      "text": "Yes, leaders had choices and war was not guaranteed.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Alliances were porous and leaders made choices, meaning war was not an absolute certainty."
+   },
+   {
+    "id": "Q5",
+    "text": "Why do historians look at militarism and imperialism when studying the start of the war?",
+    "options": [
+     {
+      "key": "A",
+      "text": "They prove that the archduke's death caused the whole conflict.",
+      "correct": false,
+      "misconception_id": "2157b27baa57"
+     },
+     {
+      "key": "B",
+      "text": "They show that war was bound to happen after centuries of hatred.",
+      "correct": false,
+      "misconception_id": "f7c0ce7913e0"
+     },
+     {
+      "key": "C",
+      "text": "They show Germany's master plan to conquer the world.",
+      "correct": false,
+      "misconception_id": "56da7ceaeb4e"
+     },
+     {
+      "key": "D",
+      "text": "They built up long-term pressure between rival nations.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Militarism and imperialism are long-term structural causes that created high tension before 1914."
+   }
+  ],
+  "misconceptions": [
+   {
+    "id": "2157b27baa57",
+    "text": "The assassination of Archduke Franz Ferdinand was the only reason the First World War started.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "56da7ceaeb4e",
+    "text": "Germany is solely responsible for starting the war because they wanted to conquer the whole world.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "f7c0ce7913e0",
+    "text": "The war was inevitable because European countries had always been fighting each other for centuries.",
+    "heading": "",
+    "excerpt": ""
+   }
+  ],
+  "warnings": []
+ },
+ "worksheet": {
+  "content": "# Causes of the First World War: Practice Worksheet\n\n## Remembering the Facts\n\n1. State the exact date when Archduke Franz Ferdinand was assassinated.\n\n2. Identify which word in the acronym MAIN stands for the intense devotion to one's own country and desire for self-rule.\n\n3. Name the three countries that made up the Triple Entente.\n\n## Using the Ideas\n\n4. If a country prioritizes military solutions over diplomacy and builds up its armed forces during an arms race, name the long-term cause this represents.\n\n5. Suppose two countries compete fiercely to take over foreign territories in Africa and Asia to secure resources like coal and rubber. Identify this long-term cause.\n\n6. Imagine a group in a multi-ethnic empire desires self-rule and wants to redraw borders based on shared ethnicity rather than existing boundaries. Explain which MAIN factor describes this situation.\n\n7. Consider a situation where a nation makes an agreement to provide support to another country during a conflict. Name this long-term category.\n\n## Explaining and Judging\n\n8. Explain the difference between a long-term underlying cause and a short-term trigger using the lesson's forest fire analogy.\n\n9. Weigh whether the assassination alone or the long-term MAIN factors were more responsible for the outbreak of a global war, based on the lesson.\n\n## Answers\n\n1. Archduke Franz Ferdinand was assassinated on June 28, 1914, because the lesson states this date for the event in Sarajevo.\n2. The letter N in MAIN stands for Nationalism, which the lesson defines as an intense devotion to one's own country and a desire for self-rule.\n3. The Triple Entente linked Britain, France, and Russia, as stated in the lesson.\n4. This represents Militarism, because the lesson defines it as prioritizing military solutions and building up armed forces in an arms race.\n5. This represents Imperialism, because the lesson describes it as a policy of extending power by taking over foreign territories and competing for colonies and resources.\n6. This represents Nationalism, because the lesson states it involves a desire for self-rule and redrawing European borders based on shared ethnicity.\n7. This represents Alliances, because the lesson defines them as agreements between nations to provide support, often military, during a conflict.\n8. An underlying cause is like the dry, drought-stricken wood of a forest that creates the dangerous conditions, while a trigger is like the single dropped match that makes those conditions explode into a massive fire.\n9. Historians argue that the long-term MAIN factors were more responsible because they created a fragile, volatile system where a single event could escalate into a global war, whereas the assassination was merely the final spark.",
+  "notes": []
+ }
+}

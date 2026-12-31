@@ -1,0 +1,186 @@
+{
+ "quiz": {
+  "questions": [
+   {
+    "id": "Q1",
+    "text": "A population of lizards moves onto dark volcanic rock. How do the lizards develop dark skin?",
+    "options": [
+     {
+      "key": "A",
+      "text": "The hot volcanic rock triggers physical changes in every lizard's DNA.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Lizards grow darker skin during their lives because they need it to hide.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "The entire species gradually darkens its skin together to match the rock.",
+      "correct": false,
+      "misconception_id": "a4d8167abaa0"
+     },
+     {
+      "key": "D",
+      "text": "Lizards with darker skin are more likely to survive and reproduce.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Natural selection works by filtering existing traits. Darker lizards survive better and pass on their traits, changing the population over time."
+   },
+   {
+    "id": "Q2",
+    "text": "Why do cave-dwelling fish populations often lose their eyesight over many generations?",
+    "options": [
+     {
+      "key": "A",
+      "text": "The fish species stops using its eyes, so the whole group slowly loses them.",
+      "correct": false,
+      "misconception_id": "a4d8167abaa0"
+     },
+     {
+      "key": "B",
+      "text": "The fish develop blindness because they need to adapt to the dark environment.",
+      "correct": false,
+      "misconception_id": "2ac13749bb49"
+     },
+     {
+      "key": "C",
+      "text": "Individual fish shrink their eyes during their lifetimes because they live in total darkness.",
+      "correct": false,
+      "misconception_id": "006ac118cd2c"
+     },
+     {
+      "key": "D",
+      "text": "Fish with smaller eyes use less energy, giving them a survival advantage in dark caves.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Traits that offer an advantage or no disadvantage in a specific environment become more common because individuals with those traits leave more offspring."
+   },
+   {
+    "id": "Q3",
+    "text": "A sudden winter freeze hits an island. How does the bird population survive the harsh cold?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Birds with thicker feathers survive better and have more offspring than others.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Every bird grows thicker feathers during the freeze to handle the low temperatures.",
+      "correct": false,
+      "misconception_id": "006ac118cd2c"
+     },
+     {
+      "key": "C",
+      "text": "The bird species senses the freezing weather and changes its overall traits.",
+      "correct": false,
+      "misconception_id": "a4d8167abaa0"
+     },
+     {
+      "key": "D",
+      "text": "Birds develop thicker feathers instantly because they need them to stay warm.",
+      "correct": false,
+      "misconception_id": "2ac13749bb49"
+     }
+    ],
+    "explanation": "Natural selection is a sorting process that acts on pre-existing variations, favoring individuals that happen to be suited for the sudden change."
+   },
+   {
+    "id": "Q4",
+    "text": "How do plants in a dry desert develop deep roots over many generations?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Plants grow longer roots because they desperately need water to stay alive.",
+      "correct": false,
+      "misconception_id": "2ac13749bb49"
+     },
+     {
+      "key": "B",
+      "text": "The plant species senses the lack of rain and redesigns its root system.",
+      "correct": false,
+      "misconception_id": "a4d8167abaa0"
+     },
+     {
+      "key": "C",
+      "text": "Individual plants stretch their roots deeper into the dry soil to reach hidden water.",
+      "correct": false,
+      "misconception_id": "006ac118cd2c"
+     },
+     {
+      "key": "D",
+      "text": "Plants born with deeper roots find more water and leave more seeds behind.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Plants do not actively change their roots. Instead, those that inherit genes for deeper roots survive dry spells and reproduce."
+   },
+   {
+    "id": "Q5",
+    "text": "Why do mice living in sandy deserts tend to have light-colored fur?",
+    "options": [
+     {
+      "key": "A",
+      "text": "The mice population alters its fur color together to match the bright desert sand.",
+      "correct": false,
+      "misconception_id": "a4d8167abaa0"
+     },
+     {
+      "key": "B",
+      "text": "Each mouse changes its fur color during its lifetime to hide from hungry predators.",
+      "correct": false,
+      "misconception_id": "006ac118cd2c"
+     },
+     {
+      "key": "C",
+      "text": "Predators easily spot and eat dark mice, leaving light mice to reproduce.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "Mice turn light-colored to blend in with the sand so predators cannot see them.",
+      "correct": false,
+      "misconception_id": "2ac13749bb49"
+     }
+    ],
+    "explanation": "The environment acts as a filter by removing individuals with traits that make them visible to predators, leaving camouflaged mice to reproduce."
+   }
+  ],
+  "misconceptions": [
+   {
+    "id": "2ac13749bb49",
+    "text": "Organisms evolve adaptations because they need them to survive in their environment.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "006ac118cd2c",
+    "text": "Natural selection is a process where individuals change their traits during their lifetime to better fit their environment.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "a4d8167abaa0",
+    "text": "Natural selection acts on an entire species as a whole, rather than on the variation existing between individual organisms within a population.",
+    "heading": "",
+    "excerpt": ""
+   }
+  ],
+  "warnings": []
+ },
+ "worksheet": {
+  "content": "# Natural Selection Practice Tasks\n\n## Remembering\n1. Define the term genotype using the lesson text.\n2. What does biological fitness mean according to the lesson?\n3. How is evolution defined in terms of genetic variants?\n\n## Using the idea\n4. A population of fish lives in a shallow pond with pale sandy bottoms. Some fish are light-colored and some are dark-colored. Wading birds eat the fish they can easily spot against the sand. Explain what happens to the population over generations.\n5. In a population of mice living in a rocky area, some individuals have thin fur and others have thick fur. A sudden volcanic eruption causes the ground temperature to rise significantly for a long time. Describe how natural selection acts in this scenario.\n6. A group of insects is sprayed with a new pesticide. Explain why the pesticide does not cause the insects to actively develop a resistance gene.\n\n## Explaining or judging\n7. Explain why an individual organism cannot evolve during its own lifetime.\n8. Judge this statement: \"The strongest animal in a wolf pack always has the highest fitness.\"\n\n## Answers\n\n1. The genotype is the set of genes an organism carries.\n2. Biological fitness refers only to reproductive success, which is the ability to pass genes to the next generation.\n3. Evolution is the change in the frequency of genetic variants within a population over time.\n4. The birds catch the dark-colored fish more easily against the pale sand, leaving the light-colored fish to survive and reproduce, which increases the frequency of the light-colored trait in the next generation.\n5. The environment acts as a filter, and individuals with traits better suited to the new temperature are more likely to survive and leave offspring.\n6. Natural selection is not a goal-oriented process, and organisms cannot alter their own DNA or invent traits because they need them to survive.\n7. An individual's genotype remains constant throughout its life, and evolution is defined as the change in heritable characteristics of a biological population over successive generations rather than the development of an individual.\n8. This statement is incorrect because fitness refers strictly to reproductive success and the number of offspring left behind, not physical strength or dominance.",
+  "notes": []
+ }
+}

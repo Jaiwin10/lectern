@@ -1,0 +1,195 @@
+{
+ "quiz": {
+  "questions": [
+   {
+    "id": "Q1",
+    "text": "An engineering team receives an unsorted log file of one million timestamped events. Can they run a binary search directly to find a specific event?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Yes, because binary search can find elements in any collection of data.",
+      "correct": false,
+      "misconception_id": "78c638dd16aa"
+     },
+     {
+      "key": "B",
+      "text": "Yes, because binary search automatically sorts the input data before searching.",
+      "correct": false,
+      "misconception_id": "78c638dd16aa"
+     },
+     {
+      "key": "C",
+      "text": "No, because binary search requires sorted data to eliminate halves safely.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "No, because linear search is always required for timestamped log files.",
+      "correct": false,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Binary search requires the input collection to be sorted beforehand. Without order, pointer updates discard valid halves incorrectly."
+   },
+   {
+    "id": "Q2",
+    "text": "You must search for a user ID in a small, completely unsorted array of five elements. Which search method is appropriate?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Linear search, because binary search requires sorted data to function correctly.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Linear search, because binary search only works on arrays with over one million items.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "Binary search, because it is always faster than linear search on any array.",
+      "correct": false,
+      "misconception_id": "7eb3ebecd1fa"
+     },
+     {
+      "key": "D",
+      "text": "Binary search, because it automatically sorts small arrays before searching.",
+      "correct": false,
+      "misconception_id": "78c638dd16aa"
+     }
+    ],
+    "explanation": "Linear search works on unsorted lists because it inspects every item. Binary search fails on unsorted data regardless of array size."
+   },
+   {
+    "id": "Q3",
+    "text": "When writing binary search in a language with fixed-width integers, why do safe implementations calculate mid as low + (high - low) / 2?",
+    "options": [
+     {
+      "key": "A",
+      "text": "To make binary search faster than linear search on unsorted collections.",
+      "correct": false,
+      "misconception_id": "7eb3ebecd1fa"
+     },
+     {
+      "key": "B",
+      "text": "To prevent integer overflow that occurs when adding low and high directly.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "To make the algorithm sort the input array automatically during execution.",
+      "correct": false,
+      "misconception_id": "78c638dd16aa"
+     },
+     {
+      "key": "D",
+      "text": "To ensure the midpoint calculation uses (low + high) / 2 for better performance.",
+      "correct": false,
+      "misconception_id": "871f081964f1"
+     }
+    ],
+    "explanation": "Adding low and high directly can exceed the maximum integer limit in fixed-width systems. Subtracting first avoids this overflow hazard."
+   },
+   {
+    "id": "Q4",
+    "text": "A developer writes a binary search function for an unsorted product list to gain maximum speed. What will happen?",
+    "options": [
+     {
+      "key": "A",
+      "text": "The search will still be faster than linear search because binary search is always faster.",
+      "correct": false,
+      "misconception_id": "7eb3ebecd1fa"
+     },
+     {
+      "key": "B",
+      "text": "The algorithm will fail to find the correct target because the data is unsorted.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "The program will crash due to an integer overflow during the midpoint calculation.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "The search will succeed because binary search works on any collection of data.",
+      "correct": false,
+      "misconception_id": "78c638dd16aa"
+     }
+    ],
+    "explanation": "Binary search relies on sorted order to determine which half to discard. On unsorted data, it will discard valid halves and fail."
+   },
+   {
+    "id": "Q5",
+    "text": "You are reviewing a peer's binary search implementation for a massive dataset. Which midpoint formula should you flag as risky?",
+    "options": [
+     {
+      "key": "A",
+      "text": "mid = high - (high - low) / 2",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "mid = (low + high) / 2",
+      "correct": false,
+      "misconception_id": "871f081964f1"
+     },
+     {
+      "key": "C",
+      "text": "mid = low + (high - low) // 2",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "mid = low + (high - low) / 2",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "The formula (low + high) / 2 can cause integer overflow in large datasets when the sum exceeds the maximum integer limit."
+   }
+  ],
+  "misconceptions": [
+   {
+    "id": "78c638dd16aa",
+    "text": "Binary search can be used to find an element in any collection of data regardless of how it is organized.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "7eb3ebecd1fa",
+    "text": "Binary search is always faster than linear search, even when the input data is unsorted.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "871f081964f1",
+    "text": "The midpoint calculation in binary search should always be (low + high) / 2, ignoring potential integer overflow issues.",
+    "heading": "",
+    "excerpt": ""
+   }
+  ],
+  "warnings": [
+   {
+    "question_id": "Q5",
+    "note": "The key says D, but a second check found the answer to be B. The formula (low + high) / 2 is the known cause of the integer overflow bug when dealing with large datasets."
+   },
+   {
+    "question_id": "Q5",
+    "note": "Option B may not show the misunderstanding it's linked to."
+   }
+  ]
+ },
+ "worksheet": {
+  "content": "# Binary Search Practice Worksheet\n\n## Remembering Facts\n1. What alternative names exist for binary search in computer science?\n2. What absolute condition must be met by an input array for binary search to function correctly?\n3. What value does the binary search function return if the target is absent from the array?\n4. Why is the middle index calculated as `mid = low + (high - low) // 2` instead of `(low + high) // 2` in safe implementations?\n\n## Using the Idea\n5. Trace the first iteration of a binary search for the target value `15` in the sorted array `[4, 8, 15, 16, 23, 42]`, stating the values of `low`, `high`, and `mid`.\n6. Consider an array of 512 elements. What is the maximum number of comparisons binary search will perform to find an item?\n7. Write out the loop condition used in the Python implementation of binary search to keep the search active.\n\n## Explaining and Judging\n8. Why does binary search fail when applied to an unsorted array like `[42, 4, 23, 8, 15]`?\n9. Can binary search be applied efficiently to a linked list containing one million sorted integers? Explain why or why not.\n10. If you double the size of a telephone directory from one million names to two million names, how many extra guesses does the halving strategy require in the worst case?\n\n## Answers\n\n1. Binary search is also known as half-interval search, logarithmic search, or binary chop.\n2. The input array must be sorted in a specific order, such as ascending numerical or alphabetical order.\n3. The function returns `-1` if the target value is not present.\n4. Safe implementations use this formula to prevent integer overflow if `low + high` exceeds the maximum integer limit in languages using signed 32-bit integers.\n5. With `low = 0` and `high = 5`, `mid = 0 + (5 - 0) // 2 = 2`, which holds the target value `15`.\n6. Binary search will perform at most 9 comparisons, because $\\log_2(512) = 9$.\n7. The loop condition is `while low <= high:`.\n8. In an unsorted array, values have no predictable relationship to their position, so eliminating a half is arbitrary and incorrect.\n9. No, because linked lists do not provide random access to elements by index, requiring sequential traversal that destroys $O(\\log n)$ efficiency.\n10. Doubling the size only adds one more comparison because the search space is halved at each step.",
+  "notes": []
+ }
+}

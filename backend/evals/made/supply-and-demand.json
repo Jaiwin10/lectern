@@ -1,0 +1,186 @@
+{
+ "quiz": {
+  "questions": [
+   {
+    "id": "Q1",
+    "text": "The price of apples increases from two dollars to three dollars. What happens on the supply graph?",
+    "options": [
+     {
+      "key": "A",
+      "text": "The entire supply curve shifts to the right.",
+      "correct": false,
+      "misconception_id": "479d2bd8c5dc"
+     },
+     {
+      "key": "B",
+      "text": "There is a movement upward along the existing supply curve.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "The entire supply curve shifts to the left.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "The supply curve disappears until a new price is set.",
+      "correct": false,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "A change in a good's own price causes a movement along the curve, not a shift of the entire curve."
+   },
+   {
+    "id": "Q2",
+    "text": "More people want to buy bicycles after a new bike path opens. What happens next in the market?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Supply shifts left because manufacturers cannot keep up with the buyers.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "The price rises, causing a movement along the existing supply curve.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "Demand shifts back to the left immediately to restore the old price.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "The price rises, and then supply shifts right to meet the new demand.",
+      "correct": false,
+      "misconception_id": "425ef13b5b0b"
+     }
+    ],
+    "explanation": "Higher demand raises the price, which causes producers to increase the quantity supplied along the same curve."
+   },
+   {
+    "id": "Q3",
+    "text": "A factory builds a very unpopular toy that nobody wants to buy, even though production was expensive. What will determine the market price?",
+    "options": [
+     {
+      "key": "A",
+      "text": "The high cost of production because sellers must recover their expenses.",
+      "correct": false,
+      "misconception_id": "676a1c905287"
+     },
+     {
+      "key": "B",
+      "text": "What consumers are willing to pay, resulting in a low price despite high costs.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "The government because it regulates all retail prices.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "The average price of all other toys in the store.",
+      "correct": false,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Price is determined by supply and demand interactions, not just production costs."
+   },
+   {
+    "id": "Q4",
+    "text": "A sudden storm damages half the orange crops. How does this affect the orange market?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Prices stay the same because production costs did not change.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "B",
+      "text": "Demand shifts right because oranges are now rarer.",
+      "correct": false,
+      "misconception_id": null
+     },
+     {
+      "key": "C",
+      "text": "The supply curve shifts left, increasing the market price.",
+      "correct": true,
+      "misconception_id": null
+     },
+     {
+      "key": "D",
+      "text": "The supply curve shifts right along the same price line.",
+      "correct": false,
+      "misconception_id": "479d2bd8c5dc"
+     }
+    ],
+    "explanation": "A natural disaster reduces supply, shifting the curve left and raising the price."
+   },
+   {
+    "id": "Q5",
+    "text": "Why do ticket prices for a popular concert rise rapidly when many fans try to buy them?",
+    "options": [
+     {
+      "key": "A",
+      "text": "Sellers automatically shift their supply curves right to match the new fans.",
+      "correct": false,
+      "misconception_id": "425ef13b5b0b"
+     },
+     {
+      "key": "B",
+      "text": "Higher production costs force the band to charge more for the venue.",
+      "correct": false,
+      "misconception_id": "676a1c905287"
+     },
+     {
+      "key": "C",
+      "text": "A change in the ticket price shifts the supply curve along the axis.",
+      "correct": false,
+      "misconception_id": "479d2bd8c5dc"
+     },
+     {
+      "key": "D",
+      "text": "Buyers compete for a limited supply, bidding the price upward.",
+      "correct": true,
+      "misconception_id": null
+     }
+    ],
+    "explanation": "Excess demand creates competition among buyers, which bids up the market price."
+   }
+  ],
+  "misconceptions": [
+   {
+    "id": "479d2bd8c5dc",
+    "text": "A shift in the supply curve is the same thing as a change in the quantity supplied along the same curve.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "425ef13b5b0b",
+    "text": "When demand increases, the price rises, which then causes supply to shift to the right to meet the new demand.",
+    "heading": "",
+    "excerpt": ""
+   },
+   {
+    "id": "676a1c905287",
+    "text": "Price is determined solely by the cost of production, regardless of what consumers are willing to pay.",
+    "heading": "",
+    "excerpt": ""
+   }
+  ],
+  "warnings": []
+ },
+ "worksheet": {
+  "content": "# Supply and Demand Practice Worksheet\n\n## Remembering Definitions\n\n1. Define economic equilibrium.\n2. State what the vertical and horizontal axes represent on a market equilibrium graph.\n3. Describe what happens to the supply curve when production technology improves.\n\n## Using the Idea\n\n4. Suppose a severe freeze damages orange crops and increases the cost of production. Predict whether the supply curve shifts left or right.\n5. Imagine a popular medical journal publishes a study claiming eating apples improves memory, increasing consumer desire for apples at every price point. Identify which curve shifts and in what direction.\n6. If a local government sets a price ceiling on rental apartments that prevents the price from rising to the equilibrium level, state what market condition persists.\n7. Determine whether a change in the price of a good itself causes a movement along a demand curve or a shift of the entire curve.\n\n## Explaining and Judging\n\n8. Explain why sellers lower their prices when the market experiences excess supply or a glut.\n9. Explain why a government-mandated minimum wage set above the market-clearing price creates a surplus of labor.\n10. Judge whether the market equilibrium model works best in perfectly competitive markets or in markets managed by central planning.\n\n## Answers\n\n1. Economic equilibrium is a condition where the amount of a good that buyers want to purchase matches the amount that sellers are willing to provide.\n2. The vertical axis shows price and the horizontal axis shows quantity.\n3. Better technology shifts the supply curve outward or to the right because producers can offer more at every price.\n4. The supply curve shifts to the left because the freeze increases the cost for farmers to produce the same amount.\n5. The demand curve shifts to the right because consumer tastes change to increase the quantity demanded at every price point.\n6. A persistent shortage of goods or housing remains because the price cannot rise to reach the equilibrium level.\n7. A change in the price of the good itself causes a movement along the demand curve rather than a shift of the entire curve.\n8. Sellers lower prices to attract buyers and clear their extra stock, causing buyers to purchase more.\n9. A minimum wage set above the market-clearing price creates a surplus of labor because more people want to work at that wage than employers are willing to hire, which we identify as unemployment.\n10. The model works best in perfectly competitive markets where many buyers and sellers interact, rather than in central planning where authorities struggle to set prices correctly.",
+  "notes": []
+ }
+}
