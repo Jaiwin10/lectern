@@ -4,9 +4,22 @@ Lectern uses free models from Google that can't be retrained: in December 2026, 
 
 Settings were chosen on one half of the data and measured on the other half, except where a table says so.
 
+## Knowing which subject a topic is for
+
+"Entropy" is one lesson in physics and another in information theory. Lectern asks only when a single word names several different lessons. An AI assistant wrote 114 topics for this. The question was improved on the first 90. On the last 24, which weren't used for that:
+
+| Topics | Right |
+|---|---|
+| Belongs to several subjects, so Lectern should ask | 10 of 12 |
+| One subject, or the teacher already named it, so it shouldn't | 8 of 12 |
+
+The wrong questions were about *Macbeth*, monopoly, apartheid and haiku. Pressing the button again goes on without an answer, so a wrong question costs one press. The answer takes about a second. If the model is busy, Lectern doesn't ask. Run it with `python -m evals.subjects fresh`.
+
+**Textbooks.** OpenStax's search finds only paragraphs that hold every word of a question, and its best matches were pages of key terms and review questions. Six of nine test questions found nothing. Now a long question is shortened word by word until something is found, pages that only list are left out, and a chapter named after the topic comes first. All of 11 test questions then found a chapter, though for two of them (the 10 percent rule in ecology, and the causes of the First World War) it wasn't a good one. The model that judges sources leaves those out.
+
 ## Finding evidence
 
-**Cutting a long page to an excerpt.** Articles average about 30,000 characters. The model that judges sources reads 1,400 of them, and the writer 3,500. If the answer isn't in the excerpt, the lesson can't use it. 936 questions on 24 unseen SQuAD articles:
+**Cutting a long page to an excerpt.** Articles average about 30,000 characters. The model that judges sources reads 1,400 of them. The writer read 3,500 when this was measured, and reads 5,000 now. If the answer isn't in the excerpt, the lesson can't use it. 936 questions on 24 unseen SQuAD articles:
 
 | Excerpt | Questions sharing it | Answer kept, before | Now |
 |---|---|---|---|

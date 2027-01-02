@@ -19,6 +19,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.utils import ImageReader
 from reportlab.platypus import Flowable
 
+from . import figure_art, figures
 from .pdf_para import Para, line_of_text, mirrored, text_width
 from .pdf_text import BOLD, SANS, fonts, tidy
 
@@ -438,7 +439,10 @@ def read_sequence(source: str) -> Sequence | None:
 
 
 def diagram(source: str) -> Flowable | None:
-    """A Mermaid diagram Lectern can draw itself, or None."""
+    """A figure, or a Mermaid diagram Lectern can draw itself. None if it can't."""
+    if source.lstrip().startswith("{"):
+        figure = figures.parse(source)
+        return None if figure is None else diagram(figures.mermaid(figure)) if figure["type"] == "flow" else figure_art.art(figure)
     source = re.sub(r"^---\n.*?\n---\n", "", source.strip(), flags=re.S)
     kind = source.split(None, 1)[0] if source else ""
     try:
@@ -457,6 +461,9 @@ def diagram(source: str) -> Flowable | None:
 
 def diagram_lines(source: str) -> list[str]:
     """The words of a diagram Lectern can't draw, so no information is lost."""
+    if source.lstrip().startswith("{"):
+        figure = figures.parse(source)
+        return [figures.heading(figure), *(line.strip() for line in figures.lines(figure))] if figure else []
     out = []
     for line in source.strip().split("\n")[1:]:
         text = _clean(re.sub(r"[-=.~]+[>x)]+|[\[\]{}()]+", " ", line))

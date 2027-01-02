@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm'
 import type { Research } from '../types'
 
 const Diagram = lazy(() => import('./Diagram'))
+const Figure = lazy(() => import('./figure/Figure'))
 type Maths = typeof import('./maths')
 
 /** Equations are the backend's rule: $$…$$, or $…$ that isn't a price such as $5. */
@@ -52,6 +53,7 @@ export function Markdown({ text, sources }: { text: string; sources: Record<stri
         pre({ children }) {
           const code = (Array.isArray(children) ? children[0] : children) as React.ReactElement<{ className?: string; children?: React.ReactNode }> | undefined
           const source = String(code?.props?.children ?? '')
+          if (code?.props?.className?.includes('language-figure')) return <Suspense fallback={null}><Figure source={source.trim()} /></Suspense>
           return code?.props?.className?.includes('language-mermaid')
             ? <Suspense fallback={<pre><code>{source}</code></pre>}><Diagram source={source.trim()} /></Suspense>
             : <pre>{children}</pre>

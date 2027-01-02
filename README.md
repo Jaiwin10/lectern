@@ -130,7 +130,9 @@ Each step stores its own result in the database. If a step fails, it shows the e
 
 ### Any subject, level and country
 
-- **Subject.** The plan picks what an expert teacher would use: equations, worked steps, code, diagrams, timelines, original documents, cases, data, experiments, debates or credited pictures.
+- **Subject.** "Normalization" is one lesson in databases and another in statistics. Type the subject with the topic, as in "normalization in DBMS". If a one-word topic belongs to several subjects, the search bar asks which one. The plan, the searches, the sources and the examples then stay inside that subject.
+- **Forms.** The plan picks what an expert teacher would use: equations, worked steps, code, timelines, original documents, cases, data, experiments, debates or credited pictures.
+- **Figures.** Two to four per lesson, designed from the text after it has been checked, and checked again by a second model. Nine kinds: graphs with sliders, charts, step-by-step processes, cycles, timelines, layers, trees, flowcharts and traces that play an algorithm frame by frame. They are interactive on screen and redrawn for the PDF, Word and PowerPoint. See `backend/app/figures.py`.
 - **Level.** Six levels described by age, not grade. Each sets the reading pace, sentence style and how much time goes to reading instead of doing.
 - **Length.** 20 to 120 minutes, and the text is measured against it.
 - **Language.** 15 languages that can be written, searched, timed and printed. More follow when all four work.
@@ -141,6 +143,7 @@ Each step stores its own result in the database. If a step fails, it shows the e
 | Source | Used for |
 |---|---|
 | **Your upload** (PDF, Word, PowerPoint, text) | First choice, cited by page. Private, and only its text is kept |
+| **OpenStax** | Peer-reviewed university textbooks in the lesson's subject, read chapter by chapter. 73 books, mostly in English |
 | **OpenAlex** | Published research. Retracted papers are excluded |
 | **ERIC** | Studies of what students misunderstand |
 | **Wikipedia**, in the lesson's language | Background and definitions |
@@ -222,6 +225,9 @@ backend/app/
   planner.py     the topic plan (plan_prompts.py)
   agent.py       the research agent
   providers.py   Wikipedia, OpenAlex, ERIC, Commons pictures
+  openstax.py    textbook chapters, chosen by subject
+  subject.py     which subject a searched topic is for
+  figures.py     designs and checks the figures; figure_art.py draws them on paper
   research.py    MDN, Tavily, books, YouTube
   documents.py   uploads and passage search (library_api.py)
   verify.py      checks every claim
@@ -270,4 +276,4 @@ See [docs/FACT_VERIFICATION.md](docs/FACT_VERIFICATION.md) for the key facts in 
 ## Acknowledgements
 
 Open-source libraries: FastAPI, Uvicorn, SQLAlchemy, Alembic, Celery, OpenCV, ReportLab, python-docx, python-pptx, pypdfium2, Pillow, httpx, python-dotenv, Python-Markdown, pytest, React, React Router, react-markdown, remark-gfm, Vite, and the Source Serif 4, IBM Plex Sans and IBM Plex Mono typefaces (via Fontsource, SIL Open Font License) and DejaVu Sans.
-Data sources: Tavily, MDN Web Docs (CC-BY-SA), Wikipedia (CC BY-SA), OpenAlex (CC0), ERIC, Wikimedia Commons (credited per picture), Google Books, Open Library, YouTube.
+Data sources: Tavily, MDN Web Docs (CC-BY-SA), Wikipedia (CC BY-SA), OpenStax (CC BY or CC BY-NC-SA, used as evidence and linked, never copied), OpenAlex (CC0), ERIC, Wikimedia Commons (credited per picture), Google Books, Open Library, YouTube.

@@ -33,7 +33,9 @@ def passages(content: str) -> list[str]:
     """Whole sections, joined while short. Long sections split between paragraphs, never inside code."""
     pieces: list[str] = []
     for heading, body in split_sections(content):
-        if re.match(r"watch next", heading, re.I):
+        lines = [line for line in body.split("\n") if line.strip()]
+        # A list of videos, whatever its heading is called in this language, holds nothing the sources could confirm.
+        if re.match(r"watch next", heading, re.I) or lines and all(re.match(r"\s*[-*+]\s.*\]\(https://(?:www\.)?youtu", line) for line in lines):
             continue
         block, size = [f"## {heading}"], 0
         for part in re.split(r"(```.*?```)|\n\s*\n", body, flags=re.S):

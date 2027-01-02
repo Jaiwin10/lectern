@@ -85,7 +85,8 @@ class Script:
             return {"needs": [{"id": n, "sources": ["K1", "K2", "K3"], "status": "full"} for n in ("N1", "N2", "N3", "N4")]}
         if "Check EVERY factual claim" in prompt:
             self.checks += 1
-            claims = [("ok", "supported", GOOD, "")] if GOOD in prompt.split("PASSAGE:")[1] else []
+            good = GOOD.split(" [")[0]  # its citation moves to the last sentence of the paragraph once it is checked
+            claims = [("ok", "supported", good, "")] if good in prompt.split("PASSAGE:")[1] else []
             if BAD in prompt.split("PASSAGE:")[1]:
                 claims.append(("gas", "incorrect", BAD, "Plants release oxygen [S1]."))
             return reply(*claims)
@@ -173,7 +174,7 @@ def test_thin_sections_are_expanded_with_code_and_equations_intact(monkeypatch):
     lesson = {**LESSON, "content": text, "minutes": 15, "plan": None, "level": ""}
     out = pipeline.expand_sections(lesson, text, pipeline.timing.of(lesson))
     assert "\\frac{1}{2}" in out and 'print("a\\n")' in out and "Keep me." in out and "Here you go" not in out
-    assert len(asked) == 2 and "about 813 words" in " ".join(asked)
+    assert len(asked) == 2 and "about 1301 words" in " ".join(asked)
     longer = "## A (10 min)\n" + "far too long " * 1500
     assert pipeline.expand_sections(lesson, text, pipeline.timing.of(lesson)) == text
 
@@ -315,3 +316,10 @@ def test_a_hook_or_recap_is_never_padded():
     plan = {"sections": [{"title": "Puzzle", "kind": "hook"}, {"title": "Why", "kind": "explain"}, {"title": "Recap", "kind": "recap"}]}
     timed = pipeline.timing.estimate("## Puzzle (4 min)\nShort.\n\n## Why (10 min)\nShort.\n\n## Recap (3 min)\nShort.", 17, plan)
     assert [s["heading"] for s in pipeline.prompts.thin_sections(timed)] == ["Why"]
+
+
+def test_a_list_of_videos_is_not_fact_checked_in_any_language():
+    videos = "\n- [Energía](https://www.youtube.com/watch?v=a), Canal: lo explica [V1]\n- [Flujo](https://www.youtube.com/watch?v=b), Otro: ejemplos [V2]\n"
+    text = f"# T\n\n## Ideas (5 min)\nLa luz da energía.\n\n## Para ver después{videos}"
+    assert verify.passages(text) == ["## Ideas (5 min)\n\nLa luz da energía."]
+    assert len(verify.passages(text + "Una frase con un dato.\n")[0]) > 60  # anything else in the section is still checked

@@ -16,7 +16,7 @@ from contextvars import copy_context
 from functools import partial
 from typing import Any
 
-from . import agent, checks, db, jobs, llm, loop_db, planner, prompts, timing, verify
+from . import agent, checks, db, figures, jobs, llm, loop_db, planner, prompts, timing, verify
 from .config import settings
 from .locale_data import mistake_label
 from .research import ResearchError
@@ -234,6 +234,7 @@ def clean_markdown(text: str) -> str:
     first_h2 = text.find("\n## ")
     if first_h2 > 0:
         head = re.sub(r"\n(?=\*\*)", "\n\n", text[:first_h2])
+        head = re.sub(r"\s*\[[SBV]\d+\]", "", head)  # the objective and what to know beforehand aren't facts from a source
         text = re.sub(r"\n{3,}", "\n\n", head) + text[first_h2:]
     return repair_diagrams(repair_tables(text))
 
@@ -284,6 +285,15 @@ def normalise_citations(text: str) -> str:
     text = re.sub(r"\[((?:[SBV]\d+)(?:\s*[,;]\s*[SBV]\d+)+)\]", split, text)
     text = re.sub(r"(\[[SBV]\d+\])(?:\s*[,;]\s*(?=\[[SBV]\d+\]))", r"\1", text)  # "[S1], [S3]" as well
     return re.sub(r"(?<=[^\s\[\](])(?=\[[SBV]\d+\])", " ", text)
+
+
+def cite_once(line: str) -> str:
+    """Within a paragraph, keep a repeated citation only where it last appears. A tag on every sentence is hard to read."""
+    parts = re.split(r"((?:\s*\[[SBV]\d+\])+)", line)
+    for i in range(1, len(parts) - 2, 2):
+        if parts[i].split() == parts[i + 2].split():
+            parts[i] = ""
+    return "".join(parts)
 
 
 def match_headings(text: str, plan: dict[str, Any]) -> str:
@@ -379,7 +389,7 @@ def _draft(lesson: dict[str, Any]) -> None:
 
     # Models often write short. Expand only the thin sections, once.
     measured = timing.of(lesson, text)
-    if measured["estimated_total"] < lesson["minutes"] * (1 - timing.SLACK) and prompts.thin_sections(measured):
+    if prompts.thin_sections(measured):
         text = expand_sections(lesson, text, measured)
     text = mark_mistakes(place_pictures(text, research.get("images") or []), lesson, [m["text"] for m in ideas])
     note = "AI draft" if not lesson["content"] else "AI draft (regenerated; earlier text kept in history)"
@@ -391,9 +401,14 @@ def _draft(lesson: dict[str, Any]) -> None:
     except llm.LLMError as exc:
         log.warning("correction pass failed, keeping the draft for review: %s", exc)
         changed = []
-    if changed:
-        db.save_content(lesson["id"], corrected, _correction_note(changed), "ai")
-        text = corrected
+    # Every sentence kept its own citation until it was checked against it.
+    tidy = "\n".join(line if line.startswith("|") else cite_once(line) for line in (corrected if changed else text).split("\n"))
+    if tidy != text:
+        db.save_content(lesson["id"], tidy, _correction_note(changed) if changed else "Repeated citations joined", "ai")
+    # Figures come last, so they are made from text that has already been checked.
+    text = figures.design(lesson, tidy)
+    if text != tidy:
+        db.save_content(lesson["id"], text, "Figures added", "ai")
     link_mistakes(lesson, text)
     # Older reviews no longer describe this text.
     db.update_lesson(lesson["id"], qc_facts=None, qc_teaching=None, qc_class=None)
@@ -558,8 +573,8 @@ def apply_issue(lesson_id: str, layer: str, issue_id: str, use_ai: bool) -> None
     if (issue.get("check") or {}).get("ok") is False:
         raise FixError(f"This repair didn't pass its fact check: {issue['check']['note']} Edit the passage by hand instead.")
     if use_ai:
-        revised = llm.complete(prompts.REVISE_SYSTEM, prompts.revise_prompt(content, issue), temperature=0.2)
-        revised = normalise_citations(clean_markdown(revised))
+        revised = llm.complete(prompts.REVISE_SYSTEM, prompts.revise_prompt(figures.hide(content), issue), temperature=0.2)
+        revised = figures.show(normalise_citations(clean_markdown(revised)), content, keep=True)
         if len(revised) < len(content) * 0.6:
             raise FixError("The AI revision came back much shorter than the lesson, so it was not applied.")
         how = "with AI"

@@ -1,0 +1,141 @@
+{
+ "about": "Topics as teachers type them. ask: Lectern should ask which subject. clear: one subject, or the teacher already said it. Written by an AI assistant. The first three sets were used to improve the question, 'fresh' wasn't.",
+ "tuning": {
+  "ask": [
+   "normalization",
+   "entropy",
+   "matrices",
+   "trees",
+   "elasticity",
+   "equilibrium",
+   "induction",
+   "networks",
+   "graphs",
+   "resistance",
+   "memory",
+   "translation",
+   "diffusion",
+   "functions",
+   "energía"
+  ],
+  "clear": [
+   "photosynthesis",
+   "the French Revolution",
+   "normalization in DBMS",
+   "entropy in information theory",
+   "binary search",
+   "Pythagoras theorem",
+   "supply and demand",
+   "recursion",
+   "negligence in tort law",
+   "class 9 physics motion",
+   "standard deviation",
+   "Hamlet",
+   "SQL joins",
+   "ciclo del agua",
+   "Newton's second law"
+  ]
+ },
+ "second": {
+  "ask": [
+   "polarization",
+   "interference",
+   "regression",
+   "stress",
+   "conjugation",
+   "morphology",
+   "kernel",
+   "pipelining",
+   "fusion",
+   "ring",
+   "momentum",
+   "scale",
+   "consideration",
+   "integration",
+   "modelos"
+  ],
+  "clear": [
+   "cell division",
+   "matrices for economics",
+   "World War 2",
+   "how vaccines work",
+   "fractions",
+   "elasticity of demand",
+   "TCP three-way handshake",
+   "present perfect tense",
+   "normalisation for statistics",
+   "stress management in psychology",
+   "plate tectonics",
+   "los verbos irregulares",
+   "quadratic equations",
+   "Ohm's law",
+   "linear regression in machine learning"
+  ]
+ },
+ "third": {
+  "ask": [
+   "waves",
+   "culture",
+   "vectors",
+   "plasma",
+   "transformation",
+   "cells",
+   "series",
+   "phase",
+   "reduction",
+   "current",
+   "base",
+   "mutation",
+   "variables",
+   "inversión",
+   "bonds"
+  ],
+  "clear": [
+   "mitosis",
+   "the Cold War",
+   "Pythagorean triples",
+   "quicksort",
+   "World trade organisation",
+   "simile and metaphor",
+   "income tax basics",
+   "vectors for game development",
+   "acids and bases",
+   "waves in physics class 10",
+   "Romeo and Juliet",
+   "CSS flexbox",
+   "human digestive system",
+   "la fotosíntesis",
+   "balance sheet"
+  ]
+ },
+ "fresh": {
+  "ask": [
+   "saturation",
+   "classification",
+   "sets",
+   "adaptation",
+   "friction",
+   "inheritance",
+   "sampling",
+   "parallelism",
+   "liquidity",
+   "nucleus",
+   "compression",
+   "structure"
+  ],
+  "clear": [
+   "cellular respiration",
+   "Macbeth",
+   "trigonometry",
+   "the water cycle",
+   "photoelectric effect",
+   "inheritance in Java",
+   "monopoly",
+   "apartheid",
+   "haiku",
+   "binary numbers",
+   "osmosis",
+   "sampling for research methods"
+  ]
+ }
+}

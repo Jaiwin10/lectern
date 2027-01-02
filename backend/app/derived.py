@@ -14,11 +14,12 @@ from typing import Any
 
 import sqlalchemy as sa
 
-from . import arithmetic, checks, db, jobs, llm
+from . import arithmetic, checks, db, figures, jobs, llm
 from .config import settings
 from .locale_data import language, level, students
-from .pipeline import clean_markdown, content_hash, normalise_citations
+from .pipeline import cite_once, clean_markdown, content_hash, normalise_citations
 from .plan_prompts import DATA_RULE
+from .prompts import VOICE
 from .schema import derived
 from .scripts import SENTENCE_END, count_words, terms
 from .timing import MINUTES, bare, split_sections
@@ -34,15 +35,17 @@ class DerivedError(jobs.JobError):
 
 SYSTEM = f"""You are an experienced teacher preparing material from a lesson that has already been fact-checked. You
 use only what the lesson says: no new facts, names, numbers, dates or claims. You may invent practice
-situations and exercise numbers, as long as every answer follows from the lesson. No hype, no emojis,
-no exclamation marks. {DATA_RULE}"""
+situations and exercise numbers, as long as every answer follows from the lesson.
+
+{VOICE}
+{DATA_RULE}"""
 
 COMMON = """LESSON TITLE: {title}
 OBJECTIVE: {objective}
 STUDENTS: {students}
 Write in {language}.
 
-LESSON:
+LESSON (a line such as [[FIGURE 1: ...]] stands for a figure):
 <<<LESSON
 {lesson}
 LESSON>>>
@@ -56,6 +59,7 @@ PROMPTS = {
 - Start with "## " and the word for Key words in {language}: 5 to 8 terms, each with a plain meaning.
 - Break every calculation and procedure into smaller steps, and say what is happening at each step. Don't number the steps of a story or an
   explanation.
+- Keep every line such as [[FIGURE 1: ...]] exactly as it is, alone on its line, where its figure belongs.
 - Keep all the lesson's content. It should be about as long as the lesson: shorter sentences, but more of them.
 - Group sentences into short paragraphs of 2 to 4. Don't put each sentence on its own line.
 - In activities and checks, start each task with help on its own line: "**Hint:**", a sentence starter, or a partly finished example. Don't
@@ -84,6 +88,7 @@ Return JSON only: {{"labels": {{"hint": "Hint", "answer": "Answer"}}, "sections"
 - One ## section per main idea, in the lesson's order: the idea in 2 to 4 short lines, one example, and the mistake to avoid.
 - Put comparisons in a table and keep the key equations, dates or terms.
 - End with a ## section of 5 quick questions to test yourself, with short answers under them.
+- Copy the line of the one or two most useful figures, such as [[FIGURE 1: ...]], exactly, each alone on a line beside what it shows.
 - Keep citations such as [S1]. Leave out timings, activities and anything meant for the teacher.
 Return only the Markdown.""",
     "worksheet": """Write a worksheet of 8 to 10 tasks for this lesson, on one or two pages.
@@ -107,7 +112,8 @@ For every slide:
   punctuation such as é, ñ, ü or ¿.
 - "notes": what the teacher says and asks, 40 to 120 words, with answers to listen for. On a question, say why each wrong option tempts.
 - "equation": one LaTeX equation without dollar signs, only on an "idea" slide about it. Otherwise "".
-- "diagram": copy a Mermaid diagram from the lesson exactly, only on the slide about it. Otherwise "".
+- "diagram": to show one of the lesson's figures, its marker such as [[FIGURE 1]], or a Mermaid diagram from the lesson copied exactly. Use each
+  figure once, on the slide about it, with at most 2 bullets. Otherwise "".
 - "picture": the number of a lesson picture from this list, only on the slide about it. Otherwise 0. {pictures}
 Return JSON only: {{"slides": [{{"kind": "idea", "title": "...", "bullets": ["..."], "answer": 0, "minutes": 0, "notes": "...", "equation": "", "diagram": "", "picture": 0}}]}}""",
 }
@@ -136,6 +142,8 @@ Report only these problems:
 For each give "excerpt" (the sentence, copied character-for-character from the new material), "note" (one sentence on what is wrong) and
 "fix" (the excerpt corrected in {language}, or "" to delete it).
 
+Don't report style, tone, greetings or anything else.
+
 Return JSON only: {{"problems": [{{"kind": "added", "excerpt": "...", "note": "...", "fix": "..."}}]}}
 Return an empty list if there are none."""
 
@@ -152,7 +160,7 @@ def _lesson(lesson_id: str) -> dict[str, Any]:
 def _base(lesson: dict[str, Any]) -> dict[str, Any]:
     return {
         "title": lesson["title"], "objective": lesson["objective"], "students": students(lesson),
-        "language": language(lesson)["name"], "lesson": lesson["content"], "mark": ANSWERS_MARK,
+        "language": language(lesson)["name"], "lesson": figures.hide(lesson["content"]), "mark": ANSWERS_MARK,
         "words": int(level(lesson)["wpm"] * 6),
         "headings": "\n".join(f"- {h}" for h in HEADING.findall(lesson["content"]) if not timing_optional(h)),
         "pictures": " ".join(f"{i}: {p['caption']}." for i, p in enumerate(pictures(lesson), 1)) or "(This lesson has none.)",
@@ -191,6 +199,7 @@ def make(lesson_id: str, kind: str) -> dict[str, Any]:
     if slides is not None:
         slides = _slides_from(text, slides)
         text = ""
+    text = figures.show(text, lesson["content"], keep=kind == "support")
     notes += [{"excerpt": "", "note": w} for w in wrong]  # rules it still breaks, for the teacher to judge
     save(lesson, kind, text, slides, notes)
     return {"kind": kind, "notes": len(notes)}
@@ -293,14 +302,6 @@ def restore_headings(text: str, lesson: dict[str, Any]) -> str:
 _ITEM = re.compile(r"\s*(?:[-*+]|\d+[.)]|\||>|#|!\[|\*\*[^*]+:\*\*)")
 
 
-def _thin(text: str) -> str:
-    parts = re.split(r"((?:\s*\[[SBV]\d+\])+)", text)
-    for i in range(1, len(parts) - 2, 2):
-        if parts[i].split() == parts[i + 2].split():
-            parts[i] = ""
-    return "".join(parts)
-
-
 def thin_citations(text: str) -> str:
     """Join sentences that were put on separate lines, and within a paragraph or list item keep a repeated
     citation only where it last appears. A tag on every sentence is hard to read."""
@@ -310,7 +311,7 @@ def thin_citations(text: str) -> str:
     def close() -> None:
         # Paragraphs of up to four sentences: a wall of joined lines would be no easier to read.
         for i in range(0, len(prose), 4):
-            out.extend([_thin(" ".join(prose[i:i + 4])), ""] if i + 4 < len(prose) else [_thin(" ".join(prose[i:i + 4]))])
+            out.extend([cite_once(" ".join(prose[i:i + 4])), ""] if i + 4 < len(prose) else [cite_once(" ".join(prose[i:i + 4]))])
         prose.clear()
 
     code = False
@@ -318,7 +319,7 @@ def thin_citations(text: str) -> str:
         fence = line.lstrip().startswith("```")
         if fence or code or not line.strip() or _ITEM.match(line) or line.startswith((" ", "\t", "$$")):
             close()
-            out.append(line if code or fence else _thin(line))
+            out.append(line if code or fence else cite_once(line))
             code = code != fence
         else:
             prose.append(line.strip())
@@ -465,7 +466,7 @@ def compare(lesson: dict[str, Any], kind: str, text: str) -> tuple[str, list[dic
     notes: list[dict[str, str]] = []
     try:
         data = llm.complete_json(
-            SYSTEM, COMPARE.format(lesson=lesson["content"], kind=kind, material=text, language=language(lesson)["name"]),
+            SYSTEM, COMPARE.format(lesson=figures.plain(lesson["content"]), kind=kind, material=text, language=language(lesson)["name"]),
             model=settings.qc_model, temperature=0.1, reason=True, list_key="problems",
         )
     except llm.LLMError:
@@ -508,6 +509,7 @@ def _whole(value: Any) -> int:
 
 def read_slides(data: dict[str, Any], lesson: dict[str, Any]) -> list[dict[str, Any]]:
     diagrams = {_squash(d): d.strip() for d in re.findall(r"```mermaid\s*\n(.*?)```", lesson["content"], re.S)}
+    drawn = [m.group(1) for m in figures.BLOCK.finditer(lesson["content"])]
     shown = pictures(lesson)
     out = []
     for s in data.get("slides") or []:
@@ -515,6 +517,8 @@ def read_slides(data: dict[str, Any], lesson: dict[str, Any]) -> list[dict[str, 
             continue
         kind = s.get("kind") if s.get("kind") in SLIDE_KINDS else "idea"
         bullets = [_line(b, 160) for b in s.get("bullets") or [] if str(b).strip()][:5]
+        wanted = figures.HOLD.search(str(s.get("diagram") or "") + "]]")
+        figure = drawn[int(wanted.group(1)) - 1] if wanted and 1 <= int(wanted.group(1)) <= len(drawn) else ""
         answer, number = _whole(s.get("answer")), _whole(s.get("picture"))
         if kind == "question":
             bullets = [re.sub(r"^\(?[A-Da-d1-4][.)]\s+", "", b) for b in bullets[:4]]
@@ -526,7 +530,7 @@ def read_slides(data: dict[str, Any], lesson: dict[str, Any]) -> list[dict[str, 
             "notes": re.sub(r"\s*\[[SBV]\d+\]", "", str(s.get("notes") or "")).strip()[:2000],
             "equation": str(s.get("equation") or "").strip().strip("$").strip()[:300],
             # Only a diagram or picture that is really in the lesson, so none is invented here.
-            "diagram": diagrams.get(_squash(re.sub(r"^```\w*|```$", "", str(s.get("diagram") or "").strip())), ""),
+            "diagram": figure or diagrams.get(_squash(re.sub(r"^```\w*|```$", "", str(s.get("diagram") or "").strip())), ""),
             "picture": shown[number - 1] if 1 <= number <= len(shown) else None,
         })
     if len(out) < 4:

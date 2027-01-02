@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 from .locale_data import language, students
+from . import figures
 from .prompts import source_pack
 
 DESIGNER_SYSTEM = """You are an experienced teacher and assessment designer. You know the specific wrong
@@ -177,7 +178,7 @@ def _base(lesson: dict[str, Any]) -> dict[str, str]:
     return {
         "title": lesson["title"], "objective": lesson["objective"],
         "audience": f"{students(lesson)}\nLANGUAGE: write every text students or teachers will read in {language(lesson)['name']}",
-        "lesson": lesson["content"],
+        "lesson": figures.plain(lesson["content"]),
     }
 
 

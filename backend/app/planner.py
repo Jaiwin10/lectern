@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 
-from . import checks, documents, jobs, llm, locale_data, loop_db, plan_prompts, providers
+from . import checks, documents, jobs, llm, locale_data, loop_db, openstax, plan_prompts, providers
 from .config import settings
 from .plan_prompts import FORMS, KINDS
 from .quiz import SPARE, TARGETS, _norm, really_false
@@ -159,6 +159,8 @@ def _read(data: dict[str, Any], lesson: dict[str, Any]) -> dict[str, Any]:
     matters = data.get("country_matters") is True
     watch = " ".join(str(data.get("watch_title") or "Watch next").split())[:60]
     return {
+        "subject": " ".join(str(data.get("subject") or "").split())[:80],
+        "textbooks": [b for b in dict.fromkeys(str(t).split(" ")[0] for t in data.get("textbooks") or []) if b in openstax.BOOKS][: openstax.MOST_BOOKS],
         "topic_english": " ".join(str(data.get("topic_english") or lesson["title"]).split())[:100],
         "forms": list(dict.fromkeys(f for f in data.get("forms") or [] if f in FORMS))[:4] or ["worked_steps"],
         "picture_query": " ".join(str(data.get("picture_query") or "").split())[:80],
@@ -181,7 +183,7 @@ def find_ideas(lesson: dict[str, Any], plan: dict[str, Any]) -> list[dict[str, A
     except (httpx.HTTPError, ValueError, KeyError) as exc:
         log.warning("ERIC search failed: %s", exc)
         studies = []
-    data = llm.complete_json(plan_prompts.PLANNER_SYSTEM, plan_prompts.ideas_prompt(lesson, kept, studies, need + SPARE), model=settings.qc_model, temperature=0.3)
+    data = llm.complete_json(plan_prompts.PLANNER_SYSTEM, plan_prompts.ideas_prompt(lesson, plan, kept, studies, need + SPARE), model=settings.qc_model, temperature=0.3)
     by_id = {s["id"]: s for s in studies}
     seen, used = {_norm(m["text"]) for m in kept}, []
     offered = [i for i in data.get("ideas") or [] if isinstance(i, dict)]

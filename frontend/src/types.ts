@@ -382,6 +382,7 @@ export interface NewLessonOptions {
   document_ids?: string[]
   /** Stop after the plan so the teacher can change it. Continue with `run(id, 'research')`. */
   review_plan?: boolean
+  any_subject?: boolean
   /** Material Lectern makes by itself once the lesson is checked. */
   also?: DerivedKind[]
 }

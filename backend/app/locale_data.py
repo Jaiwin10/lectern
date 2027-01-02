@@ -57,6 +57,17 @@ MISTAKE = {
 }
 
 
+# How a figure is called in its caption and in the text.
+FIGURE = {
+    "en": "Figure {n}", "es": "Figura {n}", "fr": "Figure {n}", "pt": "Figura {n}", "de": "Abbildung {n}", "it": "Figura {n}", "id": "Gambar {n}", "tr": "Şekil {n}", "vi": "Hình {n}",
+    "sw": "Mchoro {n}", "ru": "Рисунок {n}", "uk": "Рисунок {n}", "hi": "चित्र {n}", "ar": "الشكل {n}", "zh": "图{n}",
+}
+
+
+def figure_label(lesson: dict) -> str:
+    return FIGURE.get(lesson.get("language") or "en", FIGURE["en"])
+
+
 def mistake_label(lesson: dict) -> str:
     return MISTAKE.get(lesson.get("language") or "en", MISTAKE["en"])
 

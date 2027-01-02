@@ -28,6 +28,7 @@ from PIL import Image
 from reportlab.pdfgen.canvas import Canvas
 
 from .db import clean
+from . import figures
 from . import pdf_art as art
 from .export import references_md
 from .locale_data import RIGHT_TO_LEFT
@@ -304,10 +305,15 @@ class _Word:
     def code(self, node: Node) -> None:
         inner = next((k for k in node.blocks() if k.tag == "code"), node)
         text = inner.text().rstrip("\n")
-        if "language-mermaid" in inner.attrs.get("class", ""):
+        if re.search("language-(?:mermaid|figure)", inner.attrs.get("class", "")):
             drawn = diagram_png(text)
             if drawn:
-                return self._image(drawn[0], drawn[1], "; ".join(diagram_lines(text)))
+                self._image(drawn[0], drawn[1], "; ".join(diagram_lines(text)))
+                if figure := figures.parse(text) if text.lstrip().startswith("{") else None:
+                    said = self.doc.add_paragraph()
+                    self._words(said, figures.heading(figure) + ". ", True, False, False)
+                    self._words(said, figure["caption"], False, False, False)
+                return None
             for line in diagram_lines(text):
                 self.doc.add_paragraph(line, style="List Bullet")
             return None

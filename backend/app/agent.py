@@ -16,16 +16,16 @@ from typing import Any, Callable
 
 import httpx
 
-from . import jobs, llm, plan_prompts, providers, research
+from . import jobs, llm, openstax, plan_prompts, providers, research
 from .config import settings
 from .sources import domain_of, rate
 
 log = logging.getLogger("lectern.agent")
 
 MAX_ROUNDS = 3
-MAX_SOURCES = 12
-MAX_CANDIDATES = 40
-SOURCE_CHARS = 3500
+MAX_SOURCES = 14
+MAX_CANDIDATES = 48
+SOURCE_CHARS = 5000
 ENOUGH = 3  # reliable sources needed when the teacher uploaded nothing
 RELIABLE = {"high", "good"}
 STATUSES = ("full", "partial", "none")
@@ -51,6 +51,10 @@ def _tools(lesson: dict[str, Any], plan: dict[str, Any]) -> dict[str, Callable[[
     tools: dict[str, Callable[[str], list[dict[str, Any]]]] = {}
     if lesson.get("document_ids"):
         tools["Your material"] = lambda q: providers.uploads(q, lesson["document_ids"])
+    if plan.get("textbooks"):
+        # The books are in English, so a lesson in another language searches them with its English query.
+        english = {} if lang == "en" else {n["queries"][0]: n["queries"][-1] for n in plan["needs"]}
+        tools["OpenStax"] = lambda q: openstax.search(q, plan["textbooks"], english.get(q, ""))
     if settings.tavily_api_key:
         tools["Tavily"] = lambda q: providers.tavily(q, lang)
     if "code" in plan["forms"]:
@@ -107,11 +111,11 @@ def _search(tools: dict, wanted: list[tuple[dict, str]], evidence: _Evidence, no
     return new
 
 
-def _judge(lesson: dict[str, Any], needs: list[dict[str, Any]], evidence: _Evidence) -> dict[str, dict[str, Any]]:
+def _judge(lesson: dict[str, Any], plan: dict[str, Any], needs: list[dict[str, Any]], evidence: _Evidence) -> dict[str, dict[str, Any]]:
     pages = list(evidence.pages.values())
     data = llm.complete_json(
         plan_prompts.RESEARCHER_SYSTEM,
-        plan_prompts.judge_prompt(lesson, needs, [(p["key"], p["title"], p["rating"]["label"], evidence.excerpt(p, needs, 1400)) for p in pages]),
+        plan_prompts.judge_prompt(lesson, plan, needs, [(p["key"], p["title"], p["rating"]["label"], evidence.excerpt(p, needs, 1400)) for p in pages]),
         model=settings.qc_model, temperature=0.1,
     )
     keys = {p["key"] for p in pages}
@@ -144,7 +148,7 @@ def run(lesson: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any]:
             if round_no == 1 and len(notes) >= len(tools):
                 raise research.ResearchError("No source could be reached. Check your connection and retry.")
             break
-        verdicts = _judge(lesson, needs, evidence)
+        verdicts = _judge(lesson, plan, needs, evidence)
         gaps = [n for n in needs if verdicts[n["id"]]["status"] != "full"]
         trace[-1].update(covered=len(needs) - len(gaps), questions=len(needs), missing=[verdicts[n["id"]]["missing"] or n["question"] for n in gaps])
         # The judge knows what is missing, so its searches come first. The plan's spare ones are the backup.
@@ -197,9 +201,10 @@ def _result(lesson, plan, evidence, verdicts, notes, trace, asked, tools) -> dic
         coverage.append({"id": n["id"], "question": n["question"], "status": v["status"] if kept else "none", "sources": kept, "missing": v["missing"]})
 
     lang = lesson.get("language") or "en"
+    topic = lesson["title"] if lang != "en" else plan.get("topic_english") or lesson["title"]  # "normalization" alone finds other subjects
     with ThreadPoolExecutor(max_workers=3) as pool:  # none of them needs another
-        books_found = pool.submit(_extra, "Books", ([], "none"), notes, research.find_books, lesson["title"], notes, lang)
-        videos_found = pool.submit(_extra, "Videos", [], notes, research.find_videos, lesson["title"], lesson["objective"], notes, lang)
+        books_found = pool.submit(_extra, "Books", ([], "none"), notes, research.find_books, topic, notes, lang)
+        videos_found = pool.submit(_extra, "Videos", [], notes, research.find_videos, topic, lesson["objective"], notes, lang)
         seen = plan.get("picture_query") or plan.get("topic_english") or lesson["title"]
         images = _extra("Pictures", [], notes, providers.pictures, seen) if "picture" in plan["forms"] else []
         (books, book_source), videos = books_found.result(), videos_found.result()

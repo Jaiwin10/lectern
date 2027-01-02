@@ -26,6 +26,7 @@ from reportlab.platypus import (
     BaseDocTemplate, CondPageBreak, Flowable, Frame, KeepTogether, NextPageTemplate, PageBreak, PageTemplate, Paragraph, Spacer, Table,
 )
 
+from . import figures
 from . import pdf_art as art
 from . import pdf_media as media
 from .checks import cited_ids
@@ -62,6 +63,7 @@ CELL = _style("cell", 9.6, 13.2)
 CELL_HEAD = _style("cellhead", 9.6, 13.2, BOLD, white)
 CODE = _style("code", 8.6, 12.6, MONO, HexColor("#ffe9e5"), splitLongWords=1)
 NOTE = _style("note", 10.4, 15, spaceAfter=4)
+CAPTION = _style("caption", 9.6, 13.6, SANS, SOFT, spaceBefore=4, spaceAfter=14)
 RIGHTS = _style("right", 9, 12.6, colour=SOFT, alignment=TA_RIGHT)
 
 
@@ -352,7 +354,7 @@ class Setter:
                     out += inner if self.simple else [panel(inner, w)]
             elif n.tag == "pre":
                 kind = next((k.attrs.get("class", "") for k in n.blocks()), "")
-                out += self.diagram(n.text(), w) if "mermaid" in kind else [self.code(n.text(), w)]
+                out += self.diagram(n.text(), w) if "mermaid" in kind or "figure" in kind else [self.code(n.text(), w)]
             elif n.tag == "table":
                 t = self.table(n, w)
                 if t:
@@ -377,6 +379,10 @@ class Setter:
 
     def diagram(self, source: str, w: float) -> list[Flowable]:
         drawn = media.diagram(source)
+        if (figure := figures.parse(source) if source.lstrip().startswith("{") else None) and drawn is not None:
+            said = Para(f"{fonts(tidy(figures.heading(figure)) + '.', True)} {fonts(tidy(figure['caption']))}", CAPTION)
+            tall = drawn.wrap(w, 10_000)[1]
+            return [KeepTogether([drawn, said])] if tall < 560 else [panel([Para(words(line), NOTE) for line in media.diagram_lines(source)], w), said]
         if drawn is not None and drawn.wrap(w, 10_000)[1] < 560:
             return [drawn]
         rows = [Para(words(line), NOTE) for line in media.diagram_lines(source)]

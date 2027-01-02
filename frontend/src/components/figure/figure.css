@@ -1,0 +1,118 @@
+/* Figures students can work with. Everything is still readable when printed or with scripts of the page switched off. */
+.figure { margin: 34px 0 38px; padding: 26px clamp(16px, 3vw, 30px) 24px; border-radius: 28px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--tint); }
+.figure figcaption { margin-top: 20px; color: var(--ink-2); font-size: 16px; line-height: 1.5; max-width: 68ch; }
+.figure figcaption b { color: var(--ink); font-weight: 650; }
+.fig-try { display: block; margin-top: 8px; color: var(--ink); }
+.figure ol, .figure ul { list-style: none; margin: 0; padding: 0; }
+.figure li, .figure p { margin: 0; }
+.figure .diagram { margin: 0; padding: 0; box-shadow: none; }
+
+.plot > svg { display: block; width: 100%; height: auto; direction: ltr; touch-action: pan-y; }
+.plot text { font: 500 15px var(--sans); fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.plot .named { font-weight: 650; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; }
+.plot .level { stroke: #efe4e3; }
+.plot .zero { stroke: var(--ink-2); }
+.plot .look { stroke: var(--ink-2); stroke-dasharray: 2 4; }
+.plot .mark { fill: var(--ink); stroke: #fff; stroke-width: 2.5px; }
+.plot .bar { transition: opacity 0.16s; }
+.figure .fig-key { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-top: 12px; min-height: 26px; font-size: 16px; }
+.fig-key li { display: inline-flex; align-items: center; gap: 9px; }
+.fig-key b { min-width: 4ch; }
+.fig-sliders { display: flex; flex-wrap: wrap; align-items: end; gap: 16px 28px; margin-top: 18px; padding-top: 18px; border-top: 1.5px solid var(--tint); }
+.fig-sliders label { flex: 1 1 240px; display: grid; gap: 8px; font-size: 16px; }
+.fig-sliders label span { display: flex; justify-content: space-between; gap: 12px; }
+.fig-sliders input { appearance: none; width: 100%; height: 30px; margin: 0; background: none; cursor: grab; direction: ltr; }
+.fig-sliders input:active { cursor: grabbing; }
+.fig-sliders input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--red) var(--at), #f0d8d5 var(--at)); }
+.fig-sliders input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--red) var(--at), #f0d8d5 var(--at)); }
+.fig-sliders input::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; margin-top: -11px; border-radius: 50%; background: radial-gradient(120% 120% at 30% 20%, #d8404f, #9c1027 46%, #5d0615); box-shadow: var(--shine), 0 0 0 3px #fff, 0 4px 10px rgb(60 3 12 / 0.35); transition: scale 0.18s var(--out); }
+.fig-sliders input::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: radial-gradient(120% 120% at 30% 20%, #d8404f, #9c1027 46%, #5d0615); box-shadow: 0 0 0 3px #fff, 0 4px 10px rgb(60 3 12 / 0.35); }
+.fig-sliders input:active::-webkit-slider-thumb { scale: 1.14; }
+.fig-table { margin-top: 12px; font-size: 16px; }
+.fig-table summary { color: var(--red); cursor: pointer; width: max-content; }
+.fig-table table { margin-top: 10px; }
+
+.walk li { position: relative; }
+.figure .walk button { display: flex; align-items: center; gap: 16px; width: 100%; padding: 9px 0; border: 0; background: none; text-align: start; font-weight: 600; font-size: 19px; line-height: 1.25; }
+.walk i { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--tint); color: var(--red); font-style: normal; font-size: 17px; transition: background 0.2s, color 0.2s; z-index: 1; }
+.walk .past i, .walk .now i { background: radial-gradient(120% 120% at 30% 20%, #d8404f, #9c1027 46%, #5d0615); color: #fff; }
+.walk .past i { opacity: 0.55; }
+.walk .more { display: grid; grid-template-rows: 0fr; padding-inline-start: 54px; transition: grid-template-rows 0.34s var(--out); }
+.walk .more p { overflow: hidden; min-height: 0; color: var(--ink-2); max-width: 62ch; }
+.walk .now .more { grid-template-rows: 1fr; }
+.walk .now .more p { padding-bottom: 12px; }
+.fig-steps .walk li:not(:last-child)::before { content: ''; position: absolute; inset-inline-start: 18px; top: 30px; bottom: -14px; width: 2px; background: var(--tint); }
+.fig-timeline .walk li { border-inline-start: 2px solid var(--tint); padding-inline-start: 24px; }
+.fig-timeline .walk li::before { content: ''; position: absolute; inset-inline-start: -8px; top: 18px; width: 14px; height: 14px; border-radius: 50%; background: #e9bdb9; box-shadow: 0 0 0 4px #fff; transition: background 0.2s, scale 0.2s var(--out); }
+.fig-timeline .walk .now::before { background: var(--red); scale: 1.3; }
+.fig-timeline .walk time { flex: none; min-width: 6.5em; color: var(--red); }
+.fig-timeline .walk .more { padding-inline-start: 0; }
+.fig-layers .walk { display: grid; gap: 4px; }
+.fig-layers .walk li { border-radius: 16px; background: var(--tint); transition: background 0.24s; }
+.fig-layers .walk li.now { background: #f3c9c4; }
+.fig-layers .walk button { padding: 14px 20px; }
+.fig-layers .walk .more { padding-inline: 20px; }
+.fig-layers .walk .more p { color: var(--ink); }
+
+.pager { display: flex; align-items: center; gap: 16px; margin-top: 18px; }
+.pager-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 4px; }
+.pager-row .btn.plain { margin-top: 18px; }
+.pager span { min-width: 7em; text-align: center; color: var(--ink-2); font-size: 16px; }
+
+.ring { position: relative; width: min(100%, 520px); aspect-ratio: 1; margin: 10px auto 26px; }
+.ring svg { position: absolute; inset: 0; overflow: visible; }
+.ring path { fill: none; stroke: #e9bdb9; stroke-width: 0.7; transition: stroke 0.24s; }
+.ring .tip { fill: #e9bdb9; stroke: none; transition: fill 0.24s; }
+.ring g.now path { stroke: var(--red); }
+.ring g.now .tip { fill: var(--red); }
+.ring > button { position: absolute; translate: -50% -25px; width: 130px; display: grid; justify-items: center; gap: 4px; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 600; line-height: 1.2; }
+.ring > button i { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--tint); color: var(--red); font-style: normal; font-size: 19px; box-shadow: 0 0 0 6px #fff; transition: scale 0.3s var(--spring), background 0.2s, color 0.2s; }
+.ring > button span { padding: 0 5px; background: rgb(255 255 255 / 0.9); border-radius: 8px; }
+.ring > button.now i { background: radial-gradient(120% 120% at 30% 20%, #d8404f, #9c1027 46%, #5d0615); color: #fff; scale: 1.14; }
+.ring .heart { position: absolute; inset: 24%; display: grid; align-content: center; gap: 6px; text-align: center; animation: fig-in 0.3s var(--out); }
+.ring .heart b { font-size: 20px; }
+.ring .heart p { font-size: 15.5px; line-height: 1.4; color: var(--ink-2); }
+.figure .ring-list { display: none; }
+@keyframes fig-in { from { opacity: 0; translate: 0 8px; } }
+
+.figure .tree ul { margin-inline-start: 9px; padding-inline-start: 26px; border-inline-start: 2px solid var(--tint); }
+.tree li { position: relative; padding: 7px 0; color: var(--ink-2); line-height: 1.45; }
+.tree li b { color: var(--ink); font-weight: 650; }
+.tree li button { padding: 0; border: 0; background: none; }
+.tree li button:hover b { color: var(--red); }
+.tree li button[aria-expanded='false'] b::after { content: ' +'; color: var(--red); }
+.tree li li::before { content: ''; position: absolute; inset-inline-start: -28px; top: 20px; width: 20px; height: 2px; background: var(--tint); }
+.tree .top > button b, .tree .top > b { font-size: 21px; }
+
+.nodes line { stroke: #e9bdb9; stroke-width: 2.5; transition: stroke 0.2s; }
+.nodes line.way { stroke: var(--red); stroke-width: 4; }
+.nodes g { cursor: pointer; outline-offset: 4px; }
+.nodes rect { fill: var(--tint); stroke: #fff; stroke-width: 4; transition: fill 0.2s; }
+.nodes .root rect, .nodes .way rect { fill: #a3122a; }
+.nodes g text { font-size: 18px; font-weight: 650; fill: var(--ink); }
+.nodes .root text, .nodes .way text { fill: #fff; }
+.nodes p { min-height: 1.5em; margin-top: 8px; }
+
+.figure .cells { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 64px)); gap: 5px; direction: ltr; }
+.cells li { text-align: center; }
+.cells small { display: block; height: 22px; color: var(--ink-2); font-size: 14px; white-space: nowrap; }
+.cells b { display: grid; place-items: center; height: 56px; border-radius: 14px; background: var(--tint); font-size: clamp(13px, 2.6vw, 19px); overflow-wrap: anywhere; transition: background 0.3s, color 0.3s, translate 0.3s var(--spring); }
+.cells .on b { background: radial-gradient(120% 120% at 30% 20%, #d8404f, #9c1027 46%, #5d0615); color: #fff; translate: 0 -4px; }
+.cells .off b { background: none; box-shadow: inset 0 0 0 1.5px #efe4e3; color: #83727a; }
+.fig-trace .said { margin-top: 18px; min-height: 3em; max-width: 64ch; font-size: 18px; }
+
+@media (max-width: 560px) {
+  .ring { aspect-ratio: auto; margin-bottom: 8px; }
+  .ring svg { display: none; }
+  .ring > button { position: static; translate: none; width: 100%; grid-template-columns: 50px 1fr; justify-items: start; align-items: center; gap: 12px; padding: 5px 0; font-size: 18px; text-align: start; }
+  .ring .heart { position: static; margin-top: 14px; padding: 18px; border-radius: 18px; background: var(--blush); text-align: start; }
+  .plot text { font-size: 22px; }
+  .fig-timeline .walk button { flex-wrap: wrap; gap: 0 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .figure * { transition: none !important; animation: none !important; } }
+@media print {
+  .figure { break-inside: avoid; }
+  .figure .walk .more { grid-template-rows: 1fr; }
+  .figure .ring-list { display: block; }
+  .fig-try, .nodes p, .pager, .pager-row, .fig-sliders button, .ring .heart { display: none !important; }
+}

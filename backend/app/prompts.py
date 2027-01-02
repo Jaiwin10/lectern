@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from . import figures
 from .locale_data import language, level, mistake_label, students
-from .plan_prompts import DATA_RULE, FORMS, earlier
-from .timing import TALK
+from .plan_prompts import DATA_RULE, FORMS, earlier, subject_of
 
 
 def source_pack(research: dict[str, Any], chars_each: int = 3000) -> str:
@@ -34,16 +34,26 @@ def video_pack(research: dict[str, Any]) -> str:
 
 # ---------------------------------------------------------------- writer
 
-WRITER_SYSTEM = f"""You are an outstanding teacher of this subject and a careful writer. A colleague will teach
-directly from what you write, so it must be correct, clear and ready to use.
+VOICE = """How you write:
+- In the register of a well-edited textbook or a properly drafted professional document: formal, clear, courteous and natural, as an
+  educated native speaker writes. Complete, grammatical sentences. No slang, jokes, contractions, rhetorical questions in running
+  text, dramatic scenes or chatty remarks such as "Let's" or "You might wonder".
+- State things directly. "A functional dependency exists when one attribute determines another", not "Think of it as a secret link".
+  Use an analogy only when it is exact and familiar, and say where it stops holding.
+- Choose the ordinary, precise word. Never a strange pairing, an inflated verb or a noun pile such as "interface expectations" or
+  "structural legacy". If a sentence would sound odd read aloud by a teacher, rewrite it.
+- Develop each paragraph: say the point, explain the reason or mechanism, support it with an example or evidence, and link it to what
+  comes next. Use connecting words such as therefore, however, for example and as a result. Mix sentence lengths and keep
+  nearly all of them under 28 words. No strings of short, choppy sentences.
+- Define each technical term the first time it is used, then use the same term every time.
+- No filler openings ("In today's world"), no hype, no emojis, no exclamation marks. Never say "delve", "dive into", "crucial",
+  "landscape", "unlock", "tapestry", "game-changer" or their equivalents in other languages."""
 
-How you write:
-- Plain, direct, warm. Short paragraphs of 2 to 4 sentences. Speak to the student as "you".
-- Define each technical term the first time you use it, then use it consistently.
-- Show, then tell. Every idea gets a concrete example with real names, numbers, objects or places.
-- Say why, not only what. Connect each idea to the one before it.
-- No filler openings ("In today's world"), no hype, no emojis, no exclamation marks. Never say
-  "delve", "dive into", "crucial", "landscape", "unlock", "tapestry" or their equivalents in other languages.
+WRITER_SYSTEM = f"""You are a respected teacher of this subject and the author of its standard textbook. A colleague will teach
+directly from what you write and give it to students to keep, so it must be correct, complete, clear and ready to use.
+
+{VOICE}
+- For young students the same care applies with short sentences and everyday words.
 - Accuracy over flourish. If the sources don't support a detail and you aren't certain of it, leave
   it out. Never use "always", "never" or "only" unless it is literally true.
 {DATA_RULE}"""
@@ -51,6 +61,7 @@ How you write:
 WRITER_PROMPT = """Write a complete lesson in Markdown, entirely in {language}.
 
 LESSON TITLE: {title}
+SUBJECT: {subject}. Use this subject's meaning of every term, its notation, its methods and its standard kind of example throughout.
 LEARNING OBJECTIVE: {objective}
 STUDENTS: {audience}
 How to write for them: {style}
@@ -63,7 +74,8 @@ SECTIONS. Use exactly these ## headings, in this order, including the minutes in
 THE LESSON MUST ANSWER THESE QUESTIONS from the sources given for each:
 {needs}
 
-WRONG IDEAS STUDENTS OFTEN HOLD. Correct each one in the section where it fits best, in a box of its own on one line:
+WRONG IDEAS STUDENTS OFTEN HOLD. Correct each one in the section where it fits best, after the explanation it belongs to and never as the first
+thing in a section, in a box of its own on one line:
 > **{mistake}:** "the wrong idea in quotation marks" Then one to three sentences: why it seems right, and why it fails.
 Never state a wrong idea anywhere else as if it were true. If it is partly true, say which part.
 {ideas}
@@ -82,20 +94,28 @@ Before the first section write "# {title}", then three lines, with these labels 
 **Time:** {minutes} min
 **Before you start:** <what students need to know or have>
 
-Write to be read at a glance in a classroom:
-- Paragraphs of at most 4 sentences. Put steps, parts and comparisons in a list or table, not in a paragraph.
-- Say each thing once. No sentence that announces what comes next, sums up what was just said, or tells students a point matters.
-- Stay within the number of words given for a section. The teacher will talk, ask and pause, so the words needn't fill the minutes.
+Layout:
+- Paragraphs of 3 to 5 connected sentences. Put steps, parts and comparisons in a list or table, introduced by a full sentence that says
+  what it shows. Use ### subheadings when a section has more than one part. Bold a key term where it is defined, and nowhere else.
+- Say each thing once. Leave out sentences that only announce what comes next or repeat what was said.
+- Aim for the upper end of the number of words given for a section, and fill it with explanation, never with padding.
 
 What each kind of section contains:
 - Never write the words "Why it seems right" or "Why it fails". Explain it in natural sentences.
+- Code blocks are only for code and what it prints. Write the steps of a worked example as a numbered list, with tables or equations between them.
+- Never name the format you write in, such as Markdown, LaTeX or "the table below in Markdown". Say "the formula" or "the table".
 - Never mention a photo, picture, handout or video that isn't in the lesson text itself.
-- A diagram must show at least three connected steps or parts, and only if it makes something clearer than words do.
-- hook: a concrete situation, puzzle or surprising fact that makes the question matter. End with the question the lesson answers.
+- Don't draw diagrams or write Mermaid. Figures are made from your text afterwards and placed beside it.
+- hook: a proper introduction in one or two paragraphs: a real situation from this subject in which the topic is needed, what goes wrong or stays
+  unexplained without it, and what this lesson will establish.
 - refresher: a short task that brings back a wrong idea from an earlier lesson and lets students correct it, then the right idea in two sentences.
-- explain: the idea, why it is so, at least one concrete example, and how it differs from what it is confused with.
-- example: one realistic worked example, step by step, with the reason for each step. Choose one that needs every step of
-  the method, never a lucky case that ends early. Recheck each value.
+- explain: a precise definition; how it works or why it is so, step by step; at least one fully explained example with real names and values;
+  what follows from it or where it is used; and how it differs from what it is confused with. A student who missed the class
+  should understand it from the text alone.
+- example: state the problem in full with all its data, then solve it in numbered steps, each with its working and the reason for it, then the
+  result and how to check it. Choose one that needs every step of the method, never a lucky case that ends early. Show the actual material and
+  what it becomes after each step: the table with its rows, the equation with its numbers, the sentence, the code, the array or the
+  facts of the case. Recheck each value.
 - practice: 3 to 5 tasks of rising difficulty, then "### " and the word for Answers, with every answer worked out.
 - activity: numbered steps students follow, what they need, what they should notice, and how they check it. They must DO what
   the objective says. Include a version for a class with no computers or equipment.
@@ -109,6 +129,9 @@ The lesson is also printed for students, so anything only the teacher should see
 You may add up to three "> **Teacher note:**" lines (label translated) with practical advice: what to listen for, a likely question, or how to adapt.
 
 CITATIONS: after each sentence that states a fact from a source, add its ID, e.g. "... in the chloroplasts [S2]." One bracket per ID.
+Never cite in the lines above the first section, in tasks or in headings.
+An example with values you made up says so ("Suppose a farmer ..."), has no citation, and is never called measured, recorded or real. A source's
+real numbers stay with the place, people and year they belong to. Never move them into an invented example.
 Cite a source only for what its text says. Never invent sources, URLs, statistics, quotations, names or dates. No reference list.
 
 Return only the Markdown lesson."""
@@ -119,6 +142,7 @@ Return only the Markdown lesson."""
 EXPAND_PROMPT = """One section of your lesson has too little material for its {planned:g} minutes. Rewrite it in {language}.
 
 LESSON: {title}
+SUBJECT: {subject}
 OBJECTIVE: {objective}
 STUDENTS: {audience}
 
@@ -128,7 +152,8 @@ THE SECTION NOW ({words} words):
 {body}
 >>>
 
-Write a fuller version of about {target} words. Keep what is good and add depth a teacher would value:
+Write a fuller version of about {target} words, in the same formal and natural style. Keep what is good and add depth a teacher would value:
+- how or why it works, step by step, where the section only states that it does,
 - a second concrete example that differs from the first in an instructive way,
 - the reasoning behind a step or rule, not only the step,
 - a comparison with what it is easily confused with, or a case where the idea stops applying,
@@ -150,7 +175,7 @@ Return only the section in Markdown, starting with its exact ## heading line."""
 def thin_sections(timing: dict[str, Any]) -> list[dict[str, Any]]:
     return [
         s for s in timing["sections"]
-        if s["kind"] == "reading" and not s["optional"] and s["planned"] and s["estimated"] < s["planned"] * 0.8
+        if s["kind"] == "reading" and not s["optional"] and s["planned"] and s["reading"] < s["planned"] * 0.7
     ]
 
 
@@ -158,9 +183,9 @@ def expand_prompt(lesson: dict[str, Any], section: dict[str, Any], heading: str,
     # Time already filled by code, tables and pictures doesn't need words as well.
     other = section["reading"] - section["words"] / timing["wpm"]
     return EXPAND_PROMPT.format(
-        title=lesson["title"], objective=lesson["objective"], audience=students(lesson), language=language(lesson)["name"],
+        title=lesson["title"], subject=subject_of(lesson.get("plan") or {}, lesson), objective=lesson["objective"], audience=students(lesson), language=language(lesson)["name"],
         planned=section["planned"], words=section["words"], heading=heading, body=body.strip(),
-        target=max(int((section["planned"] / (1 + TALK) - other) * timing["wpm"]), section["words"] + 60),
+        target=max(int((section["planned"] - other) * timing["wpm"]), section["words"] + 60),
         outline="; ".join(s["heading"] for s in timing["sections"]), sources=source_pack(lesson["research"], 2500),
     )
 
@@ -294,8 +319,8 @@ Return JSON only, exactly in this shape:
 # ---------------------------------------------------------------- AI-assisted fix
 
 REVISE_SYSTEM = """You are an editor making one requested change to a lesson. Change as little as
-possible, keep everything else exactly as it is, keep all [S#]/[B#]/[V#] citations, and keep the
-"(N min)" times on the headings."""
+possible, keep everything else exactly as it is, keep all [S#]/[B#]/[V#] citations, keep the
+"(N min)" times on the headings, and keep each line such as [[FIGURE 1: ...]] where it is."""
 
 REVISE_PROMPT = """Make this change to the lesson.
 
@@ -326,7 +351,8 @@ def writer_prompt(lesson: dict[str, Any], plan: dict[str, Any], ideas: list[dict
     def section(s: dict[str, Any]) -> str:
         if s["kind"] == "watch":
             return f"## {s['title']}   [watch, not counted in the time]"
-        words = f", {int(s['minutes'] * level(lesson)['wpm'] * 0.5)} to {int(s['minutes'] * level(lesson)['wpm'] / (1 + TALK))} words" if s["kind"] in ("explain", "example") else ""
+        # The text is also what students keep, so it explains fully. The teacher needn't read it all aloud.
+        words = f", {int(s['minutes'] * level(lesson)['wpm'] * 0.8)} to {int(s['minutes'] * level(lesson)['wpm'] * 1.1)} words" if s["kind"] in ("explain", "example") else ""
         return f"## {s['title']} ({s['minutes']} min)   [{s['kind']}{words}: {s['covers']}]"
 
     images = research.get("images") or []
@@ -337,26 +363,26 @@ def writer_prompt(lesson: dict[str, Any], plan: dict[str, Any], ideas: list[dict
     if plan.get("country_note"):
         country += f" Note: {plan['country_note']} Say clearly which country any country-specific statement applies to."
     return WRITER_PROMPT.format(
-        title=lesson["title"], objective=lesson["objective"], audience=students(lesson), style=level(lesson)["style"],
+        title=lesson["title"], subject=subject_of(plan, lesson), objective=lesson["objective"], audience=students(lesson), style=level(lesson)["style"],
         language=language(lesson)["name"], country=country, minutes=lesson["minutes"], earlier=earlier(lesson),
         sections="\n".join(section(s) for s in plan["sections"]) + "\nThe notes in [square brackets] are for you. Leave them out of the headings.",
         needs="\n".join(need(n) for n in plan["needs"]),
         mistake=mistake_label(lesson), ideas="\n".join(f"- {m['text']}" for m in ideas) or "- (none listed)",
         forms="\n".join(f"- {FORMS[f]}" for f in plan["forms"]),
-        sources=source_pack(research, 3500), images=pictures, videos=video_pack(research),
+        sources=source_pack(research, 5000), images=pictures, videos=video_pack(research),
     )
 
 
 def claims_prompt(lesson: dict[str, Any], passage: str) -> str:
     return CLAIMS_PROMPT.format(
-        title=lesson["title"], audience=students(lesson), language=language(lesson)["name"], passage=passage,
-        country=f"COUNTRY: {lesson['country']}" if lesson.get("country") else "", sources=source_pack(lesson["research"] or {}, 3500),
+        title=lesson["title"], audience=students(lesson), language=language(lesson)["name"], passage=figures.plain(passage),
+        country=f"COUNTRY: {lesson['country']}" if lesson.get("country") else "", sources=source_pack(lesson["research"] or {}, 5000),
     )
 
 
 def overall_prompt(lesson: dict[str, Any]) -> str:
     return OVERALL_PROMPT.format(
-        title=lesson["title"], objective=lesson["objective"], lesson=lesson["content"], sources=source_pack(lesson["research"] or {}, 1500),
+        title=lesson["title"], objective=lesson["objective"], lesson=figures.plain(lesson["content"]), sources=source_pack(lesson["research"] or {}, 1500),
     )
 
 
@@ -376,7 +402,7 @@ def teaching_prompt(lesson: dict[str, Any], timing: dict[str, Any]) -> str:
         language=language(lesson)["name"],
         wpm=timing["wpm"],
         timing="\n".join(rows),
-        lesson=lesson["content"],
+        lesson=figures.plain(lesson["content"]),
         issue_rules=ISSUE_RULES,
     )
 

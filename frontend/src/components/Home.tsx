@@ -54,6 +54,7 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
   const [fields, setFields] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
+  const [asked, setAsked] = useState('') // the topic Lectern has already asked about
   const noKey = status?.llm.configured === false
 
   useEffect(() => { document.title = topic.trim() ? `${topic.trim()} | Lectern` : 'Lectern'; return () => { document.title = 'Lectern' } }, [topic])
@@ -69,19 +70,20 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
     setSending(true)
     try {
       const goal = upper(objective.trim())
-      const lesson = await api.create(topic.trim(), goal && goal.replace(/[^.!?。।؟]$/, '$&.'), { ...setup, audience: audience.trim(), also, review_plan: first })
+      const lesson = await api.create(topic.trim(), goal && goal.replace(/[^.!?。।؟]$/, '$&.'), { ...setup, audience: audience.trim(), also, review_plan: first, any_subject: asked === topic.trim() })
       onCreated()
       go(`/lessons/${lesson.id}`)
     } catch (err) {
       if (err instanceof ApiError && err.fields) setFields(err.fields)
+      if (err instanceof ApiError && err.fields?.subject) setAsked(topic.trim())
       setError(errorText(err))
       setSending(false)
     }
   }
   const later = status?.llm.waiting_until
   const problem = fields.title ?? fields.objective ?? error
-  const asked = plain(topic)
-  const had = asked.length > 2 ? (lessons ?? []).filter((l) => plain(l.title).includes(asked)).slice(0, 3) : []
+  const typed = plain(topic)
+  const had = typed.length > 2 ? (lessons ?? []).filter((l) => plain(l.title).includes(typed)).slice(0, 3) : []
 
   return (
     <>
@@ -92,13 +94,15 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
           <div className={`topic-bar ${fields.title ? 'invalid' : ''}`}>
             <Icon name="search" size={26} />
             <input
-              id="topic" ref={box} type="text" enterKeyHint="search" autoComplete="off" maxLength={150} value={topic} placeholder="Type any topic, in any subject"
+              id="topic" ref={box} type="text" enterKeyHint="search" autoComplete="off" maxLength={150} value={topic} placeholder="Topic and subject, like entropy in physics"
               aria-invalid={!!fields.title} aria-describedby="topic-help" onChange={(e) => { setTopic(e.target.value); setFields({}); setError(null) }}
             />
             <button className="btn primary" type="submit" disabled={sending || noKey}>{sending ? 'Starting…' : first ? 'Plan it' : 'Make it'}</button>
           </div>
           <div className="topic-help" id="topic-help">
-            {problem ? (
+            {fields.subject ? (
+              <p role="alert"><b>{fields.subject}</b></p>
+            ) : problem ? (
               <p className="error" role="alert">{problem}</p>
             ) : noKey ? (
               <p className="error" role="alert">Add an API key for {status.llm.provider} to the <code>.env</code> file, then restart Lectern.</p>

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import html
 import io
 import json
@@ -17,7 +18,7 @@ from latex2mathml.converter import convert as to_mathml
 from . import pdf
 from .pdf_text import MATH
 from .checks import cited_ids
-from . import timing
+from . import figures, timing
 
 
 def _date(ts: float | None) -> str:
@@ -54,7 +55,7 @@ def references_md(lesson: dict[str, Any]) -> str:
 
 def lesson_md(lesson: dict[str, Any]) -> str:
     warning = "> **Check with care:** few reliable sources were found for this topic.\n\n" if (lesson.get("research") or {}).get("thin") else ""
-    return warning + lesson["content"].rstrip() + "\n\n" + references_md(lesson)
+    return warning + figures.plain(lesson["content"]).rstrip() + "\n\n" + references_md(lesson)
 
 
 def _check_lines(checks: list[dict[str, str]]) -> list[str]:
@@ -213,8 +214,25 @@ def _set_aside_math(text: str) -> tuple[str, list[str]]:
     return MATH.sub(swap, text), found
 
 
+def _figure(content: str, at: int) -> str:
+    """A figure as a picture inside the page, so the file works without Lectern or a connection."""
+    from .office import diagram_png
+
+    found = figures.BLOCK.match(content, at)
+    figure = figures.parse(found.group(1)) if found else None
+    drawn = diagram_png(found.group(1)) if found and figure else None
+    if figure is None or drawn is None:
+        return ""
+    said = html.escape("; ".join(line.strip() for line in figures.lines(figure)), quote=True)
+    picture = base64.b64encode(drawn[0]).decode()
+    return (
+        f'<figure style="margin:1.6rem 0"><img style="max-width:100%;width:{drawn[1] * 1.45:.0f}px" src="data:image/png;base64,{picture}" alt="{said}">'
+        f'<figcaption style="color:var(--muted);font-size:0.9em"><strong>{html.escape(figures.heading(figure))}.</strong> {html.escape(figure["caption"])}</figcaption></figure>'
+    )
+
+
 def lesson_html(lesson: dict[str, Any]) -> str:
-    text, math = _set_aside_math(lesson_md(lesson))
+    text, math = _set_aside_math(lesson_md({**lesson, "content": figures.BLOCK.sub(lambda m: f"\n\nFIGUREMARK{m.start()}END\n\n", lesson["content"])}))
     body = md.markdown(text, extensions=["fenced_code", "tables", "sane_lists"])
     # Lesson text comes from AI, web pages and uploads. Only plain formatting may reach the browser.
     body = nh3.clean(body, attributes={**nh3.ALLOWED_ATTRIBUTES, "code": {"class"}}, url_schemes={"http", "https", "mailto"})
@@ -222,6 +240,7 @@ def lesson_html(lesson: dict[str, Any]) -> str:
     # Give each reference list item an anchor for the superscript links.
     body = re.sub(r"<li><strong><sup><a href=\"#ref-([SBV]\d+)\">", r'<li id="ref-\1"><strong><sup><a href="#ref-\1">', body)
     body = re.sub(r"MATHMARK(\d+)END", lambda m: math[int(m.group(1))] if int(m.group(1)) < len(math) else "", body)
+    body = re.sub(r"<p>FIGUREMARK(\d+)END</p>", lambda m: _figure(lesson["content"], int(m.group(1))), body)
     diagrams = DIAGRAMS if 'class="language-mermaid"' in body else ""
     return HTML_TEMPLATE.format(
         title=html.escape(lesson["title"]), body=body, date=_date(time.time()), lang=html.escape(lesson.get("language") or "en"),

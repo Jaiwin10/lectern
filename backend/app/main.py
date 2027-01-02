@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import (
-    accounts, answers, checks, course_api, db, derived, documents, export, jobs, library_api, llm, locale_data, loop_api, loop_db, pdf_api, phones, pipeline, student, timing,
+    accounts, answers, checks, course_api, db, derived, documents, export, jobs, library_api, llm, locale_data, loop_api, loop_db, pdf_api, phones, pipeline, student, subject, timing,
 )
 from .config import ROOT, settings
 from .scripts import count_words, has_han
@@ -116,6 +116,8 @@ class NewLesson(BaseModel):
     also: list[str] = []  # material to make once the lesson is checked: slides, worksheet, notes, support, stretch
     # True stops after the plan, so the teacher can change it before anything is written.
     review_plan: bool = False
+    # True once Lectern has asked which subject the topic is for, so it never asks twice.
+    any_subject: bool = False
 
 
 class SaveContent(BaseModel):
@@ -193,6 +195,9 @@ def create(body: NewLesson) -> dict[str, Any]:
         raise HTTPException(422, {"message": "Please fix the highlighted fields.", "fields": problems})
     if not llm.is_configured():
         raise HTTPException(503, f"No API key is set for {settings.llm_provider}. Add it to .env and restart.")
+    # An objective or the teacher's own files already show which subject is meant.
+    if not (objective or ids or body.any_subject) and (ask := subject.question(title, body.audience.strip())):
+        raise HTTPException(422, {"message": ask, "fields": {"subject": ask}})
     lesson = db.create_lesson(
         title, objective, body.audience.strip()[:200], level=body.level, minutes=body.minutes, language=body.language,
         country=" ".join(body.country.split())[:80], document_ids=ids, also=also,

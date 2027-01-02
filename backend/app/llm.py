@@ -193,7 +193,7 @@ def _openai(system: str, prompt: str, model: str, json_mode: bool, max_tokens: i
         "https://api.openai.com/v1/chat/completions",
         {"Authorization": f"Bearer {settings.openai_api_key}"},
         payload,
-        timeout=300,
+        timeout=_patience.get() or 300,
     )
     choice = (data.get("choices") or [{}])[0]
     if choice.get("finish_reason") == "length":
@@ -232,9 +232,11 @@ def complete(
     temperature: float = 0.3,
     reason: bool = False,
     quick: bool = False,
+    glance: bool = False,
 ) -> str:
     """`reason` lets the model think before answering. Slower, but it catches more when checking facts.
-    `quick` is for when a teacher is waiting: the best model gets one minute, then the lightweight ones take over."""
+    `quick` is for when a teacher is waiting: the best model gets one minute, then the lightweight ones take over.
+    `glance` is for a question worth a few seconds and no more. Each lightweight model is asked once."""
     provider = settings.llm_provider
     caller = _CALLERS.get(provider)
     if caller is None:
@@ -244,6 +246,8 @@ def complete(
     chain = _chain(model or settings.llm_model)
     if quick:
         chain = _quick(chain)
+    if glance and provider == "ollama":
+        raise LLMError("A model on this computer is too slow to ask while the teacher waits.")
     overloaded: _Retryable | None = None
     too_long = False
     for place, name in enumerate(chain):
@@ -256,9 +260,9 @@ def complete(
             continue
         try:
             # With another model to turn to, don't wait long for a busy one.
-            tries = ATTEMPTS if place == len(chain) - 1 else min(ATTEMPTS, 2)
-            _patience.set(QUICK if quick and place < len(chain) - 1 else None)
-            text = _ask(caller, name, tries, system, prompt, json_mode, max_tokens, temperature, reason)
+            tries = 1 if glance else ATTEMPTS if place == len(chain) - 1 else min(ATTEMPTS, 2)
+            _patience.set(GLANCE if glance else QUICK if quick and place < len(chain) - 1 else None)
+            text = _ask(caller, name, tries, system, prompt, json_mode, max_tokens, temperature, reason, wait=not glance)
             _resting.pop(name, None)
             return text
         except _DailyLimit as exc:
@@ -288,6 +292,7 @@ PURE = False
 
 
 QUICK = 60  # seconds
+GLANCE = 7
 _patience: ContextVar[int | None] = ContextVar("lectern_patience", default=None)
 
 
@@ -315,9 +320,10 @@ def name_for(model: str) -> str:
     return f"{settings.llm_provider}/{names[0] if names else model}"
 
 
-def _ask(caller, model, tries, system, prompt, json_mode, max_tokens, temperature, reason) -> str:
+def _ask(caller, model, tries, system, prompt, json_mode, max_tokens, temperature, reason, wait=True) -> str:
     for attempt in range(tries):
-        _throttle(model, system + prompt)
+        if wait:  # a glance can't queue behind a lesson that is being written
+            _throttle(model, system + prompt)
         try:
             started = time.monotonic()
             text = caller(system, prompt, model, json_mode, max_tokens, temperature, reason)
@@ -376,7 +382,7 @@ def complete_json(system: str, prompt: str, *, list_key: str | None = None, reme
             return data
         except LLMError:
             log.warning("answer was not valid JSON (attempt %d, %d characters, ends %r)", attempt + 1, len(text), text[-60:])
-            if attempt == JSON_ATTEMPTS - 1:
+            if attempt == JSON_ATTEMPTS - 1 or kwargs.get("glance"):
                 raise
             ask = prompt + "\n\nYour previous answer was not valid JSON. Reply with one valid JSON object only."
     raise AssertionError("unreachable")

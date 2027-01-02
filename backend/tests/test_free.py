@@ -90,7 +90,7 @@ def test_a_waiting_teacher_gets_the_best_model_then_a_light_one(models, monkeypa
     monkeypatch.setattr(llm, "settings", config.Settings(**fake))
     patience = []
     real = llm._ask
-    monkeypatch.setattr(llm, "_ask", lambda *a: (patience.append(llm._patience.get()), real(*a))[1])
+    monkeypatch.setattr(llm, "_ask", lambda *a, **k: (patience.append(llm._patience.get()), real(*a, **k))[1])
     assert llm.complete("s", "p", quick=True) == "from best"
     state["best"] = llm._Retryable("the request timed out", stalled=True)
     assert llm.complete("s", "p", quick=True) == "from tiny" and asked == ["best", "best", "tiny-lite"]
