@@ -27,7 +27,7 @@ from pydantic import BaseModel
 
 from . import db
 from .config import settings
-from .schema import classes, courses, documents, jobs, lessons, quizzes, sessions, users
+from .schema import ai_answers, classes, courses, documents, jobs, lessons, quizzes, sessions, users
 from .scope import acting_for
 
 log = logging.getLogger("lectern.accounts")
@@ -130,6 +130,8 @@ def delete_account(user_id: str) -> None:
         for table in OWNED:
             conn.execute(table.delete().where(table.c.owner_id == user_id))
         conn.execute(users.delete().where(users.c.id == user_id))
+        # Remembered AI answers quote lessons and don't say whose they were. Asking again costs little.
+        conn.execute(ai_answers.delete())
 
 
 # ---------------------------------------------------------------- the gate in front of every request

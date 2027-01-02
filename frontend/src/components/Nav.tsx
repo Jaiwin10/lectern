@@ -38,7 +38,7 @@ export function Footer({ status }: { status: ServerStatus | null }) {
             Writer: {status.llm.model}
             {status.llm.qc_model !== status.llm.model && <>. Reviewers: {status.llm.qc_model}</>}. Web: {status.research.web.split(' (')[0]}.
           </>
-        )}
+        )}{' '}<a href="/privacy">Privacy</a>
       </p>
       <label className="switch">
         <input type="checkbox" checked={!calm} onChange={(e) => setCalm(!e.target.checked)} />

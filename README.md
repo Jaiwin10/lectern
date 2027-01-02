@@ -4,7 +4,7 @@ Lectern researches a topic, writes a cited lesson and has it checked by independ
 
 1. **Write.** A lesson on any subject, level and length, from real sources or your own textbook, with every claim checked and two separate reviews.
 2. **Ask.** A 5-question exit quiz where wrong options reveal specific misunderstandings. A second AI call answers the quiz without seeing the key and flags any disagreement.
-3. **Collect.** Students answer on their phones with no app, sign-in or name, or on paper. Photograph the sheets and Lectern reads them with image processing. Photos are never stored or sent to an AI service.
+3. **Collect.** Students answer on their phones with no app, sign-in or name, or on paper. Photograph the sheets and Lectern reads them with image processing. Photos are never sent to an AI service, and aren't kept: only a small crop of an unclear mark stays, for 24 hours.
 4. **Teach each other.** Lectern matches students so each explains something the other got wrong, then checks whether the talk worked.
 5. **Repair.** For each common misunderstanding: a fact-checked fix for the linked passage and a 5-minute starter for the next class.
 6. **Compare.** A second quiz with new questions shows what changed.

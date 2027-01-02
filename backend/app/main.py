@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import (
-    accounts, answers, checks, course_api, db, derived, documents, export, jobs, library_api, llm, locale_data, loop_api, loop_db, pdf_api, phones, pipeline, student, subject, timing,
+    accounts, answers, checks, course_api, db, derived, documents, export, jobs, library_api, llm, locale_data, loop_api, loop_db, pdf_api, phones, pipeline, privacy, student, subject, timing,
 )
 from .config import ROOT, settings
 from .scripts import count_words, has_han
@@ -64,6 +64,7 @@ app.include_router(pdf_api.router)
 app.include_router(phones.teacher)
 app.include_router(library_api.router)
 app.include_router(course_api.router)
+app.include_router(privacy.router)
 
 LAYERS = {"facts": "qc_facts", "teaching": "qc_teaching", "class": "qc_class"}
 

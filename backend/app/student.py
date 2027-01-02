@@ -17,7 +17,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import phones
+from . import phones, privacy
 from .config import ROOT, settings
 from .scope import acting_for
 
@@ -27,6 +27,7 @@ MAX_BODY = 8_000
 
 app = FastAPI(title="Lectern quiz", docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(phones.join)
+app.include_router(privacy.router)  # before the page that takes any word as a quiz code
 
 
 @app.middleware("http")

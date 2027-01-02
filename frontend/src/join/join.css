@@ -101,3 +101,5 @@ footer { position: sticky; bottom: 0; display: flex; gap: 10px; margin: 20px -20
 [dir='rtl'] .ask-one.back { animation-name: from-right; }
 @media (max-width: 359px) { .go, .ghost { padding-inline: 16px; font-size: 18px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+
+.quiet a { color: inherit; }

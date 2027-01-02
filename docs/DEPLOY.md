@@ -13,9 +13,11 @@ For one teacher, `./start.sh` on their own computer is enough. This page is for 
 [Render](https://render.com) runs Lectern from GitHub and gives it an https address. [Neon](https://neon.com) keeps the database. `render.yaml` sets everything up, and each change to `main` goes live by itself once GitHub's checks pass.
 
 1. **Database.** On Neon, create a project in the Singapore region. Press **Connect**, turn **Connection pooling** off, and copy the address that starts with `postgresql://`.
-2. **Google sign-in.** In the [Google Cloud console](https://console.cloud.google.com/auth/overview), create a project, press **Get started**, and choose **External**. Under **Clients**, create one of type **Web application**. Copy its ID and secret. Under **Audience**, press **Publish app**, or add each teacher as a test user.
-3. **Render.** Sign in with the GitHub account that owns the repository. Choose **New**, then **Blueprint**, pick the repository, and fill in the five values it asks for. `ALLOWED_EMAILS` lists who may sign in, separated by commas.
+2. **Google sign-in.** In the [Google Cloud console](https://console.cloud.google.com/auth/overview), create a project, press **Get started**, and choose **External**. Under **Clients**, create one of type **Web application**. Copy its ID and secret. Under **Audience**, add yourself and each teacher as a test user, up to 100.
+3. **Render.** Sign in with the GitHub account that owns the repository. Choose **New**, then **Blueprint**, pick the repository, and fill in the six values it asks for. `ALLOWED_EMAILS` lists who may sign in, separated by commas. `PRIVACY_CONTACT` is an email that everyone can see on the privacy page.
 4. **Connect the two.** Copy the address Render gave the service `lectern`. In the Google client, under **Authorised redirect URIs**, add that address followed by `/api/auth/callback`.
+
+To let people sign in without adding each one as a test user, publish the Google login. Under **Branding**, enter your address as the home page and your address followed by `/privacy` as the privacy policy. Read that page first: it is your promise to the people who sign in. Then press **Publish app** under **Audience**.
 
 What to expect from the free plans, in December 2026:
 
@@ -41,7 +43,7 @@ A free option is [Oracle's Always Free](https://docs.oracle.com/iaas/Content/Fre
 cp .env.example .env
 ```
 
-Fill in `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `ALLOWED_EMAILS`. In the Google console, add `https://lectern.example.org/api/auth/callback` as a redirect address. Then:
+Fill in `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ALLOWED_EMAILS` and `PRIVACY_CONTACT`. In the Google console, add `https://lectern.example.org/api/auth/callback` as a redirect address. Then:
 
 ```bash
 echo "DOMAIN=lectern.example.org" >> .env

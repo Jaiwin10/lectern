@@ -40,6 +40,7 @@ class Settings:
     google_api_key: str
     openalex_api_key: str
     contact: str
+    privacy_contact: str
     llm_rpm: int
     db_path: Path
     database_url: str
@@ -96,6 +97,7 @@ def load_settings() -> Settings:
         tavily_api_key=_env("TAVILY_API_KEY"),
         openalex_api_key=_env("OPENALEX_API_KEY"),
         contact=_env("RESEARCH_CONTACT"),
+        privacy_contact=_env("PRIVACY_CONTACT")[:200],
         google_api_key=_env("GOOGLE_API_KEY") or _env("YOUTUBE_API_KEY"),
         llm_rpm=max(rpm, 0),
         db_path=db_path,

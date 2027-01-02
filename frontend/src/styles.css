@@ -278,6 +278,7 @@ html[data-turn='tab']::view-transition-new(root) { animation-duration: 0.22s; }
 .door-in h1 { margin: 14px 0 0; font-size: clamp(42px, 5.6vw, 88px); line-height: 1; font-weight: 600; letter-spacing: -0.038em; text-wrap: balance; }
 .door-in p { margin: 0; max-width: 46ch; font-size: 21px; line-height: 1.45; }
 .door-in .door-small { font-size: 16px; color: #ffe1dd; }
+.door-in .door-small a { color: #fff; white-space: nowrap; }
 .door-in .door-said { padding: 14px 22px; border-radius: 20px; background: #fff; color: var(--red); font-weight: 600; font-size: 18px; }
 .door-balls { position: absolute; inset: 0; pointer-events: none; }
 .door-balls i { position: absolute; border-radius: 50%; aspect-ratio: 1; background: radial-gradient(circle at 32% 24%, #e65a62, #a90f28 45%, #4d0311); box-shadow: var(--shine), 0 40px 60px -30px rgb(30 0 6 / 0.9); }

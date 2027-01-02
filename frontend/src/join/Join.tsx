@@ -79,7 +79,7 @@ function Enter({ code, setCode, onGo, trouble, w }: { code: string; setCode: (c:
       </div>
       {trouble && <p className="oops" role="alert">{trouble}</p>}
       <button className="go" disabled={code.length < 6 || busy}>{w.open}</button>
-      <p className="quiet">{w.private}</p>
+      <p className="quiet">{w.private} <a href="/privacy">Privacy</a></p>
     </form>
   )
 }
