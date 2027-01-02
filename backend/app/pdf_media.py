@@ -30,9 +30,37 @@ RED, INK, SOFT, TINT, EDGE = HexColor("#8a0b1f"), HexColor("#1b0c0f"), HexColor(
 DPI = 432  # six times print points, so equations stay sharp
 
 
+# LaTeX the renderer doesn't know, in words it does. Without these, x \le 5 was printed as code.
+_SAME = {
+    "le": r"\leq", "ge": r"\geq", "lt": "<", "gt": ">", "gets": r"\leftarrow", "implies": r"\Rightarrow", "impliedby": r"\Leftarrow", "iff": r"\Leftrightarrow",
+    "land": r"\wedge", "lor": r"\vee", "lnot": r"\neg", "lvert": "|", "rvert": "|", "lVert": r"\|", "rVert": r"\|", "coloneqq": ":=",
+    "limits": "", "nolimits": "", "displaystyle": "", "textstyle": "", "scriptstyle": "", "bmod": r"\ \mathrm{mod}\ ", "xrightarrow": r"\rightarrow",
+}
+_ARG = r"\{((?:[^{}]|\{[^{}]*\})*)\}"
+_TABLES = {"pmatrix": ("(", ")"), "bmatrix": ("[", "]"), "vmatrix": ("|", "|"), "matrix": ("", ""), "cases": (r"\{", "")}
+
+
+def one_line(latex: str) -> str:
+    """Matrices and cases written in a line, rows apart by semicolons, because the renderer sets single lines only."""
+    def line(m: re.Match[str]) -> str:
+        opening, closing = _TABLES[m.group(1)]
+        between = r",\ " if m.group(1) == "cases" else r"\ \ "
+        rows = [between.join(cell.strip() for cell in row.split("&")) for row in re.split(r"\\\\(?:\[[^\]]*\])?", m.group(2)) if row.strip()]
+        return opening + r" ;\ \ ".join(rows) + closing
+
+    return re.sub(r"\\begin\{(" + "|".join(_TABLES) + r")\}(.*?)\\end\{\1\}", line, latex, flags=re.S)
+
+
 def _plain_latex(latex: str) -> str:
+    latex = one_line(latex)
+    latex = re.sub(r"\\pmod\s*" + _ARG, r"\\ (\\mathrm{mod}\\ \1)", latex)
+    latex = re.sub(r"\\(?:boxed|cancel|underbrace|overbrace|color\{\w+\})\s*" + _ARG, r"{\1}", re.sub(r"\\color\{\w+\}(?!\{)", "", latex))
+    latex = re.sub(r"\\[dt]?binom", r"\\binom", latex).replace(r"\stackrel", r"\overset").replace(r"\operatorname*", r"\operatorname")
+    latex = re.sub(r"\\text(bf|it)" + _ARG, lambda m: r"\math" + m.group(1) + "{" + m.group(2).replace(" ", r"\ ") + "}", latex)
+    latex = re.sub(r"\\(" + "|".join(_SAME) + r")(?![a-zA-Z])", lambda m: _SAME[m.group(1)] + " ", latex)
     latex = re.sub(r"\\(?:begin|end)\{(?:aligned|align\*?|gathered|equation\*?|split)\}", "", latex)
     latex = latex.replace(r"\dfrac", r"\frac").replace(r"\tfrac", r"\frac").replace(r"\,", r"\ ").replace(r"\!", "").replace("&", "")
+    latex = re.sub(r"\\frac\s*(\w)\s*(\w)", r"\\frac{\1}{\2}", latex)
     latex = re.sub(r"\\(?:text|mathrm|textrm)\{([^{}]*)\}", lambda m: r"\mathrm{" + m.group(1).replace(" ", r"\ ") + "}", latex)
     latex = re.sub(r"\\ce\{([^{}]*)\}", lambda m: r"\mathrm{" + re.sub(r"(?<=[A-Za-z)])(\d+)", r"_{\1}", m.group(1)).replace("->", r"\rightarrow ") + "}", latex)
     latex = re.sub(r"\\(?:[bB]ig{1,2}|[bB]igg)[lrm]?(?=[\\()\[\]|{}./])", "", latex)  # sized brackets, which the renderer doesn't know
@@ -73,7 +101,7 @@ class Equation(Flowable):
 
     def __init__(self, latex: str) -> None:
         super().__init__()
-        self.lines = [line for part in re.split(r"\\\\", latex) if (line := part.strip())]
+        self.lines = [line for part in re.split(r"\\\\", one_line(latex)) if (line := part.strip())]
         self.made = [equation(line, 14) for line in self.lines]
 
     def getSpaceBefore(self) -> float:

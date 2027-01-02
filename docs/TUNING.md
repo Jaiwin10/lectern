@@ -70,6 +70,8 @@ Simulated photos with blur, shadow, curl, noise and any rotation, five answers e
 
 Plain code now also reads sums written as formulas, such as `$0.999 \times 0.01 = 0.0999$`. Across 68 Wikipedia articles on maths and science with 2,822 formulas containing numbers and an equals sign, it flagged one formula. That one is a wrong step shown on purpose, in an explanation of a common mistake. The older check on plain-text sums raised 28 flags there, nearly all on Wikipedia's page codes, which lessons don't contain. Neither flagged anything in the 13 correct benchmark lessons. In the versions with planted mistakes, it alone finds 3 of the 19 changed numbers instead of 1. Most of the others aren't sums, so the AI checker has to find them.
 
+One bug was found later by reading a finished lesson: when a unit in LaTeX followed a decimal, as in `1.50 \text{ bits}`, the check read only the 1 and "corrected" 1.50 to 1.5.50. It is fixed and tested.
+
 The scores in [EVALUATION.md](EVALUATION.md) are from before this was added.
 
 ## Never teaching a mistake by accident

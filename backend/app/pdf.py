@@ -568,6 +568,8 @@ def _answers_at(tags: list[tuple[int, str]], kind: str) -> int | None:
 
 
 def _drop_answers(nodes: list[Node], kind: str = "") -> list[Node]:
+    if kind in ("hook", "refresher", "explain", "example", "recap"):
+        return nodes  # the "Solution" of a worked example is what students are meant to read
     if kind in ("check", "practice"):
         at = _answers_at([(int(n.tag[1]) if re.fullmatch(r"h[1-6]", n.tag) else 0, n.text()) for n in nodes], kind)
         return nodes if at is None else nodes[:at]

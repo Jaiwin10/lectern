@@ -14,7 +14,8 @@ _OPS: dict[type, Any] = {
 }
 # One side of an equation made only of numbers and operators, e.g. "8 + (14 - 8) // 2".
 _SIDE = r"[-+(\s]*\d[\d\s.,+\-*/()%^×÷·]*"
-_EQUATION = re.compile(rf"(?<![\w.$\\^_{{}}])({_SIDE})((?:=\s*{_SIDE})+)(?![\w\\^_{{%°]|\s*[a-zA-Z\\]\b)")
+# It may not end inside a number: in "= 1.50 \text{ bits}" it once stopped after the 1 and "corrected" 1.50 to 1.5.50.
+_EQUATION = re.compile(rf"(?<![\w.$\\^_{{}}])({_SIDE})((?:=\s*{_SIDE})+)(?![.,]?\d)(?![\w\\^_{{%°]|\s*[a-zA-Z\\]\b)")
 
 
 def _value(side: str) -> float | None:
