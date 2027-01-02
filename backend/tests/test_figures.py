@@ -159,3 +159,14 @@ def test_a_tree_of_values_keeps_which_side_is_empty():
     assert figures.lines(f) == ["14: 6, 19", "6: 4, 12", "19: (empty), 23", "23: 21, (empty)"]
     outline = figures.read(ALL["tree"])
     assert outline["nodes"] is False and isinstance(figure_art.art(outline), figure_art.Tree)
+
+
+@pytest.mark.parametrize("title, kind", [
+    ("Three Operational Database Anomalies", "tree"), ("The Four Types of Market", "tree"), ("Kinds of Joins", "tree"),
+    ("Three Steps to Third Normal Form", "steps"), ("Four Stages of Mitosis", "steps"), ("How a Vaccine Works", "steps"), ("Calculating the Entropy of Melting Ice", "steps"),
+])
+def test_things_side_by_side_are_not_drawn_as_steps(title, kind):
+    f = figures.read({**STEPS, "loop": False, "title": title})
+    assert f["type"] == kind and f["title"] == title
+    if title.startswith("Three Op"):
+        assert f["root"]["name"] == "Operational Database Anomalies" and len(f["root"]["kids"]) == 4

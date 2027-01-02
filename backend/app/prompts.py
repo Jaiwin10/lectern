@@ -115,7 +115,8 @@ What each kind of section contains:
 - example: state the problem in full with all its data, then solve it in numbered steps, each with its working and the reason for it, then the
   result and how to check it. Choose one that needs every step of the method, never a lucky case that ends early. Show the actual material and
   what it becomes after each step: the table with its rows, the equation with its numbers, the sentence, the code, the array or the
-  facts of the case. Recheck each value.
+  facts of the case. Data with rows and
+  columns is always a Markdown table, at the start and after each step, never a list inside a sentence. Recheck each value.
 - practice: 3 to 5 tasks of rising difficulty, then "### " and the word for Answers, with every answer worked out.
 - activity: numbered steps students follow, what they need, what they should notice, and how they check it. They must DO what
   the objective says. Include a version for a class with no computers or equipment.

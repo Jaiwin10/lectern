@@ -73,7 +73,7 @@ Decide:
    (one or two sentences on exactly what it explains or has students do).
    - "title" is in {language} and says plainly what the section teaches, like a heading in a good textbook: "Functional
      Dependencies", "How a Vaccine Trains the Immune System", "Worked Example: Converting a Table to 3NF". No wordplay, puzzles, metaphors,
-     drama or teasers, and no labels such as "Section 1" or "Hook". The opening may simply be "Introduction" or "Why ... Matters".
+     drama or teasers (not "The Powder Keg of Europe"), and no labels such as "Section 1" or "Hook". The opening may simply be "Introduction" or "Why ... Matters".
    - Start with one short "hook", a clear introduction to why the topic matters in this subject, and end with "check" then "recap".
    - 3 to 5 "explain" or "example" sections, one idea each, in the order the ideas build, at least one of them a full worked "example".
      Short lessons may use 2.

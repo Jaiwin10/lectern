@@ -231,7 +231,7 @@ def _flow(d: dict[str, Any]) -> Figure:
     known = {n["id"] for n in nodes}
     if "" in known or len(known) != len(nodes) or not all(re.fullmatch(r"\w{1,12}", i) for i in known):
         raise BadFigure("each box needs its own short id")
-    links = [{"from": str(e.get("from")), "to": str(e.get("to")), "name": _text(e.get("name"), 32)} for e in _rows(d.get("links"), 2, 18, "arrows")]
+    links = [{"from": str(e.get("from")), "to": str(e.get("to")), "name": _text(e.get("name"), 48)} for e in _rows(d.get("links"), 2, 18, "arrows")]
     if any(e["from"] not in known or e["to"] not in known for e in links):
         raise BadFigure("an arrow leads to a box that doesn't exist")
     if known - {e[k] for e in links for k in ("from", "to")}:
@@ -247,10 +247,24 @@ _READ: dict[str, Callable[[dict[str, Any]], Figure]] = {
 }
 
 
+# "Three Kinds of Anomaly" names things side by side. Numbered steps would say that one leads to the next.
+_KINDS = re.compile(r"^(?:the )?(?:main |two |three |four |five |six |seven |eight |types? |kinds? |examples? |categories |forms? of )+", re.I)
+_ORDER = re.compile(r"\b(?:steps?|stages?|phases?|process|procedure|sequence|order|cycle|how|from)\b", re.I)
+
+
+def _side_by_side(raw: dict[str, Any]) -> dict[str, Any]:
+    title = str(raw.get("title") or "")
+    if raw.get("type") != "steps" or raw.get("loop") is True or not _KINDS.match(title) or _ORDER.search(title) or not isinstance(raw.get("items"), list):
+        return raw
+    whole = re.sub(r"^of ", "", _KINDS.sub("", title)).strip()
+    return {**raw, "type": "tree", "root": {"name": whole[:1].upper() + whole[1:], "kids": raw["items"]}}
+
+
 def read(raw: Any) -> Figure:
     """A figure every renderer can draw, or BadFigure with the reason."""
     if not isinstance(raw, dict) or raw.get("type") not in _READ:
         raise BadFigure("the type is unknown")
+    raw = _side_by_side(raw)
     return {"type": raw["type"], "label": _text(raw.get("label"), 24), "title": _text(raw.get("title"), 110, "the title"), **_READ[raw["type"]](raw), "caption": _text(raw.get("caption"), 320), "try": _text(raw.get("try"), 220)}
 
 
