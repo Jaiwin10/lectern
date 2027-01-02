@@ -413,13 +413,21 @@ class Setter:
             spare = [max(0.0, x - n) for n, x in zip(need, widths)]
             give = sum(short) / (sum(spare) or 1)
             widths = [n if s else x - p * give for n, x, s, p in zip(need, widths, short, spare)]
+        head, cell, left, right = CELL_HEAD, CELL, 10, 8
+        if sum(need) >= w:  # many columns: smaller letters read better than words broken in two
+            left, right = 5, 4
+            longest = [n - 20 for n in need]
+            k = max(0.68, min(1.0, (w - (left + right + 1) * across) / sum(longest)))
+            widths = [x * k + left + right + 1 for x in longest]
+            widths = [x * w / sum(widths) for x in widths]
+            head, cell = (ParagraphStyle(s.name, parent=s, fontSize=s.fontSize * k, leading=s.leading * k) for s in (CELL_HEAD, CELL))
         data = [
-            [self.para(c, CELL_HEAD if y == 0 else CELL) or "" for c in r] + [""] * (across - len(r)) for y, r in enumerate(cells)
+            [self.para(c, head if y == 0 else cell) or "" for c in r] + [""] * (across - len(r)) for y, r in enumerate(cells)
         ]
         t = _across(data, widths, repeatRows=1, spaceBefore=6, spaceAfter=12)
         t.setStyle([
             ("ROUNDEDCORNERS", [11] * 4), ("BACKGROUND", (0, 0), (-1, 0), RED), ("ROWBACKGROUNDS", (0, 1), (-1, -1), [BLUSH, TINT]),
-            ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 10), ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), left), ("RIGHTPADDING", (0, 0), (-1, -1), right),
             ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
         ])
         return t

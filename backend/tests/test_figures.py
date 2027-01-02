@@ -170,3 +170,16 @@ def test_things_side_by_side_are_not_drawn_as_steps(title, kind):
     assert f["type"] == kind and f["title"] == title
     if title.startswith("Three Op"):
         assert f["root"]["name"] == "Operational Database Anomalies" and len(f["root"]["kids"]) == 4
+
+
+def test_a_wide_table_keeps_its_words_whole(lesson):
+    import io
+
+    import pypdfium2
+    names = ["StudentID", "StudentName", "ProjectID", "ProjectName", "LeaderID", "LeaderName", "LeaderOffice", "HoursWorked"]
+    row = ["S101", "Alice Chen", "P201", "Robotics", "L801", "Dr. Aris Thorne", "Room 302", "15"]
+    table = "\n".join("| " + " | ".join(r) + " |" for r in (names, ["---"] * 8, row))
+    db.save_content(lesson["id"], f"# T\n\n## Ideas (10 min)\nThe table:\n\n{table}\n", "x", "ai")
+    doc = pypdfium2.PdfDocument(io.BytesIO(pdf.build(db.get_lesson(lesson["id"]), pdf.Options("student"))))
+    text = "\n".join(page.get_textpage().get_text_bounded() for page in doc)
+    assert all(word in text for word in [*names, "Robotics"])

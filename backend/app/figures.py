@@ -392,7 +392,7 @@ more than one. Students can work with each on a screen, and it is also printed. 
   "curves": [{{"name": "Demand", "f": "a - 2*x"}}, {{"name": "Supply", "f": "2 + x"}}], "sliders": [{{"name": "a", "label": "Highest price buyers pay", "min": 8, "max": 20,
   "value": 14}}], "points": [{{"name": "Equilibrium", "x": "(a-2)/3", "y": "2 + (a-2)/3"}}]}}. A formula uses x, slider names, numbers, + - * / ^ ( ), sin cos tan exp ln log
   sqrt abs, pi and e. Always write * for times. 1 or 2 sliders for what students should explore. Points follow the sliders.
-- "chart": numbers that are in the lesson text. {{"type": "chart", "kind": "bar" or "line", "labels": ["A", "B"], "series": [{{"name": "...", "values": [3, 5]}}], "unit": "kg per year"}}
+- "chart": numbers in the lesson text that are themselves what students must learn from, never the sample data of an example. {{"type": "chart", "kind": "bar" or "line", "labels": ["A", "B"], "series": [{{"name": "...", "values": [3, 5]}}], "unit": "kg per year"}}
 - "steps": a process, method or cause-and-effect chain students walk through, each item happening after and because of the one before. Kinds,
   types, examples or properties are not steps; use a "tree" for them. {{"type": "steps", "loop": false, "items": [{{"name": "Short name", "detail": "One full
   sentence on what happens and why"}}]}}, 3 to 8 items. "loop": true only for a real cycle, whose last step leads back to the first.
@@ -444,7 +444,8 @@ point lies where its name says. In a trace, run the method yourself from the fir
 to the wrong part, and that the caption matches what is drawn. Then give a "verdict":
 - "ok": everything is right and it helps.
 - "fix": something is wrong, missing or oddly worded and can be put right. Give the whole corrected figure in "figure", with the same fields and the same type.
-- "drop": wrong in a way that can't be repaired, or it explains nothing.
+- "drop": wrong in a way that can't be repaired, or beside the point: a student who understood the figure would know nothing more about {title}. A chart
+  of numbers that only happen to be in an example, such as the hours in a table that is being normalized, is beside the point.
 
 Return JSON only: {{"checks": [{{"n": 1, "verdict": "ok", "note": "", "figure": null}}]}}"""
 
