@@ -46,3 +46,34 @@ def test_students_see_the_solution_of_a_worked_example_but_not_of_their_tasks(le
     made = pypdfium2.PdfDocument(io.BytesIO(pdf.build(db.get_lesson(lesson["id"]), pdf.Options("student"))))
     text = "\n".join(page.get_textpage().get_text_bounded() for page in made)
     assert "SHOWNSTEP" in text and "HIDDENANSWER" not in text
+
+
+def pages(lesson, body, edition="teacher", kind="example"):
+    import io
+
+    import pypdfium2
+    db.save_content(lesson["id"], body, "x", "ai")
+    db.update_lesson(lesson["id"], plan={"sections": [{"title": "Part", "kind": kind, "minutes": 10}]})
+    return [page.render(scale=2).to_pil().convert("RGB") for page in pypdfium2.PdfDocument(io.BytesIO(pdf._build(db.get_lesson(lesson["id"]), pdf.Options(edition), simple=False)))][1:]
+
+
+WIDE = "| Case | Probability $p(1)$ | Probability $p(0)$ | $-p(1)\\log_2 p(1)$ | $-p(0)\\log_2 p(0)$ | Total $H_b(p)$ |\n| --- | --- | --- | --- | --- | --- |\n| Low | 0.10 | 0.90 | 0.3322 bits | 0.1368 bits | 0.4690 bits |"
+
+
+@pytest.mark.parametrize("kind", ["example", "practice"])
+def test_long_formulas_and_wide_tables_stay_on_the_page(lesson, kind):
+    long = r"$H(L) = -0.60(-0.7370) - 0.40(-1.3219) = 0.4422 + 0.5288 = 0.9710 \text{ bits in all for this one node}$"
+    body = f"# T\n\n## Part (10 min)\nText.\n\n### Solution\n\n1. Then {long}\n\n{WIDE}\n\nDone.\n"
+    for page in pages(lesson, body, kind=kind):
+        margin = page.crop((page.width - 52, 0, page.width, page.height - 130))  # inside the 20 mm right margin
+        assert min(low for low, _ in margin.getextrema()) > 235, "something runs into the margin"
+
+
+def test_formulas_in_a_red_heading_are_white(monkeypatch):
+    from app import pdf_media
+    from app.pdf_text import parse
+    inks, real = {}, pdf_media.equation
+    monkeypatch.setattr(pdf_media, "equation", lambda latex, size, colour=(27, 12, 15): (inks.setdefault(latex, colour), real(latex, size, colour))[1])
+    table = next(n for n in parse(WIDE.replace("0.3322", "$x$")).blocks() if n.tag == "table")
+    pdf.Setter(400, set(), True).table(table, 400)
+    assert inks["p(1)"] == (255, 255, 255) and inks["x"] == (27, 12, 15)

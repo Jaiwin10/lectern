@@ -321,7 +321,9 @@ class Setter:
         # `simple` avoids boxes and tables, which can't break inside one very tall row.
         self.w, self.cites, self.student, self.simple = width, cites, student, simple
 
-    def para(self, node: Node | list, style: ParagraphStyle = BODY) -> Paragraph | None:
+    def para(self, node: Node | list, style: ParagraphStyle = BODY, most: float | None = None) -> Paragraph | None:
+        ink = style.textColor
+        media.setting((round(ink.red * 255), round(ink.green * 255), round(ink.blue * 255)), most or self.w - 62)  # a list item in a box is the narrowest
         text = inline(node, self.cites, style.fontName == BOLD, style.fontSize).strip()
         return Para(text, style) if text else None
 
@@ -382,7 +384,7 @@ class Setter:
         if (figure := figures.parse(source) if source.lstrip().startswith("{") else None) and drawn is not None:
             said = Para(f"{fonts(tidy(figures.heading(figure)) + '.', True)} {fonts(tidy(figure['caption']))}", CAPTION)
             tall = drawn.wrap(w, 10_000)[1]
-            return [KeepTogether([drawn, said])] if tall < 560 else [panel([Para(words(line), NOTE) for line in media.diagram_lines(source)], w), said]
+            return [Captioned(drawn, said)] if tall < 560 else [panel([Para(words(line), NOTE) for line in media.diagram_lines(source)], w), said]
         if drawn is not None and drawn.wrap(w, 10_000)[1] < 560:
             return [drawn]
         rows = [Para(words(line), NOTE) for line in media.diagram_lines(source)]
@@ -422,7 +424,7 @@ class Setter:
             widths = [x * w / sum(widths) for x in widths]
             head, cell = (ParagraphStyle(s.name, parent=s, fontSize=s.fontSize * k, leading=s.leading * k) for s in (CELL_HEAD, CELL))
         data = [
-            [self.para(c, head if y == 0 else cell) or "" for c in r] + [""] * (across - len(r)) for y, r in enumerate(cells)
+            [self.para(c, head if y == 0 else cell, widths[x] - left - right) or "" for x, c in enumerate(r)] + [""] * (across - len(r)) for y, r in enumerate(cells)
         ]
         t = _across(data, widths, repeatRows=1, spaceBefore=6, spaceAfter=12)
         t.setStyle([
@@ -486,6 +488,28 @@ class Setter:
                 out += body
         out.append(Spacer(1, 6))
         return out
+
+
+class Captioned(Flowable):
+    """A figure with its caption, as one piece. Unlike KeepTogether, it also fits inside boxes and list items."""
+
+    def __init__(self, drawing: Flowable, caption: Flowable) -> None:
+        super().__init__()
+        self.parts = drawing, caption
+
+    def getSpaceBefore(self) -> float:
+        return 8
+
+    def getSpaceAfter(self) -> float:
+        return 14
+
+    def wrap(self, w: float, h: float) -> tuple[float, float]:
+        self.tall = [p.wrap(w, 10_000)[1] for p in self.parts]
+        return w, sum(self.tall) + 9
+
+    def draw(self) -> None:
+        self.parts[1].drawOn(self.canv, 0, 0)
+        self.parts[0].drawOn(self.canv, 0, self.tall[1] + 9)
 
 
 class Bullet(Flowable):
@@ -553,6 +577,9 @@ def _facts(intro: str) -> tuple[dict[str, str], str]:
     return found, "\n".join(rest).strip()
 
 
+EXPLAINS = ("hook", "refresher", "explain", "example", "recap")  # a "Solution" here is part of the explanation
+
+
 def _answers_at(tags: list[tuple[int, str]], kind: str) -> int | None:
     """Where the answers start, given (heading level or 0, text) for each block.
 
@@ -568,7 +595,7 @@ def _answers_at(tags: list[tuple[int, str]], kind: str) -> int | None:
 
 
 def _drop_answers(nodes: list[Node], kind: str = "") -> list[Node]:
-    if kind in ("hook", "refresher", "explain", "example", "recap"):
+    if kind in EXPLAINS:
         return nodes  # the "Solution" of a worked example is what students are meant to read
     if kind in ("check", "practice"):
         at = _answers_at([(int(n.tag[1]) if re.fullmatch(r"h[1-6]", n.tag) else 0, n.text()) for n in nodes], kind)
@@ -801,6 +828,8 @@ def _can(objective: str) -> str:
 
 def _key_panel(body: list[Flowable], width: float, kind: str) -> list[Flowable]:
     """Set everything from the answers heading on in a tinted box."""
+    if kind in EXPLAINS:
+        return body
     tags = [
         (3 if isinstance(f, Paragraph) and f.style.name == "h3" else 0, f.getPlainText() if isinstance(f, Paragraph) else "") for f in body
     ]
@@ -812,6 +841,8 @@ def _key_panel(body: list[Flowable], width: float, kind: str) -> list[Flowable]:
         if isinstance(x, Table) and len(x._argW) == 2:
             wide = 0 if mirrored() else 1
             x._argW[wide] = width - 32 - x._argW[1 - wide]
+        elif isinstance(x, Table) and sum(x._argW) > width - 32:
+            x._argW = [a * (width - 32) / sum(x._argW) for a in x._argW]
     return body[:at] + [CondPageBreak(45 * mm), Spacer(1, 6), panel(rest, width, gap=2)]
 
 

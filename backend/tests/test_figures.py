@@ -183,3 +183,14 @@ def test_a_wide_table_keeps_its_words_whole(lesson):
     doc = pypdfium2.PdfDocument(io.BytesIO(pdf.build(db.get_lesson(lesson["id"]), pdf.Options("student"))))
     text = "\n".join(page.get_textpage().get_text_bounded() for page in doc)
     assert all(word in text for word in [*names, "Robotics"])
+
+
+@pytest.mark.parametrize("edition", ["teacher", "student"])
+@pytest.mark.parametrize("before, after", [
+    ("", "> **Teacher note:** Listen.\n\n> **Common mistake:** “It is so.” It is not."), ("> **Common mistake:** “It is so.” It is not.", ""),
+    ("1. First step.\n2. Second step.", "| a | b |\n| --- | --- |\n| 1 | 2 |"), ("- A point.\n\n  More of it.", "$$x = 1$$"), ("### Part", "### Next part"), ("", ""),
+])
+def test_figures_never_push_a_lesson_into_the_plain_layout(lesson, edition, before, after):
+    made = "\n\n".join(f"{before}\n\n{figures.block(figures.read(f))}\n\n{after}\n\n{LINE}" for f in ALL.values())
+    db.save_content(lesson["id"], f"# T\n\n## Ideas (10 min)\n{LINE}\n\n{made}\n\n## More (5 min)\n{figures.block(figures.read(PLOT))}\n", "x", "ai")
+    assert pdf._build(db.get_lesson(lesson["id"]), pdf.Options(edition), simple=False)[:5] == b"%PDF-"

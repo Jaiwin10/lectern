@@ -6,6 +6,7 @@ import base64
 import math
 import re
 from collections import OrderedDict
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import lru_cache
 from io import BytesIO
@@ -88,11 +89,22 @@ def equation(latex: str, size: float, colour: tuple[int, int, int] = (27, 12, 15
     return out.getvalue(), ink.shape[1] * k, ink.shape[0] * k, float(r.depth) * k
 
 
+# The ink and the room of the paragraph being set, so a formula is white in a red heading and never runs off the page.
+_around: ContextVar[tuple[tuple[int, int, int], float]] = ContextVar("lectern_maths", default=((27, 12, 15), 340.0))
+
+
+def setting(colour: tuple[int, int, int], most: float) -> None:
+    _around.set((colour, most))
+
+
 def inline_equation(latex: str, size: float, bold: bool = False) -> str:
-    made = equation(latex, size * 0.93)
+    colour, most = _around.get()
+    made = equation(latex, size * 0.93, colour)
     if made is None:
         return fonts(latex, bold)
     png, w, h, depth = made
+    k = min(1.0, max(most, 24) / w)
+    w, h, depth = w * k, h * k, depth * k
     return f'<img src="data:image/png;base64,{base64.b64encode(png).decode()}" width="{w:.2f}" height="{h:.2f}" valign="{-depth:.2f}"/>'
 
 
