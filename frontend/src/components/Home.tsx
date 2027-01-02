@@ -88,9 +88,13 @@ export function Home({ lessons, status, onCreated }: { lessons: LessonSummary[] 
   return (
     <>
       <section className="press" data-ground="red" ref={press}>
-        <Glass text={topic.trim() || 'Any topic'} foot={foot} top={84} />
+        <Glass text={topic.trim() || 'Welcome to Lectern'} foot={foot} top={84} />
         <form ref={foot} className="grid press-form" role="search" onSubmit={(e) => { e.preventDefault(); submit() }}>
-          <h1 className="ask-topic"><label htmlFor="topic">What are you teaching?</label></h1>
+          <div className="ask-topic">
+            {/* The glass draws the welcome, so the heading repeats it only for screen readers. */}
+            <h1><span className="sr">Welcome to Lectern. </span>Your go-to study and teaching material generator</h1>
+            <label htmlFor="topic">What are you teaching?</label>
+          </div>
           <div className={`topic-bar ${fields.title ? 'invalid' : ''}`}>
             <Icon name="search" size={26} />
             <input
