@@ -43,7 +43,7 @@ export function Footer({ status }: { status: ServerStatus | null }) {
       <label className="switch">
         <input type="checkbox" checked={!calm} onChange={(e) => setCalm(!e.target.checked)} />
         <span aria-hidden="true" />
-        Motion and bubble cursor
+        Motion
       </label>
     </footer>
   )

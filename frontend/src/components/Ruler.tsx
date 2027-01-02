@@ -127,7 +127,7 @@ export function Ruler({ value, target, recs, paper, active, editable, onChange, 
                   aria-valuemax={s.minutes + timed[i + 1].minutes - 1}
                   aria-valuenow={s.minutes}
                   aria-valuetext={`${s.minutes} minutes, next section ${timed[i + 1].minutes}`}
-                  data-cursor="Re-time"
+                  title="Drag to change the minutes"
                   onKeyDown={(e) => {
                     const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]
                     if (!by) return

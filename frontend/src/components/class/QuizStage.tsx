@@ -67,7 +67,7 @@ export function QuizStage({ quiz, locked, onSave, onRemove, onNext }: {
                       disabled={frozen}
                       aria-pressed={o.correct}
                       aria-label={`${o.key} is the right answer`}
-                      data-cursor={frozen || o.correct ? undefined : 'Make this right'}
+                      title={frozen || o.correct ? undefined : 'Make this the right answer'}
                       onClick={() => change(n, { options: q.options.map((x) => ({ ...x, correct: x.key === o.key, misconception_id: x.key === o.key ? null : x.misconception_id })) })}
                     >{o.key}</button>
                     {frozen ? <span className="o-text">{o.text}</span> : (

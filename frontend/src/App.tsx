@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { api } from './api'
-import { Cursor } from './components/Cursor'
 import { Home } from './components/Home'
 import { LessonPage } from './components/LessonPage'
 import { Library } from './components/Library'
@@ -36,13 +35,12 @@ export default function App() {
 
   // The loader stays the first child in every case, so signing in doesn't cut its opening short.
   if (!me) return <><Loader />{null}</>
-  if (!inside) return <><Loader /><Cursor /><main><SignIn /></main></>
+  if (!inside) return <><Loader /><main><SignIn /></main></>
 
   const home = <Home lessons={lessons} status={status} onCreated={refresh} />
   return (
     <>
       <Loader />
-      <Cursor />
       <Nav user={me.user} />
       <main>
         <Routes>

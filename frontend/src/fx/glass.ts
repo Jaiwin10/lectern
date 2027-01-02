@@ -1,10 +1,9 @@
-/** A grainy dark red gradient behind softly fluted glass, with real bubbles on top.
- *  Each bubble bends what is behind it. One follows the pointer; others are passed in.
- *  It draws only while something is changing. */
+/** A grainy dark red gradient behind softly fluted glass. Near the pointer the ribs bend more, so the
+ *  words move as you pass. It draws only while something is changing. */
 
 const VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'
 const FRAG = `precision highp float;
-uniform vec2 res,ptr,light;uniform float px,rib,mixv,hover,clearTo,rough,floorY,seed,dim,topY;uniform vec3 rip[3];uniform vec4 bub[13];uniform sampler2D A,B;
+uniform vec2 res,ptr,light;uniform float px,rib,mixv,hover,clearTo,rough,floorY,seed,dim,topY;uniform vec3 rip[3];uniform sampler2D A,B;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec3 ramp(float t){
   vec3 c=mix(vec3(.075,.008,.018),vec3(.25,.016,.044),smoothstep(0.,.28,t));
@@ -32,33 +31,12 @@ void main(){
   float swept=1.-smoothstep(clearTo-.012,clearTo+.012,mid/res.x);
   float g=1.-swept;
   float push=0.;for(int i=0;i<3;i++){if(rip[i].z>=0.){float l=abs(mid-rip[i].x);push+=exp(-pow((l-rip[i].z*1100.)/110.,2.))*(1.-rip[i].z);}}
+  vec2 near=(vec2(mid,uv.y)-ptr)/vec2(150.,190.);push+=.24*hover*exp(-dot(near,near));
   float bend=n*(.62+.34*n*n)*rib*(1.+rough*3.4+push*2.2);
-  float shade=0.;
-  for(int i=0;i<13;i++){vec4 b=bub[i];if(b.z<1.)continue;vec2 d=uv-b.xy-vec2(0.,b.z*.16);shade=max(shade,.42*(1.-smoothstep(b.z*.72,b.z*1.34,length(d))));}
   vec3 c=look(vec2(mix(uv.x,mid+bend,g),uv.y),g);
   float edge=pow(abs(n),5.);
   c*=1.-g*edge*.34;
   c+=g*vec3(1.,.72,.70)*exp(-pow((n+.62)/.13,2.))*(.04+.13*field(uv));
-  c*=1.-shade;
-  for(int i=0;i<13;i++){
-    vec4 b=bub[i];if(b.z<1.)continue;
-    vec2 d=(uv-b.xy)/b.z;float l=length(d);if(l>1.04)continue;
-    float l2=l*l;float z=sqrt(max(0.,1.-l2));
-    vec2 s=b.xy+d*b.z*(.64+.52*l2*l2+.5*l2*l2*l2);
-    vec3 k=look(s+vec2(0.,b.z*.10),0.)*1.06+vec3(.030,.006,.010);
-    vec3 N=vec3(d,z);
-    float rim=pow(1.-z,2.6);
-    k+=vec3(1.,.74,.70)*rim*(.34+.38*max(0.,dot(N.xy,vec2(-.55,-.83))));
-    k+=vec3(1.,.62,.58)*pow(max(0.,dot(normalize(vec3(d,z*.9)),normalize(vec3(.52,.74,.42)))),7.)*.24;
-    vec2 hp=d-vec2(-.38,-.50);hp=mat2(.80,-.60,.60,.80)*hp;
-    k+=vec3(1.,.95,.93)*(1.-smoothstep(.55,1.,length(hp/vec2(.25,.11))))*.72;
-    k+=vec3(1.,.95,.93)*(1.-smoothstep(.4,1.,length((d-vec2(.46,.56))/.055)))*.5;
-    vec3 full=mix(vec3(1.,.985,.98),vec3(.96,.80,.78),smoothstep(-.3,1.15,d.y*.8+d.x*.35+l2*.3));
-    full+=vec3(1.)*(1.-smoothstep(.5,1.,length(hp/vec2(.25,.11))))*.3;
-    k=mix(k,full,clamp(b.w,0.,1.));
-    float a=(1.-smoothstep(1.-1.6/b.z,1.+.6/b.z,l))*clamp(b.w+1.,0.,1.);
-    c=mix(c,k,a);
-  }
   c+=(h2(floor(gl_FragCoord.xy))-.5)*.062;
   gl_FragColor=vec4(c,1.);
 }`
@@ -104,7 +82,6 @@ export class GlassPane {
   private clearTo = -0.1
   private p = { x: 0, y: 0, tx: 0, ty: 0, lx: 0, ly: 0 }
   private rip: { x: number; t: number }[] = []
-  private bub = new Float32Array(13 * 4)
   private raf = 0
   private last = 0
 
@@ -127,7 +104,7 @@ export class GlassPane {
     const a = gl.getAttribLocation(prog, 'a')
     gl.enableVertexAttribArray(a)
     gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0)
-    for (const k of ['res', 'ptr', 'light', 'px', 'rib', 'mixv', 'hover', 'clearTo', 'rough', 'floorY', 'seed', 'dim', 'topY', 'rip', 'bub', 'A', 'B']) this.u[k] = gl.getUniformLocation(prog, k)
+    for (const k of ['res', 'ptr', 'light', 'px', 'rib', 'mixv', 'hover', 'clearTo', 'rough', 'floorY', 'seed', 'dim', 'topY', 'rip', 'A', 'B']) this.u[k] = gl.getUniformLocation(prog, k)
     for (let i = 0; i < 2; i++) {
       const t = gl.createTexture()!
       gl.bindTexture(gl.TEXTURE_2D, t)
@@ -246,9 +223,6 @@ export class GlassPane {
     gl.uniform1f(u.dim, this.o.dim ?? 1)
     gl.uniform1f(u.topY, this.o.top * 2.4)
     gl.uniform3fv(u.rip, [0, 1, 2].flatMap((i) => (this.rip[i] ? [this.rip[i].x, 0, this.rip[i].t] : [0, 0, -1])))
-    const reach = Math.max(58, Math.min(this.w * 0.075, 112))
-    this.bub.set([p.x, p.y, this.hover > 0.02 ? reach * this.hover : 0, 0], 0)
-    gl.uniform4fv(u.bub, this.bub)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 }

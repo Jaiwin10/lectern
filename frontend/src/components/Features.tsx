@@ -140,7 +140,7 @@ function Print() {
       </div>
       <div className="fan">
         {PAGES.map((p, i) => (
-          <img key={p.name} src={p.src} alt={i === at ? p.alt : ''} width={640} height={906} loading="lazy" data-cursor={i === at ? undefined : 'Bring forward'} onClick={() => setAt(i)}
+          <img key={p.name} src={p.src} alt={i === at ? p.alt : ''} width={640} height={906} loading="lazy" title={i === at ? undefined : 'Bring to the front'} onClick={() => setAt(i)}
             style={{ '--d': (i - at + PAGES.length) % PAGES.length } as React.CSSProperties} />
         ))}
       </div>

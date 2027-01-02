@@ -28,7 +28,7 @@ function CourseList() {
       {list?.length === 0 && <div className="grid"><div className="empty"><h2>No courses yet</h2><p>Paste a syllabus. Lectern splits it into lessons and shows which ones build on which.</p><GoLink to="/courses/new" className="btn primary">Plan a course</GoLink></div></div>}
       {!!list?.length && (
         <ul className="index">{list.map((c) => (
-          <li key={c.id}><GoLink to={`/courses/${c.id}`} className="grid" data-cursor="Open"><span className="index-t">{c.title}</span><span className="index-s"><b>{c.lessons ? `${c.written} of ${c.lessons} written` : 'No map yet'}</b><br />{ago(c.updated_at)}</span></GoLink></li>
+          <li key={c.id}><GoLink to={`/courses/${c.id}`} className="grid"><span className="index-t">{c.title}</span><span className="index-s"><b>{c.lessons ? `${c.written} of ${c.lessons} written` : 'No map yet'}</b><br />{ago(c.updated_at)}</span></GoLink></li>
         ))}</ul>
       )}
     </>

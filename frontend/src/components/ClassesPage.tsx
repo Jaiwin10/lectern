@@ -37,8 +37,8 @@ export function ClassesPage() {
         <header className="grid page-top"><h1 className="mega">Classes</h1></header>
         <div className="grid"><p className="lead">A class is only a name, so its results stay together. No students are listed.</p></div>
         <ul className="class-balls">
-          {c.list.map((x) => <li key={x.id}><GoLink to={`/classes/${x.id}`} data-cursor="Open"><span>{x.name}{due[x.id] > 0 && <small>{due[x.id]} to check again</small>}</span></GoLink></li>)}
-          <li><GoLink to="/classes/all" className="clear" data-cursor="Open"><span>All classes</span></GoLink></li>
+          {c.list.map((x) => <li key={x.id}><GoLink to={`/classes/${x.id}`}><span>{x.name}{due[x.id] > 0 && <small>{due[x.id]} to check again</small>}</span></GoLink></li>)}
+          <li><GoLink to="/classes/all" className="clear"><span>All classes</span></GoLink></li>
         </ul>
         <div className="grid"><div className="light-form"><NewClass onMade={(made) => { c.refresh(); go(`/classes/${made.id}`) }} /></div></div>
       </>

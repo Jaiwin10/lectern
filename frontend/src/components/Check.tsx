@@ -30,7 +30,7 @@ export function Check() {
           const open = tried.includes(i)
           return (
             <li key={i} className={open ? (l.fix ? 'false' : 'true') : ''} style={{ '--i': i } as React.CSSProperties}>
-              <button type="button" className="says-b" disabled={found || open} data-cursor={found || open ? undefined : 'This one?'} onClick={() => setTried([...tried, i])}>
+              <button type="button" className="says-b" disabled={found || open} onClick={() => setTried([...tried, i])}>
                 <span>{l.text}</span>
               </button>
               {open && l.fix && <ins className="says-b">{l.fix}</ins>}

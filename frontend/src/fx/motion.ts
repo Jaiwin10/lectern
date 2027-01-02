@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { readStorage, writeStorage } from '../util'
 
-/** "Calm" turns off the cursor, page turns and effects. It follows the system
+/** "Calm" turns off page turns and effects. It follows the system
  *  reduced-motion setting until the user picks for themselves. */
 const KEY = 'lectern:calm'
 const media = window.matchMedia('(prefers-reduced-motion: reduce)')

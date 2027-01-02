@@ -141,7 +141,7 @@ export function Pit({ wrong, answers, dark = false, label }: { wrong: number; an
 
   return (
     <div className="pit">
-      <canvas ref={canvas} role="img" aria-label={label} data-cursor="Stir" />
+      <canvas ref={canvas} role="img" aria-label={label} data-cursor="Drag" />
       {per > 1 && <small>Each bubble is about {per} answers</small>}
     </div>
   )
